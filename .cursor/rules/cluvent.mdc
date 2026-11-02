@@ -1,0 +1,28 @@
+---
+description: Cluvent project rules (always apply)
+alwaysApply: true
+---
+
+Read `AGENTS.md` and follow it. Key points:
+
+- Stack: React (Vite) + Tailwind, Node + Express, MongoDB (Mongoose), JWT. Do not change the stack.
+- Do ONE task from `TASKS.md` at a time. Do not add extra features.
+- Write tests first for venue conflict, seat limit and attendance logic.
+- Venue overlap: `existing.start < new.end AND existing.end > new.start`, same venue, status pending or approved, exclude current event. Logic only in `server/src/services/venueConflict.js`.
+- Seats: atomic `findOneAndUpdate` with `registeredCount < seatLimit`.
+- Attendance must be idempotent (no double points, skills or certificates).
+- Check roles on the server for every protected route (student, club_lead, admin).
+- Club Leads need Admin approval (`accountStatus: active`) to log in. Admin accounts come from seed only.
+- Only Club Leads and Admin post news. Students only comment.
+- Log sensitive actions to `audit_logs` (no IP). `login_logs` auto-delete after 90 days.
+- Never hardcode or print secrets; use `.env`.
+- Soft delete (archive) cancelled events. Pre-find hook hides archived by default (`includeArchived` option for reports); add the archived filter manually in every `aggregate()` pipeline.
+- QR scanner UI locks and shows "Processing..." until the server replies.
+- Device approval (P1): Admin approval or email OTP fallback; random token cookie, no fingerprinting.
+- Stay inside your owned folders (see AGENTS.md "Team ownership"). `req.user = { id, role, clubId }` is a fixed contract.
+- Times stored in UTC, shown in IST.
+- API response shape: `{ success, data }` or `{ success: false, message }`.
+- Ask before adding any new npm package.
+- After each task: run tests, summarize in 3-5 lines.
+
+Data model field names are listed in `AGENTS.md`. Use them exactly.
