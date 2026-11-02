@@ -1,0 +1,45 @@
+import express from "express";
+import cors from "cors";
+import morgan from "morgan";
+import healthRouter from "./routes/health.js";
+
+const app = express();
+
+const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+app.use(
+  cors({
+    origin: clientUrl,
+    credentials: true,
+  })
+);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+if (process.env.NODE_ENV !== "test") {
+  app.use(morgan("dev"));
+}
+
+// API Routes
+app.use("/api", healthRouter);
+
+// 404 Handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+// Global Error Handler
+app.use((err, req, res, _next) => {
+  const status = err.status || 500;
+  const message = err.message || "Internal Server Error";
+  res.status(status).json({
+    success: false,
+    message,
+  });
+});
+
+export default app;
+
