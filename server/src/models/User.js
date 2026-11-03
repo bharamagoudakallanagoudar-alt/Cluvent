@@ -1,0 +1,84 @@
+import mongoose from "mongoose";
+
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "Name is required"],
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: [true, "Email is required"],
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    passwordHash: {
+      type: String,
+      required: [true, "Password hash is required"],
+    },
+    role: {
+      type: String,
+      enum: ["student", "club_lead", "admin"],
+      default: "student",
+      required: true,
+    },
+    branch: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    year: {
+      type: Number,
+      default: null,
+    },
+    rollNo: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    clubId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Club",
+      default: null,
+    },
+    skillsEarned: {
+      type: Map,
+      of: Number,
+      default: () => new Map(),
+    },
+    pointsTotal: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    accountStatus: {
+      type: String,
+      enum: ["active", "pending", "rejected", "suspended"],
+      default: "pending",
+      required: true,
+    },
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    approvedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectionReason: {
+      type: String,
+      default: null,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+const User = mongoose.models.User || mongoose.model("User", userSchema);
+
+export default User;
+
