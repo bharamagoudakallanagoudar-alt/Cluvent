@@ -32,3 +32,4 @@ const clubSchema = new mongoose.Schema(
 const Club = mongoose.models.Club || mongoose.model("Club", clubSchema);
 
 export default Club;
+
