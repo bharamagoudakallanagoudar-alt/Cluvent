@@ -58,6 +58,21 @@ export const register = async (req, res, next) => {
   try {
     const { name, email, password, role, branch, year, rollNo } = req.body;
 
+    // NoSQL injection guard: reject non-string email/password before any processing
+    if (typeof email !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Email must be a string",
+      });
+    }
+
+    if (typeof password !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be a string",
+      });
+    }
+
     if (!name || typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         success: false,
@@ -65,17 +80,24 @@ export const register = async (req, res, next) => {
       });
     }
 
-    if (!email || typeof email !== "string" || !email.trim()) {
+    if (!email.trim()) {
       return res.status(400).json({
         success: false,
         message: "Email is required",
       });
     }
 
-    if (!password || typeof password !== "string" || password.length < 8) {
+    if (password.length < 8) {
       return res.status(400).json({
         success: false,
         message: "Password must be at least 8 characters long",
+      });
+    }
+
+    if (password.length > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must not exceed 72 characters",
       });
     }
 
@@ -119,16 +141,27 @@ export const register = async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    const user = await User.create({
-      name: name.trim(),
-      email: normalizedEmail,
-      passwordHash,
-      role: userRole,
-      accountStatus,
-      branch: branch && typeof branch === "string" ? branch.trim() : null,
-      year: year !== undefined && year !== null && !isNaN(Number(year)) ? Number(year) : null,
-      rollNo: rollNo && typeof rollNo === "string" ? rollNo.trim() : null,
-    });
+    let user;
+    try {
+      user = await User.create({
+        name: name.trim(),
+        email: normalizedEmail,
+        passwordHash,
+        role: userRole,
+        accountStatus,
+        branch: branch && typeof branch === "string" ? branch.trim() : null,
+        year: year !== undefined && year !== null && !isNaN(Number(year)) ? Number(year) : null,
+        rollNo: rollNo && typeof rollNo === "string" ? rollNo.trim() : null,
+      });
+    } catch (createError) {
+      if (createError.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: "Email is already registered",
+        });
+      }
+      throw createError;
+    }
 
     const sanitized = sanitizeUser(user);
 
@@ -176,7 +209,15 @@ export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    // NoSQL injection guard: reject non-string email/password
+    if (!email || typeof email !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Email and password are required",
+      });
+    }
+
+    if (!password || typeof password !== "string") {
       return res.status(400).json({
         success: false,
         message: "Email and password are required",

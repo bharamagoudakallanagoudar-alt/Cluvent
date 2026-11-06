@@ -377,7 +377,110 @@ describe("T2 Auth & Roles Suite", () => {
     });
   });
 
-  describe("5. Role Middleware (requireRole)", () => {
+  describe("5. NoSQL Injection Guards", () => {
+    it("should reject register when email is an object (NoSQL injection)", async () => {
+      const res = await request(app).post("/api/auth/register").send({
+        name: "Injector",
+        email: { $gt: "" },
+        password: "password123",
+        role: "student",
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/string/i);
+    });
+
+    it("should reject register when password is an object (NoSQL injection)", async () => {
+      const res = await request(app).post("/api/auth/register").send({
+        name: "Injector",
+        email: "inject@bmsce.ac.in",
+        password: { $gt: "" },
+        role: "student",
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/string/i);
+    });
+
+    it("should reject login when email is an object (NoSQL injection)", async () => {
+      const res = await request(app).post("/api/auth/login").send({
+        email: { $gt: "" },
+        password: "x",
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("should reject login when password is an object (NoSQL injection)", async () => {
+      const res = await request(app).post("/api/auth/login").send({
+        email: "test@bmsce.ac.in",
+        password: { $gt: "" },
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
+  });
+
+  describe("6. Password Max Length", () => {
+    it("should reject registration with password exceeding 72 characters", async () => {
+      const longPassword = "a".repeat(73);
+      const res = await request(app).post("/api/auth/register").send({
+        name: "Long Pass User",
+        email: "longpass@bmsce.ac.in",
+        password: longPassword,
+        role: "student",
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/72/);
+    });
+
+    it("should allow registration with password exactly 72 characters", async () => {
+      const exactPassword = "a".repeat(72);
+      const res = await request(app).post("/api/auth/register").send({
+        name: "Exact Pass User",
+        email: "exactpass@bmsce.ac.in",
+        password: exactPassword,
+        role: "student",
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+    });
+  });
+
+  describe("7. Duplicate Key Race Condition (E11000 → 409)", () => {
+    it("should return 409 when duplicate key error hits on User.create (race condition)", async () => {
+      // Fire two parallel register requests with the same email
+      const payload = {
+        name: "Race User",
+        email: "race@bmsce.ac.in",
+        password: "racePassword123",
+        role: "student",
+      };
+
+      const [res1, res2] = await Promise.all([
+        request(app).post("/api/auth/register").send(payload),
+        request(app).post("/api/auth/register").send(payload),
+      ]);
+
+      const statuses = [res1.status, res2.status].sort();
+      // One must be 201 (created), the other 409 (duplicate)
+      expect(statuses).toEqual([201, 409]);
+
+      // The 409 response should have the correct error message
+      const failedRes = res1.status === 409 ? res1 : res2;
+      expect(failedRes.body.success).toBe(false);
+      expect(failedRes.body.message).toMatch(/already registered/i);
+    });
+  });
+
+  describe("8. Role Middleware (requireRole)", () => {
     let testApp;
 
     beforeAll(() => {
