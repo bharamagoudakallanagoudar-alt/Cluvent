@@ -5,6 +5,7 @@ import healthRouter from "./routes/health.js";
 import authRouter from "./routes/auth.js";
 import adminRouter from "./routes/admin.js";
 import venueRouter from "./routes/venue.js";
+import eventsRouter from "./routes/events.js";
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.use("/api", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/venues", venueRouter);
+app.use("/api/events", eventsRouter);
 
 // 404 Handler
 app.use((req, res) => {

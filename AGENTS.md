@@ -70,7 +70,7 @@ Only edit files in your own area. Shared files (`app.js`, `App.jsx`, `AGENTS.md`
 Until M1 merges real auth, use the stub in `server/src/middleware/auth.js` that sets `req.user = { id, role, clubId }`. This shape is a fixed contract; never change it.
 
 ## Core rules (never break)
-1. **Venue conflict**: two events overlap if `existing.start < new.end AND existing.end > new.start`, same venue, status in (pending, approved), excluding the event being edited. Back-to-back (end == start) is allowed. This logic lives only in `services/venueConflict.js`.
+1. **Venue conflict**: two events overlap if `existing.start < new.end AND existing.end > new.start`, same venue, status in (pending, approved), excluding the event being edited. Back-to-back (end == start) is allowed. This logic lives only in `services/venueConflict.js`. Note on insert race: T7 must insert then re-run checkVenueConflict (excluding own _id) with a deterministic tiebreak (earlier createdAt/_id wins; loser is removed and gets 409).
 2. **Seat limit** is enforced with one atomic update: `findOneAndUpdate({_id, registeredCount: {$lt: seatLimit}}, {$inc: {registeredCount: 1}})`. Never read-then-write.
 3. **Attendance is idempotent**: scanning the same QR twice must not double-credit points, skills or certificates. Use a transaction or conditional update.
 4. **Roles are checked on the server** for every protected route. Never trust the client.
