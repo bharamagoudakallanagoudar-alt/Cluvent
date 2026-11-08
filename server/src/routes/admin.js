@@ -6,6 +6,9 @@ import {
   approveClubLead,
   rejectClubLead,
   suspendClubLead,
+  getAdminEventQueue,
+  approveEvent,
+  rejectEvent,
 } from "../controllers/admin.controller.js";
 
 const router = express.Router();
@@ -49,4 +52,34 @@ router.post(
   suspendClubLead
 );
 
+// Event approval queue & "Events waiting for arrival" (T8 per API.md and UPDATES.md)
+router.get("/pending", getAdminEventQueue);
+router.get("/events/pending", getAdminEventQueue);
+router.get("/events", getAdminEventQueue);
+
+router.post(
+  "/events/:id/approve",
+  audit(
+    "APPROVE_EVENT",
+    "Event",
+    (req) => req.params.id,
+    () => ({})
+  ),
+  approveEvent
+);
+
+router.post(
+  "/events/:id/reject",
+  audit(
+    "REJECT_EVENT",
+    "Event",
+    (req) => req.params.id,
+    (req) => ({
+      reason: typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 500) : undefined,
+    })
+  ),
+  rejectEvent
+);
+
 export default router;
+

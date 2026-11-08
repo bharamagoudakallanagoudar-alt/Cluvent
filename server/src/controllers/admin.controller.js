@@ -1,6 +1,9 @@
 import mongoose from "mongoose";
 import User from "../models/User.js";
 import Club from "../models/Club.js";
+import Venue from "../models/Venue.js";
+import Event from "../models/Event.js";
+import { checkVenueConflict, findVenueConflicts } from "../services/venueConflict.js";
 import { sanitizeUser } from "./auth.controller.js";
 
 /**
@@ -262,6 +265,294 @@ export const suspendClubLead = async (req, res, next) => {
         user: sanitizeUser(updatedUser),
         message: "Club Lead suspended successfully",
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/admin/pending or GET /api/admin/events
+ * Admin event approval queue and "Events waiting for arrival"
+ * Supports ?status=pending|approved|rejected|all, ?upcoming=true, pagination (limit <= 50)
+ */
+export const getAdminEventQueue = async (req, res, next) => {
+  try {
+    const isUpcoming = req.query.upcoming === "true";
+    let statusFilter = "pending";
+
+    if (typeof req.query.status === "string" && req.query.status.trim()) {
+      statusFilter = req.query.status.trim().toLowerCase();
+    }
+
+    const filter = { archived: { $ne: true } };
+
+    if (statusFilter !== "all") {
+      filter.status = statusFilter;
+    }
+
+    let sortOption = { createdAt: 1, _id: 1 };
+
+    // "Events waiting for arrival": approved events in the future, sorted by startTime ascending
+    if (statusFilter === "approved" && isUpcoming) {
+      filter.startTime = { $gte: new Date() };
+      sortOption = { startTime: 1, _id: 1 };
+    }
+
+    // Pagination
+    let page = parseInt(req.query.page, 10);
+    if (isNaN(page) || page < 1) page = 1;
+
+    let limit = parseInt(req.query.limit, 10);
+    if (isNaN(limit) || limit < 1) limit = 10;
+    if (limit > 50) limit = 50;
+
+    const skip = (page - 1) * limit;
+
+    const [events, total] = await Promise.all([
+      Event.find(filter)
+        .populate("clubId", "name logo")
+        .populate("venueId", "name capacity")
+        .populate("createdBy", "name role")
+        .populate("approvedBy", "name role")
+        .populate("rejectedBy", "name role")
+        .sort(sortOption)
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Event.countDocuments(filter),
+    ]);
+
+    // Compute venueConflict and extensible cie stub for each event
+    const eventsWithMeta = await Promise.all(
+      events.map(async (ev) => {
+        const conflictRes = await checkVenueConflict({
+          venueId: ev.venueId?._id || ev.venueId,
+          startTime: ev.startTime,
+          endTime: ev.endTime,
+          excludeEventId: ev._id,
+        });
+
+        return {
+          ...ev,
+          venueConflict: conflictRes,
+          cie: { overlaps: false, windows: [] },
+        };
+      })
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        events: eventsWithMeta,
+        pagination: {
+          total,
+          page,
+          limit,
+          pages: Math.ceil(total / limit) || 1,
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/admin/events/:id/approve
+ * Approves a pending event with venue conflict re-check and concurrency race handling.
+ */
+export const approveEvent = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event ID format",
+      });
+    }
+
+    const existing = await Event.findById(id);
+    if (!existing || existing.archived) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    if (existing.status !== "pending") {
+      return res.status(409).json({
+        success: false,
+        message: `Event has already been decided (current status: '${existing.status}')`,
+      });
+    }
+
+    // Reject past start times
+    if (new Date(existing.startTime).getTime() <= Date.now()) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot approve event with a past start time",
+      });
+    }
+
+    // Reject inactive or missing venue
+    const venue = await Venue.findById(existing.venueId);
+    if (!venue || !venue.active) {
+      return res.status(409).json({
+        success: false,
+        message: "Venue is inactive or does not exist",
+      });
+    }
+
+    // Pre-check venue conflicts using findVenueConflicts
+    const preConflicts = await findVenueConflicts({
+      venueId: existing.venueId,
+      startTime: existing.startTime,
+      endTime: existing.endTime,
+      excludeEventId: id,
+    });
+
+    // Check if venue is already booked by an approved event, or contested by an earlier proposal (smaller _id)
+    const blockingConflict = preConflicts.find(
+      (other) => other.status === "approved" || other._id.toString() < id.toString()
+    );
+    if (blockingConflict) {
+      return res.status(409).json({
+        success: false,
+        message: "Venue is already booked or contested by an earlier proposal",
+        data: { conflictingEvent: blockingConflict },
+      });
+    }
+
+    // Atomic conditional update (using req.user.id strictly)
+    const approved = await Event.findOneAndUpdate(
+      { _id: id, status: "pending", archived: { $ne: true } },
+      {
+        $set: {
+          status: "approved",
+          approvedBy: req.user.id,
+          approvedAt: new Date(),
+          rejectionReason: null,
+        },
+      },
+      { new: true }
+    );
+
+    if (!approved) {
+      return res.status(409).json({
+        success: false,
+        message: "Event has already been decided or is no longer pending",
+      });
+    }
+
+    // Post-check concurrency tiebreak (Rule 1 & parallel approval race)
+    const postConflicts = await findVenueConflicts({
+      venueId: approved.venueId,
+      startTime: approved.startTime,
+      endTime: approved.endTime,
+      excludeEventId: approved._id,
+    });
+
+    const postLoss = postConflicts.find(
+      (other) => other.status === "approved" && other._id.toString() < approved._id.toString()
+    );
+
+    if (postLoss) {
+      // Lost approval race: conditional rollback
+      await Event.findOneAndUpdate(
+        { _id: id, status: "approved", approvedBy: req.user.id },
+        { $set: { status: "pending", approvedBy: null, approvedAt: null } }
+      );
+
+      return res.status(409).json({
+        success: false,
+        message: "Venue booking collision detected during approval race",
+        data: { conflictingEvent: postLoss },
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Event approved successfully",
+      data: { event: approved },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/admin/events/:id/reject
+ * Rejects a pending event with a mandatory string reason.
+ */
+export const rejectEvent = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event ID format",
+      });
+    }
+
+    const { reason } = req.body;
+    if (typeof reason !== "string" || !reason.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "A non-empty string reason is required to reject an event",
+      });
+    }
+
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection reason must not exceed 500 characters",
+      });
+    }
+
+    const existing = await Event.findById(id);
+    if (!existing || existing.archived) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    if (existing.status !== "pending") {
+      return res.status(409).json({
+        success: false,
+        message: `Event has already been decided (current status: '${existing.status}')`,
+      });
+    }
+
+    // Atomic conditional update (using req.user.id strictly)
+    const rejected = await Event.findOneAndUpdate(
+      { _id: id, status: "pending", archived: { $ne: true } },
+      {
+        $set: {
+          status: "rejected",
+          rejectionReason: trimmedReason,
+          rejectedBy: req.user.id,
+          rejectedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+
+    if (!rejected) {
+      return res.status(409).json({
+        success: false,
+        message: "Event has already been decided or is no longer pending",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Event rejected successfully",
+      data: { event: rejected },
     });
   } catch (error) {
     next(error);

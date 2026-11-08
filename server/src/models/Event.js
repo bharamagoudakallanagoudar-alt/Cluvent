@@ -76,6 +76,26 @@ const eventSchema = new mongoose.Schema(
     rejectionReason: {
       type: String,
       default: null,
+      trim: true,
+      maxlength: [500, "Rejection reason must not exceed 500 characters"],
+    },
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    approvedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    rejectedAt: {
+      type: Date,
+      default: null,
     },
     skillsTagged: {
       type: [String],
