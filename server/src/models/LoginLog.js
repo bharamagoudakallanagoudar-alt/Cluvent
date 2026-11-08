@@ -36,6 +36,11 @@ const loginLogSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    failureReason: {
+      type: String,
+      enum: ["bad_password", "locked", "account_not_active"],
+      default: null,
+    },
     loggedInAt: {
       type: Date,
       default: Date.now,

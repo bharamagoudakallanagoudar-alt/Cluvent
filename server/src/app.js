@@ -7,6 +7,14 @@ import adminRouter from "./routes/admin.js";
 
 const app = express();
 
+const trustProxy = process.env.TRUST_PROXY
+  ? (Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY)
+  : (process.env.NODE_ENV === "production" ? 1 : false);
+
+if (trustProxy) {
+  app.set("trust proxy", trustProxy);
+}
+
 const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
 app.use(
   cors({
@@ -46,4 +54,3 @@ app.use((err, req, res, _next) => {
 });
 
 export default app;
-

@@ -1,10 +1,18 @@
+import crypto from "crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import LoginLog from "../models/LoginLog.js";
 import { getJwtSecret } from "../middleware/auth.js";
+import { parseUserAgent } from "../utils/userAgent.js";
 
-// Standard dummy bcrypt hash (60 chars) to prevent timing attacks when user is not found
+// Standard dummy bcrypt hash (60 chars) to prevent timing attacks when user is not found or locked
 const DUMMY_HASH = "$2b$10$wO08nF9iHwQG3ZzM0y6eTeP2L1cTj8yC6mY6L2Wc0pY7g7g7g7g7g";
+
+export const LOCKOUT_CONFIG = {
+  MAX_FAILED_ATTEMPTS: 5,
+  LOCKOUT_DURATION_MS: 15 * 60 * 1000, // 15 minutes
+};
 
 /**
  * Returns allowed email domain; fails with clear error if missing from environment.
@@ -19,11 +27,13 @@ export const getAllowedEmailDomain = () => {
 };
 
 /**
- * Sanitizes user document to ensure sensitive fields (e.g. passwordHash) are never returned.
+ * Sanitizes user document to ensure sensitive fields (e.g. passwordHash, lockout fields) are never returned.
  */
 export const sanitizeUser = (user) => {
   const obj = user.toObject ? user.toObject() : { ...user };
   delete obj.passwordHash;
+  delete obj.failedLoginCount;
+  delete obj.lockedUntil;
   delete obj.__v;
 
   return {
@@ -45,6 +55,37 @@ export const sanitizeUser = (user) => {
     createdAt: obj.createdAt,
     updatedAt: obj.updatedAt,
   };
+};
+
+/**
+ * Helper to write a LoginLog entry for admin and club_lead logins.
+ * Students and non-existing accounts are strictly ignored.
+ */
+const recordLoginLog = async ({ user, req, success, failureReason = null, sessionId = null }) => {
+  if (!user || (user.role !== "admin" && user.role !== "club_lead")) {
+    return;
+  }
+
+  try {
+    const rawUa = req.headers ? (req.headers["user-agent"] || "") : "";
+    const { deviceType, browser, os } = parseUserAgent(rawUa);
+    const ip = typeof req.ip === "string" ? req.ip.slice(0, 64) : "";
+
+    await LoginLog.create({
+      userId: user._id,
+      role: user.role,
+      success,
+      ip,
+      deviceType,
+      browser,
+      os,
+      sessionId: success ? sessionId : null,
+      failureReason: success ? null : failureReason,
+      loggedInAt: new Date(),
+    });
+  } catch (err) {
+    console.error("[LOGIN LOG ERROR] Failed to record login log:", err.message);
+  }
 };
 
 /**
@@ -204,6 +245,7 @@ export const register = async (req, res, next) => {
  * Validates domain, user existence, and password.
  * Uses generic message and constant-time dummy compare for wrong credentials.
  * Rejects non-active accounts (pending, suspended, rejected).
+ * Enforces lockout policy and logs telemetry for admin and club_lead accounts.
  */
 export const login = async (req, res, next) => {
   try {
@@ -237,7 +279,10 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ email: normalizedEmail });
+    const user = await User.findOne({ email: normalizedEmail }).select(
+      "+passwordHash +failedLoginCount +lockedUntil"
+    );
+
     if (!user) {
       await bcrypt.compare(String(password), DUMMY_HASH);
       return res.status(401).json({
@@ -246,15 +291,79 @@ export const login = async (req, res, next) => {
       });
     }
 
+    const now = new Date();
+
+    // Check if account is currently locked
+    if (user.lockedUntil && user.lockedUntil > now) {
+      await bcrypt.compare(String(password), DUMMY_HASH);
+
+      await recordLoginLog({
+        user,
+        req,
+        success: false,
+        failureReason: "locked",
+      });
+
+      const retryAfterSec = Math.max(1, Math.ceil((user.lockedUntil.getTime() - now.getTime()) / 1000));
+      const remainingMinutes = Math.max(1, Math.ceil(retryAfterSec / 60));
+
+      res.set("Retry-After", String(retryAfterSec));
+      return res.status(429).json({
+        success: false,
+        message: `Too many failed attempts. Try again in ${remainingMinutes} minutes.`,
+      });
+    }
+
+    // If lock period expired, reset lock state for fresh count
+    if (user.lockedUntil && user.lockedUntil <= now) {
+      await User.findByIdAndUpdate(user._id, {
+        lockedUntil: null,
+        failedLoginCount: 0,
+      });
+      user.lockedUntil = null;
+      user.failedLoginCount = 0;
+    }
+
     const isMatch = await bcrypt.compare(String(password), user.passwordHash);
+
     if (!isMatch) {
+      // Atomic increment
+      const updatedUser = await User.findByIdAndUpdate(
+        user._id,
+        { $inc: { failedLoginCount: 1 } },
+        { new: true }
+      ).select("+failedLoginCount +lockedUntil");
+
+      if (updatedUser && updatedUser.failedLoginCount >= LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS) {
+        const lockUntil = new Date(Date.now() + LOCKOUT_CONFIG.LOCKOUT_DURATION_MS);
+        await User.findOneAndUpdate(
+          { _id: user._id, failedLoginCount: { $gte: LOCKOUT_CONFIG.MAX_FAILED_ATTEMPTS } },
+          { lockedUntil: lockUntil, failedLoginCount: 0 }
+        );
+      }
+
+      await recordLoginLog({
+        user,
+        req,
+        success: false,
+        failureReason: "bad_password",
+      });
+
       return res.status(401).json({
         success: false,
         message: "Invalid email or password",
       });
     }
 
+    // Correct password provided: check account status
     if (user.accountStatus !== "active") {
+      await recordLoginLog({
+        user,
+        req,
+        success: false,
+        failureReason: "account_not_active",
+      });
+
       const message =
         user.accountStatus === "pending"
           ? "Your account is pending admin approval."
@@ -269,6 +378,24 @@ export const login = async (req, res, next) => {
         message,
       });
     }
+
+    // Active account: reset failed login count & lockout
+    if (user.failedLoginCount > 0 || user.lockedUntil) {
+      await User.findByIdAndUpdate(user._id, {
+        failedLoginCount: 0,
+        lockedUntil: null,
+      });
+    }
+
+    const sessionId = crypto.randomUUID();
+
+    await recordLoginLog({
+      user,
+      req,
+      success: true,
+      sessionId,
+      failureReason: null,
+    });
 
     const secret = getJwtSecret();
     const token = jwt.sign(
@@ -324,4 +451,3 @@ export const getMe = async (req, res, next) => {
     next(error);
   }
 };
-
