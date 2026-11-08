@@ -8,6 +8,7 @@ import venueRouter from "./routes/venue.js";
 import eventsRouter from "./routes/events.js";
 import meRouter from "./routes/me.js";
 import attendanceRouter from "./routes/attendance.js";
+import verifyRouter from "./routes/verify.js";
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use("/api/venues", venueRouter);
 app.use("/api/events", eventsRouter);
 app.use("/api/me", meRouter);
 app.use("/api/attendance", attendanceRouter);
+app.use("/api/verify", verifyRouter);
 
 // 404 Handler
 app.use((req, res) => {

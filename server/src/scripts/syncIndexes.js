@@ -6,6 +6,7 @@ import User from "../models/User.js";
 import Venue from "../models/Venue.js";
 import Club from "../models/Club.js";
 import AuditLog from "../models/AuditLog.js";
+import Certificate from "../models/Certificate.js";
 
 /**
  * Migration utility to synchronize Mongoose schema indexes with MongoDB Atlas.
@@ -21,7 +22,7 @@ export async function syncAllIndexes() {
   console.log("Connecting to database for index synchronization...");
   await mongoose.connect(uri);
 
-  const models = [Registration, Event, User, Venue, Club, AuditLog];
+  const models = [Registration, Event, User, Venue, Club, AuditLog, Certificate];
 
   for (const model of models) {
     console.log(`Syncing indexes for model: ${model.modelName}...`);

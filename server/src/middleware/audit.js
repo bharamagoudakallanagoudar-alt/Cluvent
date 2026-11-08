@@ -9,8 +9,10 @@ import { sanitizeAuditDetails } from "../utils/auditSanitizer.js";
  * @param {string} targetType - Target resource type, e.g. "User", "Event"
  * @param {Function} [getTargetId] - Function(req, res, data) returning target ID
  * @param {Function} [getDetails] - Function(req, res, data) returning raw details object
+ * @param {Object} [options] - Options configuring audit triggers
+ * @param {number} [options.onlyStatusCode] - Only audit when res.statusCode matches (e.g. 201)
  */
-export function audit(action, targetType, getTargetId, getDetails) {
+export function audit(action, targetType, getTargetId, getDetails, options = {}) {
   return function auditMiddleware(req, res, next) {
     const originalJson = res.json.bind(res);
 
@@ -20,8 +22,9 @@ export function audit(action, targetType, getTargetId, getDetails) {
 
       const statusCode = res.statusCode || 200;
       const isSuccess = statusCode >= 200 && statusCode < 300;
+      const matchesStatusCode = !options.onlyStatusCode || statusCode === options.onlyStatusCode;
 
-      if (isSuccess && req.user) {
+      if (isSuccess && matchesStatusCode && req.user) {
         try {
           const rawTargetId = typeof getTargetId === "function"
             ? getTargetId(req, res, data)

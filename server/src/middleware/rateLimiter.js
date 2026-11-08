@@ -56,3 +56,31 @@ export function createScanRateLimiter(options = {}) {
   });
 }
 
+/**
+ * Creates a rate limiter instance for public certificate verification.
+ * Disabled by default in tests unless `enabledInTest: true`.
+ *
+ * @param {Object} options
+ * @param {number} [options.windowMs] - Window duration in milliseconds (default 1 minute)
+ * @param {number} [options.max] - Max requests per window per IP (default 60)
+ * @param {boolean} [options.enabledInTest] - Explicitly enable during tests
+ */
+export function createVerifyRateLimiter(options = {}) {
+  const windowMs = options.windowMs || Number(process.env.VERIFY_RATE_LIMIT_WINDOW_MS) || 60 * 1000;
+  const max = options.max || Number(process.env.VERIFY_RATE_LIMIT_MAX) || 60;
+
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        message: "Too many verification requests, please slow down.",
+      });
+    },
+  });
+}
+

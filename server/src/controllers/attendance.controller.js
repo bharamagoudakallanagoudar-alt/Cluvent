@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Registration from "../models/Registration.js";
 import Event from "../models/Event.js";
+import { issueCertificateForRegistration } from "../services/certificate.service.js";
 
 /**
  * Scan QR code and atomically mark attendance.
@@ -111,6 +112,16 @@ export async function scanAttendance(req, res) {
         success: false,
         message: "Attendee has already been checked in",
       });
+    }
+
+    // Best-effort auto-issue of certificate on check-in; never fails the scan
+    try {
+      await issueCertificateForRegistration({
+        registrationId: updated._id,
+        actorId: req.user.id,
+      });
+    } catch {
+      // Intentionally suppressed to guarantee scan response integrity and zero token/PII leakage
     }
 
     return res.status(200).json({

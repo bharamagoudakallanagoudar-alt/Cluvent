@@ -17,6 +17,7 @@ import {
   getEventAttendance,
   getStudentEventQr,
 } from "../controllers/attendance.controller.js";
+import { issueEventCertificates } from "../controllers/certificate.controller.js";
 
 
 const router = express.Router();
@@ -96,6 +97,23 @@ router.get(
   "/:id/attendance",
   requireRole("club_lead", "admin"),
   getEventAttendance
+);
+
+// Issue certificate for attendee (club_lead, admin)
+router.post(
+  "/:id/certificates/issue",
+  requireRole("club_lead", "admin"),
+  audit(
+    "ISSUE_CERTIFICATE",
+    "Certificate",
+    (_req, _res, data) => data?.data?._id,
+    (req) => ({
+      eventId: req.params?.id,
+      registrationId: req.body?.registrationId,
+    }),
+    { onlyStatusCode: 201 }
+  ),
+  issueEventCertificates
 );
 
 // Student QR code retrieval (student)
