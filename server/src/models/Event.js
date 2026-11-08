@@ -11,16 +11,20 @@ const eventSchema = new mongoose.Schema(
       type: String,
       required: [true, "Title is required"],
       trim: true,
+      minlength: [1, "Title must not be empty"],
+      maxlength: [100, "Title must not exceed 100 characters"],
     },
     description: {
       type: String,
       trim: true,
       default: "",
+      maxlength: [2000, "Description must not exceed 2000 characters"],
     },
     category: {
       type: String,
       required: [true, "Category is required"],
       trim: true,
+      maxlength: [50, "Category must not exceed 50 characters"],
     },
     venueId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -44,7 +48,7 @@ const eventSchema = new mongoose.Schema(
     },
     seatLimit: {
       type: Number,
-      required: [true, "Seat limit is required"],
+      default: null,
       min: [1, "Seat limit must be at least 1"],
     },
     registeredCount: {
@@ -95,6 +99,48 @@ const eventSchema = new mongoose.Schema(
     archived: {
       type: Boolean,
       default: false,
+    },
+    // Future-ready fields (UPDATES.md Section 8) - non-writable in T7
+    waitlistEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    offerWindowHours: {
+      type: Number,
+      default: 6,
+      min: 1,
+      max: 48,
+    },
+    registrationOpensAt: {
+      type: Date,
+      default: null,
+    },
+    waitlistCounter: {
+      type: Number,
+      default: 0,
+    },
+    volunteerPoints: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    volunteerRecruitment: {
+      enabled: {
+        type: Boolean,
+        default: false,
+      },
+      required: {
+        type: Number,
+        default: 0,
+      },
+      roles: {
+        type: [String],
+        default: [],
+      },
+      deadline: {
+        type: Date,
+        default: null,
+      },
     },
   },
   {

@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Event from "../models/Event.js";
 
 /**
- * Checks for venue scheduling conflicts according to Cluvent Core Rule 1:
+ * Finds all overlapping events according to Cluvent Core Rule 1:
  * Two events overlap if existing.start < new.end AND existing.end > new.start,
  * same venue, status in ("pending", "approved"), excluding the event being edited.
  * Back-to-back events (end == start) are allowed.
@@ -12,10 +12,10 @@ import Event from "../models/Event.js";
  * @param {string|mongoose.Types.ObjectId} params.venueId
  * @param {string|Date} params.startTime - ISO 8601 string or Date object
  * @param {string|Date} params.endTime - ISO 8601 string or Date object
- * @param {string|mongoose.Types.ObjectId} [params.excludeEventId=null] - Event to exclude (for edit/tiebreak)
- * @returns {Promise<{conflict: boolean, conflictingEvent: Object|null}>}
+ * @param {string|mongoose.Types.ObjectId} [params.excludeEventId=null] - Event to exclude
+ * @returns {Promise<Array<Object>>} List of conflicting events
  */
-export async function checkVenueConflict({
+export async function findVenueConflicts({
   venueId,
   startTime,
   endTime,
@@ -48,14 +48,23 @@ export async function checkVenueConflict({
     query._id = { $ne: new mongoose.Types.ObjectId(excludeEventId.toString()) };
   }
 
-  const conflictingEvent = await Event.findOne(query)
+  return Event.find(query)
     .populate("clubId", "name")
     .populate("venueId", "name capacity")
     .lean();
-
-  return {
-    conflict: Boolean(conflictingEvent),
-    conflictingEvent: conflictingEvent || null,
-  };
 }
 
+/**
+ * Checks for venue scheduling conflicts.
+ * Delegates directly to findVenueConflicts to guarantee zero duplicate overlap logic.
+ *
+ * @param {Object} params
+ * @returns {Promise<{conflict: boolean, conflictingEvent: Object|null}>}
+ */
+export async function checkVenueConflict(params) {
+  const conflicts = await findVenueConflicts(params);
+  return {
+    conflict: conflicts.length > 0,
+    conflictingEvent: conflicts[0] || null,
+  };
+}

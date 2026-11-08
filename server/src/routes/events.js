@@ -1,13 +1,85 @@
 import express from "express";
 import { authenticate, requireRole } from "../middleware/auth.js";
-import { checkConflict } from "../controllers/event.controller.js";
+import { audit } from "../middleware/audit.js";
+import {
+  checkConflict,
+  createEvent,
+  getEvents,
+  getEventById,
+  updateEvent,
+  cancelEvent,
+} from "../controllers/event.controller.js";
 
 const router = express.Router();
 
-// Require authentication and club_lead or admin role for checking conflicts
-router.use(authenticate, requireRole("club_lead", "admin"));
+// Require authentication for all event endpoints
+router.use(authenticate);
 
-router.post("/check-conflict", checkConflict);
+// Public / Authenticated read routes (students, leads, admins)
+router.get("/", getEvents);
+router.get("/:id", getEventById);
+
+// Venue conflict check (club_lead, admin)
+router.post(
+  "/check-conflict",
+  requireRole("club_lead", "admin"),
+  checkConflict
+);
+
+// Event creation (club_lead, admin)
+router.post(
+  "/",
+  requireRole("club_lead", "admin"),
+  audit(
+    "CREATE_EVENT",
+    "Event",
+    (_req, _res, data) => data?.data?.event?._id,
+    (req) => ({
+      title: req.body?.title,
+      category: req.body?.category,
+      venueId: req.body?.venueId,
+      startTime: req.body?.startTime,
+      endTime: req.body?.endTime,
+    })
+  ),
+  createEvent
+);
+
+// Event update (club_lead, admin)
+router.put(
+  "/:id",
+  requireRole("club_lead", "admin"),
+  audit(
+    "UPDATE_EVENT",
+    "Event",
+    (req) => req.params.id,
+    (req) => req.body
+  ),
+  updateEvent
+);
+
+router.patch(
+  "/:id",
+  requireRole("club_lead", "admin"),
+  audit(
+    "UPDATE_EVENT",
+    "Event",
+    (req) => req.params.id,
+    (req) => req.body
+  ),
+  updateEvent
+);
+
+// Event cancellation / soft delete (club_lead, admin)
+router.delete(
+  "/:id",
+  requireRole("club_lead", "admin"),
+  audit(
+    "CANCEL_EVENT",
+    "Event",
+    (req) => req.params.id
+  ),
+  cancelEvent
+);
 
 export default router;
-
