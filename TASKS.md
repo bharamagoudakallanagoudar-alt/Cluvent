@@ -50,7 +50,7 @@ Pending queue, approve, reject with reason, show conflict result beside each. Au
 
 ### T9 Registration + seat limit [P0] (TESTS FIRST)  **[Owner: M2]**
 Tests: last seat with many parallel requests, duplicate registration blocked, deadline respected, cancel frees a seat.
-Implement atomic seat update per AGENTS.md.
+Implement atomic seat update per AGENTS.md. Note for future task: cancelling an event must later cascade to its registrations (cancelling active registrations); not in T9.
 
 ### T10 QR attendance [P0] (TESTS FIRST, separate branch)  **[Owner: M3]**
 Generate unique signed `qrToken` per registration, student QR view, Club Lead scan endpoint, attendance idempotent.

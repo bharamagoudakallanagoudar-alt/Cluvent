@@ -71,7 +71,7 @@ Until M1 merges real auth, use the stub in `server/src/middleware/auth.js` that 
 
 ## Core rules (never break)
 1. **Venue conflict**: two events overlap if `existing.start < new.end AND existing.end > new.start`, same venue, status in (pending, approved), excluding the event being edited. Back-to-back (end == start) is allowed. This logic lives only in `services/venueConflict.js`. Note on insert race: T7 must insert then re-run checkVenueConflict (excluding own _id) with a deterministic tiebreak (earlier createdAt/_id wins; loser is removed and gets 409). Note for T8: admin approval must re-run the conflict check before approving.
-2. **Seat limit** is enforced with one atomic update: `findOneAndUpdate({_id, registeredCount: {$lt: seatLimit}}, {$inc: {registeredCount: 1}})`. Never read-then-write.
+2. **Seat limit** is enforced with one atomic update: `findOneAndUpdate({_id, registeredCount: {$lt: seatLimit}}, {$inc: {registeredCount: 1}})`. Never read-then-write. Note for future task: cancelling an event must later cascade to its registrations (cancelling active registrations); not in T9.
 3. **Attendance is idempotent**: scanning the same QR twice must not double-credit points, skills or certificates. Use a transaction or conditional update.
 4. **Roles are checked on the server** for every protected route. Never trust the client.
 5. **Audit log** every sensitive action: approvals, rejections, suspensions, event edits and cancels, news posted or removed, comment deletes, exports.
@@ -104,3 +104,4 @@ Until M1 merges real auth, use the stub in `server/src/middleware/auth.js` that 
 - `cd server && npm run dev` / `npm test`
 - `cd client && npm run dev`
 - Seed data: `cd server && npm run seed` (admin, venues, clubs, demo students)
+- Index migration / sync: `cd server && npm run sync-indexes` (drops old strict indexes and synchronizes partial indexes on Atlas)

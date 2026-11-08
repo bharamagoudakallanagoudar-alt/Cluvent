@@ -9,6 +9,10 @@ import {
   updateEvent,
   cancelEvent,
 } from "../controllers/event.controller.js";
+import {
+  registerForEvent,
+  cancelRegistration,
+} from "../controllers/registration.controller.js";
 
 const router = express.Router();
 
@@ -80,6 +84,29 @@ router.delete(
     (req) => req.params.id
   ),
   cancelEvent
+);
+
+// Event registration & cancellation (student)
+router.post(
+  "/:id/register",
+  requireRole("student"),
+  audit(
+    "REGISTER_EVENT",
+    "Registration",
+    (_req, _res, data) => data?.data?.registration?._id
+  ),
+  registerForEvent
+);
+
+router.delete(
+  "/:id/register",
+  requireRole("student"),
+  audit(
+    "CANCEL_REGISTRATION",
+    "Registration",
+    (_req, _res, data) => data?.data?.registration?._id
+  ),
+  cancelRegistration
 );
 
 export default router;

@@ -58,7 +58,7 @@ const eventSchema = new mongoose.Schema(
     },
     registrationDeadline: {
       type: Date,
-      required: [true, "Registration deadline is required"],
+      default: null,
       validate: {
         validator: function (value) {
           if (!value || !this.startTime) return true;

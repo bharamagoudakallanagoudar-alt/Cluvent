@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "seed": "node src/scripts/seed.js",
     "seed:verify": "node src/scripts/verifySeed.js",
+    "sync-indexes": "node src/scripts/syncIndexes.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "lint": "eslint .",
     "format": "prettier --write ."

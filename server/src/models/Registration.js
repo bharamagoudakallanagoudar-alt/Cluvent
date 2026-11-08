@@ -14,7 +14,14 @@ const registrationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["registered", "waitlisted", "cancelled"],
+      enum: [
+        "registered",
+        "waitlisted",
+        "offered",
+        "offer_expired",
+        "withdrawn",
+        "cancelled",
+      ],
       default: "registered",
       required: true,
     },
@@ -35,14 +42,36 @@ const registrationSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    // Future-ready waitlist fields (UPDATES.md Section 5)
+    waitlistJoinedAt: {
+      type: Date,
+      default: null,
+    },
+    waitlistSeq: {
+      type: Number,
+      default: null,
+    },
+    offerExpiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
   }
 );
 
-// Unique compound index: a student cannot register twice for the same event
-registrationSchema.index({ eventId: 1, userId: 1 }, { unique: true });
+// Named partial unique index on active statuses so cancelled/withdrawn students can register again
+registrationSchema.index(
+  { eventId: 1, userId: 1 },
+  {
+    name: "uniq_active_registration",
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ["registered", "waitlisted", "offered"] },
+    },
+  }
+);
 
 // Partial unique index on qrToken so undefined/null registrations never collide
 registrationSchema.index(
