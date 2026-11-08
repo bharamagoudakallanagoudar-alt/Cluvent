@@ -4,6 +4,7 @@ import morgan from "morgan";
 import healthRouter from "./routes/health.js";
 import authRouter from "./routes/auth.js";
 import adminRouter from "./routes/admin.js";
+import venueRouter from "./routes/venue.js";
 
 const app = express();
 
@@ -34,6 +35,7 @@ if (process.env.NODE_ENV !== "test") {
 app.use("/api", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/venues", venueRouter);
 
 // 404 Handler
 app.use((req, res) => {
