@@ -3,6 +3,7 @@ import cors from "cors";
 import morgan from "morgan";
 import healthRouter from "./routes/health.js";
 import authRouter from "./routes/auth.js";
+import adminRouter from "./routes/admin.js";
 
 const app = express();
 
@@ -24,6 +25,7 @@ if (process.env.NODE_ENV !== "test") {
 // API Routes
 app.use("/api", healthRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/admin", adminRouter);
 
 // 404 Handler
 app.use((req, res) => {
