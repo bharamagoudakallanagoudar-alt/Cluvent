@@ -2,6 +2,7 @@ import request from "supertest";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
+import { jest } from "@jest/globals";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import app from "../app.js";
 import User from "../models/User.js";
@@ -220,7 +221,7 @@ describe("T3 Club Lead Approval Suite", () => {
     });
   });
 
-  describe("3. PUT /api/admin/club-leads/:id/approve", () => {
+  describe("3. POST /api/admin/club-leads/:id/approve", () => {
     let club;
     let pendingLead;
 
@@ -241,31 +242,38 @@ describe("T3 Club Lead Approval Suite", () => {
       });
     });
 
-    it("should approve pending club lead, activate user, and set club leadId atomically", async () => {
-      const res = await request(app)
-        .put(`/api/admin/club-leads/${pendingLead._id}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`);
+    it("should approve pending club lead, activate user, set approvedBy and approvedAt, and set club leadId atomically", async () => {
+      const consoleSpy = jest.spyOn(console, "log").mockImplementation(() => {});
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-
-      // Verify in DB
-      const updatedUser = await User.findById(pendingLead._id);
-      expect(updatedUser.accountStatus).toBe("active");
-      expect(updatedUser.approvedBy.toString()).toBe(adminUser._id.toString());
-      expect(updatedUser.approvedAt).toBeDefined();
-
-      const updatedClub = await Club.findById(club._id);
-      expect(updatedClub.leadId.toString()).toBe(pendingLead._id.toString());
-    });
-
-    it("should also work via POST /api/admin/club-leads/:id/approve", async () => {
       const res = await request(app)
         .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
         .set("Authorization", `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+
+      // Verify approvedBy and approvedAt in DB
+      const updatedUser = await User.findById(pendingLead._id);
+      expect(updatedUser.accountStatus).toBe("active");
+      expect(updatedUser.approvedBy.toString()).toBe(adminUser._id.toString());
+      expect(updatedUser.approvedAt).toBeInstanceOf(Date);
+
+      // Verify club leadId updated
+      const updatedClub = await Club.findById(club._id);
+      expect(updatedClub.leadId.toString()).toBe(pendingLead._id.toString());
+
+      // Verify email console line printed and never logs passwords/tokens
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[EMAIL NOTIFICATION]")
+      );
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining(pendingLead.email)
+      );
+      const logOutput = consoleSpy.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(logOutput).not.toMatch(/password/i);
+      expect(logOutput).not.toMatch(/Bearer/i);
+
+      consoleSpy.mockRestore();
     });
 
     it("should return 409 if club already has an assigned lead", async () => {
@@ -282,7 +290,7 @@ describe("T3 Club Lead Approval Suite", () => {
       await club.save();
 
       const res = await request(app)
-        .put(`/api/admin/club-leads/${pendingLead._id}/approve`)
+        .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
         .set("Authorization", `Bearer ${adminToken}`);
 
       expect(res.status).toBe(409);
@@ -308,10 +316,10 @@ describe("T3 Club Lead Approval Suite", () => {
       // Fire both approvals in parallel
       const [res1, res2] = await Promise.all([
         request(app)
-          .put(`/api/admin/club-leads/${pendingLead._id}/approve`)
+          .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
           .set("Authorization", `Bearer ${adminToken}`),
         request(app)
-          .put(`/api/admin/club-leads/${secondPendingLead._id}/approve`)
+          .post(`/api/admin/club-leads/${secondPendingLead._id}/approve`)
           .set("Authorization", `Bearer ${adminToken}`),
       ]);
 
@@ -335,7 +343,7 @@ describe("T3 Club Lead Approval Suite", () => {
     it("should return 404 if user to approve does not exist", async () => {
       const nonExistentId = new mongoose.Types.ObjectId();
       const res = await request(app)
-        .put(`/api/admin/club-leads/${nonExistentId}/approve`)
+        .post(`/api/admin/club-leads/${nonExistentId}/approve`)
         .set("Authorization", `Bearer ${adminToken}`);
 
       expect(res.status).toBe(404);
@@ -344,7 +352,7 @@ describe("T3 Club Lead Approval Suite", () => {
 
     it("should return 400 for invalid ObjectId format", async () => {
       const res = await request(app)
-        .put("/api/admin/club-leads/invalid-id-123/approve")
+        .post("/api/admin/club-leads/invalid-id-123/approve")
         .set("Authorization", `Bearer ${adminToken}`);
 
       expect(res.status).toBe(400);
@@ -352,7 +360,7 @@ describe("T3 Club Lead Approval Suite", () => {
     });
   });
 
-  describe("4. PUT /api/admin/club-leads/:id/reject", () => {
+  describe("4. POST /api/admin/club-leads/:id/reject", () => {
     let pendingLead;
 
     beforeEach(async () => {
@@ -366,10 +374,12 @@ describe("T3 Club Lead Approval Suite", () => {
       });
     });
 
-    it("should reject pending club lead with a valid reason (1-500 chars)", async () => {
+    it("should reject pending club lead with reason, WITHOUT setting approvedBy or approvedAt", async () => {
+      const consoleSpy = jest.spyOn(console, "log").mockImplementation(() => {});
       const reason = "Incomplete application details and invalid credentials.";
+
       const res = await request(app)
-        .put(`/api/admin/club-leads/${pendingLead._id}/reject`)
+        .post(`/api/admin/club-leads/${pendingLead._id}/reject`)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({ reason });
 
@@ -379,13 +389,50 @@ describe("T3 Club Lead Approval Suite", () => {
       const updatedUser = await User.findById(pendingLead._id);
       expect(updatedUser.accountStatus).toBe("rejected");
       expect(updatedUser.rejectionReason).toBe(reason);
-      expect(updatedUser.approvedBy.toString()).toBe(adminUser._id.toString());
-      expect(updatedUser.approvedAt).toBeDefined();
+
+      // Requirement 2: do not set approvedBy or approvedAt on reject
+      expect(updatedUser.approvedBy).toBeNull();
+      expect(updatedUser.approvedAt).toBeNull();
+
+      // Verify email console line printed and never logs passwords/tokens
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[EMAIL NOTIFICATION]")
+      );
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining(pendingLead.email)
+      );
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining(reason)
+      );
+      const logOutput = consoleSpy.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(logOutput).not.toMatch(/password/i);
+      expect(logOutput).not.toMatch(/Bearer/i);
+
+      consoleSpy.mockRestore();
+    });
+
+    it("should return the rejection reason on login for rejected club lead", async () => {
+      const reason = "Application rejected due to invalid branch verification.";
+
+      await request(app)
+        .post(`/api/admin/club-leads/${pendingLead._id}/reject`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ reason });
+
+      // Attempt login as the rejected lead
+      const loginRes = await request(app).post("/api/auth/login").send({
+        email: "reject.me@bmsce.ac.in",
+        password: "pass123",
+      });
+
+      expect(loginRes.status).toBe(403);
+      expect(loginRes.body.success).toBe(false);
+      expect(loginRes.body.message).toContain(reason);
     });
 
     it("should reject if reason is missing or empty string", async () => {
       const res = await request(app)
-        .put(`/api/admin/club-leads/${pendingLead._id}/reject`)
+        .post(`/api/admin/club-leads/${pendingLead._id}/reject`)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({ reason: "   " });
 
@@ -397,7 +444,7 @@ describe("T3 Club Lead Approval Suite", () => {
     it("should reject if reason exceeds 500 characters", async () => {
       const longReason = "a".repeat(501);
       const res = await request(app)
-        .put(`/api/admin/club-leads/${pendingLead._id}/reject`)
+        .post(`/api/admin/club-leads/${pendingLead._id}/reject`)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({ reason: longReason });
 
@@ -409,7 +456,7 @@ describe("T3 Club Lead Approval Suite", () => {
     it("should return 404 if target user is not a club_lead", async () => {
       // Try to reject a student
       const res = await request(app)
-        .put(`/api/admin/club-leads/${studentUser._id}/reject`)
+        .post(`/api/admin/club-leads/${studentUser._id}/reject`)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({ reason: "Valid rejection reason" });
 
@@ -418,9 +465,10 @@ describe("T3 Club Lead Approval Suite", () => {
     });
   });
 
-  describe("5. PUT /api/admin/club-leads/:id/suspend", () => {
+  describe("5. POST /api/admin/club-leads/:id/suspend", () => {
     let club;
     let activeLead;
+    let activeLeadToken;
 
     beforeEach(async () => {
       club = await Club.create({
@@ -440,11 +488,26 @@ describe("T3 Club Lead Approval Suite", () => {
 
       club.leadId = activeLead._id;
       await club.save();
+
+      activeLeadToken = jwt.sign(
+        { id: activeLead._id.toString(), role: "club_lead", clubId: club._id.toString() },
+        JWT_SECRET,
+        { algorithm: "HS256", expiresIn: "7d" }
+      );
     });
 
-    it("should suspend active club lead and reset Club.leadId to null while keeping user.clubId", async () => {
+    it("should suspend active club lead, reset Club.leadId to null, print email console line without secrets, and reject old token with 403", async () => {
+      const consoleSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+
+      // 1. Verify token works before suspension
+      const preMeRes = await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", `Bearer ${activeLeadToken}`);
+      expect(preMeRes.status).toBe(200);
+
+      // 2. Suspend lead
       const res = await request(app)
-        .put(`/api/admin/club-leads/${activeLead._id}/suspend`)
+        .post(`/api/admin/club-leads/${activeLead._id}/suspend`)
         .set("Authorization", `Bearer ${adminToken}`);
 
       expect(res.status).toBe(200);
@@ -458,12 +521,33 @@ describe("T3 Club Lead Approval Suite", () => {
       // Verify club leadId is cleared
       const updatedClub = await Club.findById(club._id);
       expect(updatedClub.leadId).toBeNull();
+
+      // Verify email console line printed and never logs passwords/tokens
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[EMAIL NOTIFICATION]")
+      );
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining(activeLead.email)
+      );
+      const logOutput = consoleSpy.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(logOutput).not.toMatch(/password/i);
+      expect(logOutput).not.toMatch(/Bearer/i);
+
+      // 3. Verify suspended lead's old token now receives 403 Forbidden
+      const postMeRes = await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", `Bearer ${activeLeadToken}`);
+      expect(postMeRes.status).toBe(403);
+      expect(postMeRes.body.success).toBe(false);
+      expect(postMeRes.body.message).toMatch(/suspended/i);
+
+      consoleSpy.mockRestore();
     });
 
     it("should allow assigning a new club lead to the same club after suspension", async () => {
       // 1. Suspend the current lead
       await request(app)
-        .put(`/api/admin/club-leads/${activeLead._id}/suspend`)
+        .post(`/api/admin/club-leads/${activeLead._id}/suspend`)
         .set("Authorization", `Bearer ${adminToken}`);
 
       // 2. Create a new pending lead for the same club
@@ -478,7 +562,7 @@ describe("T3 Club Lead Approval Suite", () => {
 
       // 3. Approve the new lead - should succeed now that club.leadId is null
       const approveRes = await request(app)
-        .put(`/api/admin/club-leads/${newLead._id}/approve`)
+        .post(`/api/admin/club-leads/${newLead._id}/approve`)
         .set("Authorization", `Bearer ${adminToken}`);
 
       expect(approveRes.status).toBe(200);
@@ -490,11 +574,102 @@ describe("T3 Club Lead Approval Suite", () => {
 
     it("should return 404 if user to suspend is not found or not a club_lead", async () => {
       const res = await request(app)
-        .put(`/api/admin/club-leads/${studentUser._id}/suspend`)
+        .post(`/api/admin/club-leads/${studentUser._id}/suspend`)
         .set("Authorization", `Bearer ${adminToken}`);
 
       expect(res.status).toBe(404);
       expect(res.body.success).toBe(false);
+    });
+  });
+
+  describe("6. Parallel Race Conditions & State Consistency", () => {
+    it("should handle parallel approve and reject on the same pending lead: exactly one succeeds with 200, other gets 409", async () => {
+      const testClub = await Club.create({
+        name: "Drama Club",
+        description: "BMSCE Drama Club",
+      });
+
+      const passwordHash = await bcrypt.hash("pass123", 10);
+      const targetLead = await User.create({
+        name: "Drama Lead",
+        email: "drama.lead@bmsce.ac.in",
+        passwordHash,
+        role: "club_lead",
+        accountStatus: "pending",
+        clubId: testClub._id,
+      });
+
+      const [resApprove, resReject] = await Promise.all([
+        request(app)
+          .post(`/api/admin/club-leads/${targetLead._id}/approve`)
+          .set("Authorization", `Bearer ${adminToken}`),
+        request(app)
+          .post(`/api/admin/club-leads/${targetLead._id}/reject`)
+          .set("Authorization", `Bearer ${adminToken}`)
+          .send({ reason: "Rejecting during race condition" }),
+      ]);
+
+      const statuses = [resApprove.status, resReject.status].sort();
+      expect(statuses).toEqual([200, 409]);
+
+      const finalUser = await User.findById(targetLead._id);
+      const finalClub = await Club.findById(testClub._id);
+
+      if (resApprove.status === 200) {
+        // Approve succeeded: user active, club claimed
+        expect(finalUser.accountStatus).toBe("active");
+        expect(finalClub.leadId.toString()).toBe(targetLead._id.toString());
+        expect(resReject.status).toBe(409);
+      } else {
+        // Reject succeeded: user rejected, club unclaimed
+        expect(finalUser.accountStatus).toBe("rejected");
+        expect(finalClub.leadId).toBeNull();
+        expect(resApprove.status).toBe(409);
+      }
+    });
+  });
+
+  describe("7. Login Messages for Pending and Suspended Leads", () => {
+    it("should return 'Your account is pending admin approval.' on login for pending club lead", async () => {
+      const passwordHash = await bcrypt.hash("password123", 10);
+      await User.create({
+        name: "Pending Lead User",
+        email: "pending.msg@bmsce.ac.in",
+        passwordHash,
+        role: "club_lead",
+        accountStatus: "pending",
+      });
+
+      const res = await request(app).post("/api/auth/login").send({
+        email: "pending.msg@bmsce.ac.in",
+        password: "password123",
+      });
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toBe("Your account is pending admin approval.");
+    });
+
+    it("should return 'Your account has been suspended. Please contact administrator.' on login for suspended club lead", async () => {
+      const passwordHash = await bcrypt.hash("password123", 10);
+      await User.create({
+        name: "Suspended Lead User",
+        email: "suspended.msg@bmsce.ac.in",
+        passwordHash,
+        role: "club_lead",
+        accountStatus: "suspended",
+      });
+
+      const res = await request(app).post("/api/auth/login").send({
+        email: "suspended.msg@bmsce.ac.in",
+        password: "password123",
+      });
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toBe(
+        "Your account has been suspended. Please contact administrator."
+      );
     });
   });
 });

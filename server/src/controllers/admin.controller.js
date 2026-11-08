@@ -164,36 +164,40 @@ export const rejectClubLead = async (req, res, next) => {
       });
     }
 
-    const user = await User.findById(id);
-    if (!user || user.role !== "club_lead") {
+    const userExists = await User.findOne({ _id: id, role: "club_lead" });
+    if (!userExists) {
       return res.status(404).json({
         success: false,
         message: "Club Lead not found",
       });
     }
 
-    if (user.accountStatus !== "pending") {
+    // Atomic conditional transition from pending -> rejected
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: id, role: "club_lead", accountStatus: "pending" },
+      {
+        accountStatus: "rejected",
+        rejectionReason: reason.trim(),
+      },
+      { new: true }
+    );
+
+    if (!updatedUser) {
       return res.status(409).json({
         success: false,
-        message: `User is not in pending status (current status: ${user.accountStatus})`,
+        message: `User is no longer in pending status (current status: ${userExists.accountStatus})`,
       });
     }
 
-    user.accountStatus = "rejected";
-    user.rejectionReason = reason.trim();
-    user.approvedBy = req.user.id;
-    user.approvedAt = new Date();
-    await user.save();
-
     // Log notification per PRD/TASKS.md
     console.log(
-      `[EMAIL NOTIFICATION] To: ${user.email} | Subject: Account Rejected | Reason: ${reason.trim()}`
+      `[EMAIL NOTIFICATION] To: ${updatedUser.email} | Subject: Account Rejected | Reason: ${reason.trim()}`
     );
 
     return res.status(200).json({
       success: true,
       data: {
-        user: sanitizeUser(user),
+        user: sanitizeUser(updatedUser),
         message: "Club Lead rejected successfully",
       },
     });
@@ -203,8 +207,9 @@ export const rejectClubLead = async (req, res, next) => {
 };
 
 /**
- * PUT or POST /api/admin/club-leads/:id/suspend
- * Suspends Club Lead and resets Club.leadId to null (filter leadId == user._id),
+ * POST /api/admin/club-leads/:id/suspend
+ * Suspends Club Lead atomically from 'active' status only,
+ * and resets Club.leadId to null (filter leadId == user._id),
  * preserving user.clubId for historical record.
  */
 export const suspendClubLead = async (req, res, next) => {
@@ -218,24 +223,40 @@ export const suspendClubLead = async (req, res, next) => {
       });
     }
 
-    const user = await User.findById(id);
-    if (!user || user.role !== "club_lead") {
+    const userExists = await User.findOne({ _id: id, role: "club_lead" });
+    if (!userExists) {
       return res.status(404).json({
         success: false,
         message: "Club Lead not found",
       });
     }
 
-    user.accountStatus = "suspended";
-    await user.save();
+    // Atomic conditional transition from active -> suspended only
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: id, role: "club_lead", accountStatus: "active" },
+      { accountStatus: "suspended" },
+      { new: true }
+    );
+
+    if (!updatedUser) {
+      return res.status(409).json({
+        success: false,
+        message: `User is not in active status (current status: ${userExists.accountStatus})`,
+      });
+    }
 
     // Reset Club.leadId to null so the club can be reassigned
-    await Club.findOneAndUpdate({ leadId: user._id }, { leadId: null });
+    await Club.findOneAndUpdate({ leadId: updatedUser._id }, { leadId: null });
+
+    // Log notification per PRD/TASKS.md
+    console.log(
+      `[EMAIL NOTIFICATION] To: ${updatedUser.email} | Subject: Account Suspended | Message: Your club lead account has been suspended.`
+    );
 
     return res.status(200).json({
       success: true,
       data: {
-        user: sanitizeUser(user),
+        user: sanitizeUser(updatedUser),
         message: "Club Lead suspended successfully",
       },
     });
@@ -243,3 +264,4 @@ export const suspendClubLead = async (req, res, next) => {
     next(error);
   }
 };
+
