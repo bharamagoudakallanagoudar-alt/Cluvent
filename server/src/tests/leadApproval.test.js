@@ -238,23 +238,24 @@ describe("T3 Club Lead Approval Suite", () => {
         passwordHash,
         role: "club_lead",
         accountStatus: "pending",
-        clubId: club._id,
       });
     });
 
-    it("should approve pending club lead, activate user, set approvedBy and approvedAt, and set club leadId atomically", async () => {
+    it("should approve pending club lead, activate user, set clubId from body, set approvedBy and approvedAt, and set club leadId atomically", async () => {
       const consoleSpy = jest.spyOn(console, "log").mockImplementation(() => {});
 
       const res = await request(app)
         .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`);
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ clubId: club._id });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
 
-      // Verify approvedBy and approvedAt in DB
+      // Verify approvedBy, approvedAt, and clubId in DB
       const updatedUser = await User.findById(pendingLead._id);
       expect(updatedUser.accountStatus).toBe("active");
+      expect(updatedUser.clubId.toString()).toBe(club._id.toString());
       expect(updatedUser.approvedBy.toString()).toBe(adminUser._id.toString());
       expect(updatedUser.approvedAt).toBeInstanceOf(Date);
 
@@ -276,6 +277,38 @@ describe("T3 Club Lead Approval Suite", () => {
       consoleSpy.mockRestore();
     });
 
+    it("should return 400 when approving without clubId in body, keeping user pending and club untouched", async () => {
+      const res = await request(app)
+        .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({}); // missing clubId
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/clubId/i);
+
+      // Verify user remains pending with no club assigned
+      const unchangedUser = await User.findById(pendingLead._id);
+      expect(unchangedUser.accountStatus).toBe("pending");
+      expect(unchangedUser.clubId).toBeNull();
+
+      // Verify club leadId remains null
+      const unchangedClub = await Club.findById(club._id);
+      expect(unchangedClub.leadId).toBeNull();
+    });
+
+    it("should return 404 if clubId in body does not exist in database", async () => {
+      const fakeClubId = new mongoose.Types.ObjectId();
+      const res = await request(app)
+        .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ clubId: fakeClubId });
+
+      expect(res.status).toBe(404);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/club not found/i);
+    });
+
     it("should return 409 if club already has an assigned lead", async () => {
       // Assign another user as lead to the club
       const otherLead = await User.create({
@@ -291,7 +324,8 @@ describe("T3 Club Lead Approval Suite", () => {
 
       const res = await request(app)
         .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`);
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ clubId: club._id });
 
       expect(res.status).toBe(409);
       expect(res.body.success).toBe(false);
@@ -310,17 +344,18 @@ describe("T3 Club Lead Approval Suite", () => {
         passwordHash: "hash",
         role: "club_lead",
         accountStatus: "pending",
-        clubId: club._id,
       });
 
       // Fire both approvals in parallel
       const [res1, res2] = await Promise.all([
         request(app)
           .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
-          .set("Authorization", `Bearer ${adminToken}`),
+          .set("Authorization", `Bearer ${adminToken}`)
+          .send({ clubId: club._id }),
         request(app)
           .post(`/api/admin/club-leads/${secondPendingLead._id}/approve`)
-          .set("Authorization", `Bearer ${adminToken}`),
+          .set("Authorization", `Bearer ${adminToken}`)
+          .send({ clubId: club._id }),
       ]);
 
       const statuses = [res1.status, res2.status].sort();
@@ -335,16 +370,19 @@ describe("T3 Club Lead Approval Suite", () => {
 
       const successfulUser = await User.findById(successfulUserId);
       expect(successfulUser.accountStatus).toBe("active");
+      expect(successfulUser.clubId.toString()).toBe(club._id.toString());
 
       const failedUser = await User.findById(failedUserId);
       expect(failedUser.accountStatus).toBe("pending");
+      expect(failedUser.clubId).toBeNull();
     });
 
     it("should return 404 if user to approve does not exist", async () => {
       const nonExistentId = new mongoose.Types.ObjectId();
       const res = await request(app)
         .post(`/api/admin/club-leads/${nonExistentId}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`);
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ clubId: club._id });
 
       expect(res.status).toBe(404);
       expect(res.body.success).toBe(false);
@@ -353,7 +391,8 @@ describe("T3 Club Lead Approval Suite", () => {
     it("should return 400 for invalid ObjectId format", async () => {
       const res = await request(app)
         .post("/api/admin/club-leads/invalid-id-123/approve")
-        .set("Authorization", `Bearer ${adminToken}`);
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ clubId: club._id });
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
@@ -563,7 +602,8 @@ describe("T3 Club Lead Approval Suite", () => {
       // 3. Approve the new lead - should succeed now that club.leadId is null
       const approveRes = await request(app)
         .post(`/api/admin/club-leads/${newLead._id}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`);
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ clubId: club._id });
 
       expect(approveRes.status).toBe(200);
       expect(approveRes.body.success).toBe(true);
@@ -602,7 +642,8 @@ describe("T3 Club Lead Approval Suite", () => {
       const [resApprove, resReject] = await Promise.all([
         request(app)
           .post(`/api/admin/club-leads/${targetLead._id}/approve`)
-          .set("Authorization", `Bearer ${adminToken}`),
+          .set("Authorization", `Bearer ${adminToken}`)
+          .send({ clubId: testClub._id }),
         request(app)
           .post(`/api/admin/club-leads/${targetLead._id}/reject`)
           .set("Authorization", `Bearer ${adminToken}`)

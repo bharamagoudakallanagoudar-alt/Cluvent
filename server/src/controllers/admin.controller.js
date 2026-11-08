@@ -71,24 +71,26 @@ export const approveClubLead = async (req, res, next) => {
       });
     }
 
-    if (!user.clubId) {
+    const { clubId } = req.body;
+
+    if (!clubId || !mongoose.Types.ObjectId.isValid(clubId)) {
       return res.status(400).json({
         success: false,
-        message: "Club Lead has no associated clubId to approve",
+        message: "A valid clubId is required in the request body",
       });
     }
 
-    const club = await Club.findById(user.clubId);
+    const club = await Club.findById(clubId);
     if (!club) {
       return res.status(404).json({
         success: false,
-        message: "Assigned club not found",
+        message: "Club not found",
       });
     }
 
     // 1. Atomic claim of the club
     const claimedClub = await Club.findOneAndUpdate(
-      { _id: user.clubId, leadId: null },
+      { _id: clubId, leadId: null },
       { leadId: user._id },
       { new: true }
     );
@@ -105,6 +107,7 @@ export const approveClubLead = async (req, res, next) => {
       { _id: user._id, role: "club_lead", accountStatus: "pending" },
       {
         accountStatus: "active",
+        clubId: claimedClub._id,
         approvedBy: req.user.id,
         approvedAt: new Date(),
       },
@@ -114,7 +117,7 @@ export const approveClubLead = async (req, res, next) => {
     if (!updatedUser) {
       // Rollback the club claim
       await Club.findOneAndUpdate(
-        { _id: user.clubId, leadId: user._id },
+        { _id: clubId, leadId: user._id },
         { leadId: null }
       );
       return res.status(409).json({
