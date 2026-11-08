@@ -13,6 +13,11 @@ import {
   registerForEvent,
   cancelRegistration,
 } from "../controllers/registration.controller.js";
+import {
+  getEventAttendance,
+  getStudentEventQr,
+} from "../controllers/attendance.controller.js";
+
 
 const router = express.Router();
 
@@ -84,6 +89,20 @@ router.delete(
     (req) => req.params.id
   ),
   cancelEvent
+);
+
+// Attendance roster (club_lead, admin)
+router.get(
+  "/:id/attendance",
+  requireRole("club_lead", "admin"),
+  getEventAttendance
+);
+
+// Student QR code retrieval (student)
+router.get(
+  "/:id/qr",
+  requireRole("student"),
+  getStudentEventQr
 );
 
 // Event registration & cancellation (student)

@@ -28,3 +28,31 @@ export function createAuthRateLimiter(options = {}) {
   });
 }
 
+/**
+ * Creates a rate limiter instance for attendance scanning endpoints.
+ * Disabled by default in tests unless `enabledInTest: true`.
+ *
+ * @param {Object} options
+ * @param {number} [options.windowMs] - Window duration in milliseconds (default 1 minute)
+ * @param {number} [options.max] - Max requests per window per IP (default 120)
+ * @param {boolean} [options.enabledInTest] - Explicitly enable during tests
+ */
+export function createScanRateLimiter(options = {}) {
+  const windowMs = options.windowMs || Number(process.env.SCAN_RATE_LIMIT_WINDOW_MS) || 60 * 1000;
+  const max = options.max || Number(process.env.SCAN_RATE_LIMIT_MAX) || 120;
+
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        message: "Too many scan attempts, please slow down.",
+      });
+    },
+  });
+}
+
