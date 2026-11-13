@@ -10,50 +10,143 @@
 
 :root,
 [data-theme="light"] {
-  --bg: #F4F6F8;
+  /* Surface hierarchy: 3 clear levels */
+  --bg: #F4F6F8;                      /* Level 1: Canvas base */
+  --card-bg: rgba(255, 255, 255, 0.78); /* Level 2: Surface card */
+  --card-border: #DCE1E8;
+  --raised-bg: rgba(255, 255, 255, 0.94); /* Level 3: Raised / Dialog */
+
+  /* Brand Typography & Lines */
   --ink: #0F1B2D;
-  --accent: #2D5BFF;
   --muted: #5B6778;
   --line: #DCE1E8;
 
+  /* Accent & Secondary Supporting Tints */
+  --accent: #2D5BFF;
+  --tint-violet: #6366F1;
+  --tint-violet-subtle: rgba(99, 102, 241, 0.10);
+  --tint-violet-border: rgba(99, 102, 241, 0.22);
+  --tint-teal: #0D9488;
+  --tint-teal-subtle: rgba(13, 148, 136, 0.10);
+  --tint-teal-border: rgba(13, 148, 136, 0.22);
+
+  /* Glass tokens */
   --glass-bg: rgba(244, 246, 248, 0.45);
   --glass-border: rgba(255, 255, 255, 0.65);
   --glass-sheen: inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
 
-  --cluvent-ink: #0F1B2D;
-  --cluvent-accent: #2D5BFF;
-  --cluvent-paper: #F4F6F8;
-  --cluvent-muted: #5B6778;
-  --cluvent-line: #DCE1E8;
+  /* Hero Panel Edge & Sheen */
+  --hero-glass-bg: rgba(255, 255, 255, 0.65);
+  --hero-border: rgba(220, 225, 232, 0.85);
+  --hero-border-top: rgba(255, 255, 255, 1);
+  --hero-sheen: inset 0 1px 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 0 rgba(15, 27, 45, 0.03);
+
+  /* Category Chip Tint Pairs */
+  --cat-hackathon-bg: rgba(99, 102, 241, 0.12);
+  --cat-hackathon-text: #4338CA;
+  --cat-hackathon-border: rgba(99, 102, 241, 0.25);
+
+  --cat-workshop-bg: rgba(13, 148, 136, 0.12);
+  --cat-workshop-text: #0F766E;
+  --cat-workshop-border: rgba(13, 148, 136, 0.25);
+
+  --cat-tech-bg: rgba(45, 91, 255, 0.12);
+  --cat-tech-text: #1E40AF;
+  --cat-tech-border: rgba(45, 91, 255, 0.25);
+
+  --cat-cultural-bg: rgba(225, 29, 72, 0.10);
+  --cat-cultural-text: #BE123C;
+  --cat-cultural-border: rgba(225, 29, 72, 0.22);
+
+  --cat-other-bg: rgba(91, 103, 120, 0.10);
+  --cat-other-text: #334155;
+  --cat-other-border: rgba(91, 103, 120, 0.22);
+
+  /* Background Grid & Gradient Blends */
+  --bg-radial-accent: rgba(45, 91, 255, 0.07);
+  --bg-radial-violet: rgba(99, 102, 241, 0.06);
+  --bg-radial-teal: rgba(13, 148, 136, 0.04);
+  --bg-grid: rgba(15, 27, 45, 0.025);
 }
 
 [data-theme="dark"] {
-  --bg: #0A0E15;
+  /* Surface hierarchy: 3 clear levels (lifting from dark background) */
+  --bg: #0A0E15;                      /* Level 1: Deep canvas */
+  --card-bg: #121824;                 /* Level 2: Lifted surface card */
+  --card-border: #232C3B;
+  --raised-bg: #171E2E;               /* Level 3: Raised modal / floating popover */
+
+  /* Brand Typography & Lines */
   --ink: #EEF1F6;
-  --accent: #6C8CFF;
   --muted: #93A0B3;
   --line: #232C3B;
 
+  /* Accent & Secondary Supporting Tints */
+  --accent: #6C8CFF;
+  --tint-violet: #818CF8;
+  --tint-violet-subtle: rgba(129, 140, 248, 0.14);
+  --tint-violet-border: rgba(129, 140, 248, 0.28);
+  --tint-teal: #2DD4BF;
+  --tint-teal-subtle: rgba(45, 212, 191, 0.14);
+  --tint-teal-border: rgba(45, 212, 191, 0.28);
+
+  /* Glass tokens */
   --glass-bg: rgba(10, 14, 21, 0.40);
   --glass-border: rgba(255, 255, 255, 0.08);
   --glass-sheen: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
 
-  --cluvent-ink: #EEF1F6;
-  --cluvent-accent: #6C8CFF;
-  --cluvent-paper: #0A0E15;
-  --cluvent-muted: #93A0B3;
-  --cluvent-line: #232C3B;
+  /* Hero Panel Edge & Sheen */
+  --hero-glass-bg: rgba(18, 24, 36, 0.60);
+  --hero-border: rgba(35, 44, 59, 0.85);
+  --hero-border-top: rgba(255, 255, 255, 0.24);
+  --hero-sheen: inset 0 1px 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 0 rgba(255, 255, 255, 0.04);
+
+  /* Category Chip Tint Pairs */
+  --cat-hackathon-bg: rgba(129, 140, 248, 0.16);
+  --cat-hackathon-text: #C7D2FE;
+  --cat-hackathon-border: rgba(129, 140, 248, 0.35);
+
+  --cat-workshop-bg: rgba(45, 212, 191, 0.16);
+  --cat-workshop-text: #99F6E4;
+  --cat-workshop-border: rgba(45, 212, 191, 0.35);
+
+  --cat-tech-bg: rgba(108, 140, 255, 0.16);
+  --cat-tech-text: #BFDBFE;
+  --cat-tech-border: rgba(108, 140, 255, 0.35);
+
+  --cat-cultural-bg: rgba(251, 113, 133, 0.16);
+  --cat-cultural-text: #FECDD3;
+  --cat-cultural-border: rgba(251, 113, 133, 0.35);
+
+  --cat-other-bg: rgba(147, 160, 179, 0.14);
+  --cat-other-text: #E2E8F0;
+  --cat-other-border: rgba(147, 160, 179, 0.28);
+
+  /* Background Grid & Gradient Blends */
+  --bg-radial-accent: rgba(108, 140, 255, 0.09);
+  --bg-radial-violet: rgba(129, 140, 248, 0.07);
+  --bg-radial-teal: rgba(45, 212, 191, 0.05);
+  --bg-grid: rgba(238, 241, 246, 0.025);
 }
 
 body {
   margin: 0;
   background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 60% 40% at 15% 5%, var(--bg-radial-accent), transparent 60%),
+    radial-gradient(ellipse 50% 50% at 85% 95%, var(--bg-radial-violet), transparent 60%),
+    radial-gradient(ellipse 40% 40% at 65% 45%, var(--bg-radial-teal), transparent 50%),
+    linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
+  background-attachment: fixed;
   color: var(--ink);
   font-family: "Sora", system-ui, -apple-system, sans-serif;
   line-height: 1.6;
 }
 
-/* Hide all visible scrollbars globally while preserving functional scrolling (wheel/touch/keys) */
+/* Hide all visible scrollbars globally while preserving functional scrolling */
 html,
 body,
 * {
@@ -74,16 +167,31 @@ body,
   box-shadow: var(--glass-sheen);
 }
 
+/* Hero Panel: prominent glass edge and inner sheen */
+.hero-glass {
+  background-color: var(--hero-glass-bg);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid var(--hero-border);
+  border-top: 1px solid var(--hero-border-top);
+  box-shadow: var(--hero-sheen), 0 24px 48px -12px rgba(15, 27, 45, 0.18);
+}
+
+[data-theme="dark"] .hero-glass {
+  box-shadow: var(--hero-sheen), 0 24px 48px -12px rgba(0, 0, 0, 0.50);
+}
+
 @supports not (backdrop-filter: blur(18px)) {
-  .glass-panel {
-    background-color: var(--bg);
+  .glass-panel,
+  .hero-glass {
+    background-color: var(--card-bg);
     border: 1px solid var(--line);
   }
 }
 
 /* Near-solid modal panel (~0.92 alpha) for optimal text legibility over dark backdrop */
 .modal-panel {
-  background-color: rgba(244, 246, 248, 0.92);
+  background-color: var(--raised-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--line);
@@ -91,12 +199,90 @@ body,
 }
 
 [data-theme="dark"] .modal-panel {
-  background-color: rgba(10, 14, 21, 0.92);
-  border: 1px solid var(--line);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
 }
 
-/* Accent light blooms for real glass visibility */
+/* Accent gradient text for hero headline key phrase */
+.text-accent-gradient {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--tint-violet) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Typography scale utilities */
+.text-display {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  line-height: clamp(2.5rem, 5.5vw, 3.75rem);
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+.text-h2 {
+  font-size: clamp(1.75rem, 3.5vw, 2.25rem);
+  line-height: clamp(2rem, 4vw, 2.625rem);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.text-h3 {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+.text-body {
+  font-size: 1rem;
+  line-height: 1.625rem;
+  font-weight: 400;
+}
+
+.text-small {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+
+.text-eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* Distinct category chip classes */
+.chip-hackathon {
+  background-color: var(--cat-hackathon-bg);
+  color: var(--cat-hackathon-text);
+  border: 1px solid var(--cat-hackathon-border);
+}
+
+.chip-workshop {
+  background-color: var(--cat-workshop-bg);
+  color: var(--cat-workshop-text);
+  border: 1px solid var(--cat-workshop-border);
+}
+
+.chip-technical {
+  background-color: var(--cat-tech-bg);
+  color: var(--cat-tech-text);
+  border: 1px solid var(--cat-tech-border);
+}
+
+.chip-cultural {
+  background-color: var(--cat-cultural-bg);
+  color: var(--cat-cultural-text);
+  border: 1px solid var(--cat-cultural-border);
+}
+
+.chip-other {
+  background-color: var(--cat-other-bg);
+  color: var(--cat-other-text);
+  border: 1px solid var(--cat-other-border);
+}
+
+/* Ambient Accent Blooms */
 .accent-blob {
   position: absolute;
   border-radius: 9999px;

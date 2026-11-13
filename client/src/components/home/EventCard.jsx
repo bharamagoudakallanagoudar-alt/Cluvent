@@ -1,4 +1,5 @@
 import { Calendar, MapPin } from "lucide-react";
+import { getCategoryChipClass } from "../../utils/categories.js";
 
 export default function EventCard({ event, onViewDetails }) {
   const clubName = event.clubId?.name || event.clubName || "BMSCE Club";
@@ -15,22 +16,24 @@ export default function EventCard({ event, onViewDetails }) {
       })
     : event.date || "Upcoming";
 
+  const chipClass = getCategoryChipClass(event.category);
+
   return (
     <article className="glass-panel rounded-3xl p-6 flex flex-col justify-between hover:border-accent/40 transition-all duration-200">
       <div>
         <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-xs font-bold text-accent truncate">{clubName}</span>
-          <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-muted/10 text-muted border border-line shrink-0">
+          <span className="text-small font-semibold text-accent truncate">{clubName}</span>
+          <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${chipClass}`}>
             {event.category || "General"}
           </span>
         </div>
 
-        <h3 className="text-lg font-bold text-ink mb-1.5 line-clamp-1">{event.title}</h3>
-        <p className="text-xs text-muted line-clamp-2 mb-4">
+        <h3 className="text-h3 text-ink mb-1.5 line-clamp-1">{event.title}</h3>
+        <p className="text-small text-muted line-clamp-2 mb-4 max-w-[60ch]">
           {event.description || "Campus event organized at BMSCE."}
         </p>
 
-        <div className="space-y-1.5 text-xs text-muted mb-4 font-mono">
+        <div className="space-y-1.5 text-small text-muted mb-4 tabular-nums">
           <div className="flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-accent" />
             <span>{formattedDate}</span>
@@ -45,7 +48,7 @@ export default function EventCard({ event, onViewDetails }) {
       <div>
         {/* Seat Gauge */}
         <div className="mb-4">
-          <div className="flex justify-between text-[11px] text-muted mb-1 font-mono">
+          <div className="flex justify-between text-[11px] text-muted mb-1 tabular-nums font-medium">
             <span>{seatsLeft} seats left</span>
             <span>{registeredCount}/{seatCapacity}</span>
           </div>
@@ -61,7 +64,7 @@ export default function EventCard({ event, onViewDetails }) {
         <button
           type="button"
           onClick={() => onViewDetails(event)}
-          className="w-full py-2.5 rounded-2xl bg-glass hover:border-accent border border-line text-xs font-bold text-ink transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+          className="w-full py-2.5 rounded-2xl bg-glass hover:border-accent border border-line text-small font-semibold text-ink transition-colors focus-visible:outline-2 focus-visible:outline-accent"
         >
           View details →
         </button>
@@ -69,4 +72,3 @@ export default function EventCard({ event, onViewDetails }) {
     </article>
   );
 }
-

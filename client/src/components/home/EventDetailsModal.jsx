@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { SAMPLE_SAMPLE_QUERIES } from "../../mock/sampleData.js";
+import { getCategoryChipClass } from "../../utils/categories.js";
 import { Calendar, MapPin, Users, Award, X, MessageSquare, AlertCircle } from "lucide-react";
 
 export default function EventDetailsModal({ event, onClose }) {
@@ -95,17 +96,17 @@ export default function EventDetailsModal({ event, onClose }) {
         <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-accent">{clubName}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted/10 text-muted border border-line">
+              <span className="text-small font-semibold text-accent">{clubName}</span>
+              <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${getCategoryChipClass(event.category)}`}>
                 {event.category || "General"}
               </span>
               {event.isSample && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
+                <span className="text-small px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-medium border border-amber-500/20">
                   Sample Event
                 </span>
               )}
             </div>
-            <h2 id="modal-event-title" className="text-2xl font-bold tracking-tight text-ink mt-1">
+            <h2 id="modal-event-title" className="text-h2 text-ink mt-1">
               {event.title}
             </h2>
           </div>
@@ -121,36 +122,36 @@ export default function EventDetailsModal({ event, onClose }) {
         </div>
 
         {/* Metadata Details Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs my-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-small my-5 tabular-nums">
           <div className="p-3 rounded-2xl bg-bg border border-line">
-            <span className="text-muted flex items-center gap-1.5 mb-1">
-              <Calendar className="w-3.5 h-3.5" /> Date & Time
+            <span className="text-muted flex items-center gap-1.5 mb-1 font-normal">
+              <Calendar className="w-3.5 h-3.5 text-accent" /> Date & Time
             </span>
             <div className="font-semibold text-ink">{formattedDate}</div>
             <div className="text-[11px] text-muted">{formattedTime}</div>
           </div>
 
           <div className="p-3 rounded-2xl bg-bg border border-line">
-            <span className="text-muted flex items-center gap-1.5 mb-1">
-              <MapPin className="w-3.5 h-3.5" /> Venue
+            <span className="text-muted flex items-center gap-1.5 mb-1 font-normal">
+              <MapPin className="w-3.5 h-3.5 text-accent" /> Venue
             </span>
             <div className="font-semibold text-ink">{venueName}</div>
-            <div className="text-[11px] text-emerald-600 dark:text-emerald-400">Strict clash checked</div>
+            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Venue availability confirmed</div>
           </div>
 
           <div className="p-3 rounded-2xl bg-bg border border-line col-span-2 sm:col-span-1">
-            <span className="text-muted flex items-center gap-1.5 mb-1">
-              <Users className="w-3.5 h-3.5" /> Capacity
+            <span className="text-muted flex items-center gap-1.5 mb-1 font-normal">
+              <Users className="w-3.5 h-3.5 text-accent" /> Capacity
             </span>
             <div className="font-semibold text-ink">{seatsLeft} seats left</div>
-            <div className="text-[11px] text-accent font-bold">
+            <div className="text-[11px] text-accent font-semibold">
               {event.activityPoints ? `${event.activityPoints} Activity Points` : "Activity Points eligible"}
             </div>
           </div>
         </div>
 
         {/* Description */}
-        <div className="text-xs sm:text-sm text-ink/80 leading-relaxed mb-6">
+        <div className="text-body text-ink/85 leading-relaxed mb-6 max-w-[60ch]">
           {event.description || "No description provided."}
         </div>
 
@@ -238,7 +239,7 @@ export default function EventDetailsModal({ event, onClose }) {
                   </span>
                 </div>
                 <p className="text-[11px] text-muted leading-snug">
-                  Assist club organizers with crowd check-in, venue coordination, and earn official Volunteer Leadership credentials.
+                  Assist club organizers with crowd check-in, venue coordination, and earn verified Volunteer Leadership credentials.
                 </p>
               </div>
               <button
@@ -259,8 +260,8 @@ export default function EventDetailsModal({ event, onClose }) {
               <MessageSquare className="w-4 h-4 text-accent" />
               <span>Event Queries & Questions</span>
             </h3>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted/10 text-muted">
-              Placeholder Sample Area (T12)
+            <span className="text-small px-2.5 py-0.5 rounded-full bg-muted/10 text-muted font-medium">
+              Sample preview
             </span>
           </div>
 

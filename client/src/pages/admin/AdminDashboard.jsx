@@ -114,7 +114,7 @@ export default function AdminDashboard() {
             </span>
           </div>
           <div className="p-8 text-center rounded-2xl border border-dashed border-line bg-glass/30">
-            <p className="text-xs font-semibold text-ink">Strict Conflict & Schedule Verification</p>
+            <p className="text-xs font-semibold text-ink">Venue Availability & Schedule Verification</p>
             <p className="text-[11px] text-muted max-w-sm mx-auto mt-1">
               Event approval with re-verified venue conflict detection and CIE clash flags will appear here.
             </p>

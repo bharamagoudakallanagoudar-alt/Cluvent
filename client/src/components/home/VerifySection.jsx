@@ -44,9 +44,10 @@ export default function VerifySection() {
           <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center mx-auto mb-3">
             <Award className="w-6 h-6" />
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-ink">Public Certificate Verification</h2>
-          <p className="text-xs text-muted mt-1 max-w-md mx-auto">
-            Verify official BMSCE credentials. Enter the 32-character hexadecimal verification ID embedded on the certificate.
+          <span className="text-eyebrow text-accent block mb-1">Verify</span>
+          <h2 className="text-h2 text-ink">Check a certificate</h2>
+          <p className="text-small text-muted mt-2 max-w-[60ch] mx-auto">
+            Paste the 32-character verification ID printed on a Cluvent certificate to confirm it is genuine.
           </p>
 
           <form onSubmit={handleVerify} className="mt-6 flex flex-col sm:flex-row gap-2 max-w-lg mx-auto">
@@ -89,7 +90,7 @@ export default function VerifySection() {
             <div className="mt-6 p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-ink text-xs max-w-lg mx-auto text-left">
               <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold mb-3">
                 <CheckCircle2 className="w-5 h-5" />
-                <span>Officially Verified BMSCE Certificate</span>
+                <span>Verified BMSCE Certificate</span>
               </div>
 
               <div className="space-y-1.5 text-[11px] font-mono">

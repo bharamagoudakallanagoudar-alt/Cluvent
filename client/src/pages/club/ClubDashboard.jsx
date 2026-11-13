@@ -133,7 +133,7 @@ export default function ClubDashboard() {
             <Sparkles className="w-10 h-10 text-muted mx-auto mb-3 opacity-60" />
             <p className="text-xs font-semibold text-ink">Club Event Pipeline</p>
             <p className="text-[11px] text-muted max-w-sm mx-auto mt-1">
-              Full event management (drafting, strict venue conflict validation, attendee list download, and cancellation workflows) will connect in subsequent tasks.
+              Full event management (drafting, venue conflict checking, attendee list download, and cancellation workflows) will connect in subsequent tasks.
             </p>
           </div>
         </div>
