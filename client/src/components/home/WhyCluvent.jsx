@@ -22,7 +22,7 @@ export default function WhyCluvent() {
     },
     {
       icon: Award,
-      title: "Automated Skill Passport",
+      title: "Your Trail",
       description:
         "Verified check-ins credit AICTE/VTU Activity Points into ledgers and produce cryptographically verifiable PDF certificates.",
     },

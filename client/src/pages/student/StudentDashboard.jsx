@@ -137,12 +137,12 @@ export default function StudentDashboard() {
             </div>
           </div>
 
-          {/* Skill Passport Placeholder */}
+          {/* Your Trail Placeholder */}
           <div className="glass-panel rounded-3xl p-6 border border-line">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-ink flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-accent" />
-                <span>Skill Passport</span>
+                <span>Your Trail</span>
               </h2>
               <span className="text-[11px] font-medium text-muted bg-line/50 px-2 py-0.5 rounded-md">
                 T14 Feature

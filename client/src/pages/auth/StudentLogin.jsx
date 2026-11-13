@@ -54,7 +54,7 @@ export default function StudentLogin() {
             <CluventLogo height={32} />
           </Link>
           <h1 className="text-xl font-bold tracking-tight text-ink">Student Sign In</h1>
-          <p className="text-xs text-muted mt-1">Access your event registrations and Skill Passport</p>
+          <p className="text-xs text-muted mt-1">Access your event registrations and Your Trail</p>
         </div>
 
         {error && (

@@ -33,8 +33,9 @@ export default function EventDetailsModal({ event, onClose }) {
       }
     }
 
-    window.addEventListener("keydown", handleKeyDown);
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
 
     // Focus the first action on mount
     const closeBtn = modalRef.current?.querySelector("button");
@@ -42,7 +43,7 @@ export default function EventDetailsModal({ event, onClose }) {
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "auto";
+      document.body.style.overflow = prevOverflow;
     };
   }, [onClose]);
 
@@ -88,7 +89,7 @@ export default function EventDetailsModal({ event, onClose }) {
     >
       <div
         ref={modalRef}
-        className="glass-panel w-full max-w-2xl rounded-3xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto shadow-2xl transition-colors duration-200"
+        className="modal-panel w-full max-w-2xl rounded-3xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto shadow-2xl transition-colors duration-200"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
@@ -121,7 +122,7 @@ export default function EventDetailsModal({ event, onClose }) {
 
         {/* Metadata Details Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs my-5">
-          <div className="p-3 rounded-2xl bg-glass border border-line">
+          <div className="p-3 rounded-2xl bg-bg border border-line">
             <span className="text-muted flex items-center gap-1.5 mb-1">
               <Calendar className="w-3.5 h-3.5" /> Date & Time
             </span>
@@ -129,7 +130,7 @@ export default function EventDetailsModal({ event, onClose }) {
             <div className="text-[11px] text-muted">{formattedTime}</div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-glass border border-line">
+          <div className="p-3 rounded-2xl bg-bg border border-line">
             <span className="text-muted flex items-center gap-1.5 mb-1">
               <MapPin className="w-3.5 h-3.5" /> Venue
             </span>
@@ -137,7 +138,7 @@ export default function EventDetailsModal({ event, onClose }) {
             <div className="text-[11px] text-emerald-600 dark:text-emerald-400">Strict clash checked</div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-glass border border-line col-span-2 sm:col-span-1">
+          <div className="p-3 rounded-2xl bg-bg border border-line col-span-2 sm:col-span-1">
             <span className="text-muted flex items-center gap-1.5 mb-1">
               <Users className="w-3.5 h-3.5" /> Capacity
             </span>
@@ -153,11 +154,11 @@ export default function EventDetailsModal({ event, onClose }) {
           {event.description || "No description provided."}
         </div>
 
-        {/* Skills Tagged */}
+        {/* Skills Tagged (Your Trail) */}
         {event.skillsTagged && event.skillsTagged.length > 0 && (
           <div className="mb-6">
             <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block mb-2">
-              Skills Tagged (Skill Passport)
+              Your Trail
             </span>
             <div className="flex flex-wrap gap-1.5">
               {event.skillsTagged.map((skill) => (
@@ -174,14 +175,14 @@ export default function EventDetailsModal({ event, onClose }) {
         )}
 
         {/* TWO REGISTRATION OPTIONS (PARTICIPANT VS VOLUNTEER) */}
-        <div className="p-4 rounded-2xl border border-line bg-glass mb-6">
+        <div className="p-4 rounded-2xl border border-line bg-bg mb-6">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-muted">
               Registration Modes
             </span>
             <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
               <AlertCircle className="w-3.5 h-3.5" />
-              <span>Coming in next task (T13/T14)</span>
+              <span>Coming soon</span>
             </span>
           </div>
 
@@ -202,7 +203,7 @@ export default function EventDetailsModal({ event, onClose }) {
             {/* Participant Option */}
             <div
               onClick={handleRegisterClick}
-              className="p-4 rounded-2xl border border-line bg-glass/60 opacity-80 cursor-not-allowed flex flex-col justify-between"
+              className="p-4 rounded-2xl border border-line bg-bg opacity-80 cursor-not-allowed flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -220,14 +221,14 @@ export default function EventDetailsModal({ event, onClose }) {
                 disabled
                 className="mt-3 w-full py-2 rounded-xl text-xs font-semibold bg-line text-muted cursor-not-allowed"
               >
-                Participant Registration (Coming in Next Task)
+                Register as Participant (Coming soon)
               </button>
             </div>
 
             {/* Volunteer Option */}
             <div
               onClick={handleRegisterClick}
-              className="p-4 rounded-2xl border border-line bg-glass/60 opacity-80 cursor-not-allowed flex flex-col justify-between"
+              className="p-4 rounded-2xl border border-line bg-bg opacity-80 cursor-not-allowed flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -245,7 +246,7 @@ export default function EventDetailsModal({ event, onClose }) {
                 disabled
                 className="mt-3 w-full py-2 rounded-xl text-xs font-semibold bg-line text-muted cursor-not-allowed"
               >
-                Volunteer Registration (Coming in Next Task)
+                Register as Volunteer (Coming soon)
               </button>
             </div>
           </div>

@@ -53,6 +53,18 @@ body {
   line-height: 1.6;
 }
 
+/* Hide all visible scrollbars globally while preserving functional scrolling (wheel/touch/keys) */
+html,
+body,
+* {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+*::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
 /* Glass styling */
 .glass-panel {
   background-color: var(--glass-bg);
@@ -67,6 +79,21 @@ body {
     background-color: var(--bg);
     border: 1px solid var(--line);
   }
+}
+
+/* Near-solid modal panel (~0.92 alpha) for optimal text legibility over dark backdrop */
+.modal-panel {
+  background-color: rgba(244, 246, 248, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  box-shadow: 0 25px 50px -12px rgba(15, 27, 45, 0.25);
+}
+
+[data-theme="dark"] .modal-panel {
+  background-color: rgba(10, 14, 21, 0.92);
+  border: 1px solid var(--line);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
 }
 
 /* Accent light blooms for real glass visibility */
