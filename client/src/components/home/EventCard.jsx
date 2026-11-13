@@ -9,8 +9,14 @@ export default function EventCard({ event, onViewDetails }) {
   const seatsLeft = Math.max(0, seatCapacity - registeredCount);
   const fillPercentage = Math.min(100, Math.round((registeredCount / seatCapacity) * 100));
 
-  const formattedDate = event.startTime
-    ? new Date(event.startTime).toLocaleDateString("en-IN", {
+  const dateObj = event.startTime ? new Date(event.startTime) : null;
+  const day = dateObj ? dateObj.getDate() : "14";
+  const month = dateObj
+    ? dateObj.toLocaleDateString("en-IN", { month: "short" }).toUpperCase()
+    : "NOV";
+
+  const formattedDate = dateObj
+    ? dateObj.toLocaleDateString("en-IN", {
         day: "numeric",
         month: "short",
       })
@@ -19,13 +25,22 @@ export default function EventCard({ event, onViewDetails }) {
   const chipClass = getCategoryChipClass(event.category);
 
   return (
-    <article className="glass-panel rounded-3xl p-6 flex flex-col justify-between hover:border-accent/40 transition-all duration-200">
+    <article className="glass-panel rounded-3xl p-6 flex flex-col justify-between hover:-translate-y-1.5 hover:shadow-xl transition-all duration-200 border border-line">
       <div>
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-small font-semibold text-accent truncate">{clubName}</span>
-          <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${chipClass}`}>
-            {event.category || "General"}
-          </span>
+        {/* Top Header Row with Club, Category & Date Badge */}
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div className="space-y-1.5 min-w-0">
+            <span className="text-small font-semibold text-accent block truncate">{clubName}</span>
+            <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${chipClass}`}>
+              {event.category || "General"}
+            </span>
+          </div>
+
+          {/* Date Badge */}
+          <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20 flex flex-col items-center justify-center text-center shrink-0 tabular-nums shadow-sm">
+            <span className="text-[10px] font-bold text-accent uppercase leading-none">{month}</span>
+            <span className="text-base font-extrabold text-ink leading-tight">{day}</span>
+          </div>
         </div>
 
         <h3 className="text-h3 text-ink mb-1.5 line-clamp-1">{event.title}</h3>

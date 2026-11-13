@@ -18,3 +18,4 @@ export function getCategoryChipClass(category) {
   }
   return "chip-other";
 }
+

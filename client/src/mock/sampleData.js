@@ -124,7 +124,7 @@ export const SAMPLE_NEWS = [
     club: "Faculty Administration",
     date: "10 Nov 2026",
     summary:
-      "All club event proposals must be submitted at least 7 days prior to proposed dates. Automatic venue conflict checks are strictly enforced.",
+      "All club event proposals must be submitted at least 7 days prior to proposed dates. Venue availability checks are verified for every booking.",
     commentsCount: 0,
     isSample: true,
   },
