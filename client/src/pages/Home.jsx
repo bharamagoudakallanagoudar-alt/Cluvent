@@ -168,7 +168,7 @@ export default function Home() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-bold text-small text-ink truncate">Hack Night 2026</div>
-                      <div className="text-[11px] text-muted truncate">Dr. D.S. Narayan Memorial Hall</div>
+                      <div className="text-[11px] text-muted truncate">Dr. D.G. Narayan Memorial Hall</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex flex-col items-center justify-center text-center tabular-nums shrink-0">
                       <span className="text-[9px] font-bold text-accent uppercase leading-none">NOV</span>

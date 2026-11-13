@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { SAMPLE_SAMPLE_QUERIES } from "../../mock/sampleData.js";
 import { getCategoryChipClass } from "../../utils/categories.js";
+import { formatEventSchedule } from "../../utils/dateFormatter.js";
 import { Calendar, MapPin, Users, Award, X, MessageSquare, AlertCircle, ArrowRight, ShieldCheck } from "lucide-react";
 
 export default function EventDetailsModal({ event, onClose }) {
@@ -54,24 +55,7 @@ export default function EventDetailsModal({ event, onClose }) {
 
   if (!event) return null;
 
-  const formattedDate = event.startTime
-    ? new Date(event.startTime).toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : event.date || "Date TBA";
-
-  const formattedTime = event.startTime
-    ? `${new Date(event.startTime).toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-      })} - ${new Date(event.endTime).toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-      })}`
-    : event.time || "Time TBA";
+  const schedule = formatEventSchedule(event);
 
   const clubName = event.clubId?.name || event.clubName || "BMSCE Club";
   const venueName = event.venueId?.name || event.venueName || "Campus Venue";
@@ -127,40 +111,43 @@ export default function EventDetailsModal({ event, onClose }) {
         {/* Scrollable Content Body */}
         <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
           {/* Info Tiles with Icon Chips */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-small tabular-nums">
-            <div className="p-4 rounded-2xl bg-card border border-line flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center shrink-0">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-small tabular-nums min-w-0">
+            {/* Date & Time Tile */}
+            <div className="p-4 rounded-2xl bg-card border border-line min-w-0 flex flex-col sm:flex-col md:flex-row items-start gap-2.5 md:gap-3">
+              <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center shrink-0">
                 <Calendar className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1 w-full">
                 <span className="text-muted block text-[11px] font-medium mb-0.5">Date & Time</span>
-                <div className="font-semibold text-ink leading-tight">{formattedDate}</div>
-                <div className="text-[11px] text-muted mt-0.5">{formattedTime}</div>
+                <div className="font-semibold text-ink leading-snug break-words">{schedule.primary}</div>
+                <div className="text-[11px] text-muted mt-0.5 break-words">{schedule.secondary}</div>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-card border border-line flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
+            {/* Venue Tile */}
+            <div className="p-4 rounded-2xl bg-card border border-line min-w-0 flex flex-col sm:flex-col md:flex-row items-start gap-2.5 md:gap-3">
+              <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
                 <MapPin className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1 w-full">
                 <span className="text-muted block text-[11px] font-medium mb-0.5">Venue</span>
-                <div className="font-semibold text-ink leading-tight truncate">{venueName}</div>
-                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3" />
-                  <span>Venue availability confirmed</span>
+                <div className="font-semibold text-ink leading-snug break-words">{venueName}</div>
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-start gap-1 leading-tight">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span className="break-words">Venue availability confirmed</span>
                 </div>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-card border border-line flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center shrink-0">
+            {/* Capacity Tile */}
+            <div className="p-4 rounded-2xl bg-card border border-line min-w-0 flex flex-col sm:flex-col md:flex-row items-start gap-2.5 md:gap-3">
+              <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center shrink-0">
                 <Users className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1 w-full">
                 <span className="text-muted block text-[11px] font-medium mb-0.5">Capacity</span>
-                <div className="font-semibold text-ink leading-tight">{seatsLeft} seats left</div>
-                <div className="text-[11px] text-accent font-semibold mt-0.5">
+                <div className="font-semibold text-ink leading-snug break-words">{seatsLeft} seats left</div>
+                <div className="text-[11px] text-accent font-semibold mt-1 break-words">
                   {event.activityPoints ? `${event.activityPoints} Activity Points` : "Activity Points eligible"}
                 </div>
               </div>

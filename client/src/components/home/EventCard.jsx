@@ -1,5 +1,6 @@
 import { Calendar, MapPin } from "lucide-react";
 import { getCategoryChipClass } from "../../utils/categories.js";
+import { formatEventSchedule } from "../../utils/dateFormatter.js";
 
 export default function EventCard({ event, onViewDetails }) {
   const clubName = event.clubId?.name || event.clubName || "BMSCE Club";
@@ -9,18 +10,15 @@ export default function EventCard({ event, onViewDetails }) {
   const seatsLeft = Math.max(0, seatCapacity - registeredCount);
   const fillPercentage = Math.min(100, Math.round((registeredCount / seatCapacity) * 100));
 
+  const schedule = formatEventSchedule(event);
+
   const dateObj = event.startTime ? new Date(event.startTime) : null;
-  const day = dateObj ? dateObj.getDate() : "14";
+  const day = dateObj
+    ? dateObj.toLocaleDateString("en-IN", { day: "numeric" })
+    : "14";
   const month = dateObj
     ? dateObj.toLocaleDateString("en-IN", { month: "short" }).toUpperCase()
     : "NOV";
-
-  const formattedDate = dateObj
-    ? dateObj.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-      })
-    : event.date || "Upcoming";
 
   const chipClass = getCategoryChipClass(event.category);
 
@@ -48,13 +46,16 @@ export default function EventCard({ event, onViewDetails }) {
           {event.description || "Campus event organized at BMSCE."}
         </p>
 
-        <div className="space-y-1.5 text-small text-muted mb-4 tabular-nums">
-          <div className="flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-accent" />
-            <span>{formattedDate}</span>
+        <div className="space-y-2 text-small text-muted mb-4 tabular-nums">
+          <div className="flex items-start gap-2">
+            <Calendar className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+            <div className="min-w-0 leading-tight">
+              <span className="text-ink font-medium block">{schedule.primary}</span>
+              <span className="text-[11px] text-muted block mt-0.5">{schedule.secondary}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-accent" />
+          <div className="flex items-center gap-2">
+            <MapPin className="w-3.5 h-3.5 text-accent shrink-0" />
             <span className="truncate">{venueName}</span>
           </div>
         </div>
