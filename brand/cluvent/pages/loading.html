@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cluvent – Loading</title>
+<link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#F4F6F8;--ink:#0F1B2D;--accent:#2D5BFF}
+@media (prefers-color-scheme:dark){:root{--bg:#0A0E15;--ink:#EEF1F6;--accent:#6C8CFF}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+/* Loader: drop #cv-loader and its CSS into any page */
+#cv-loader{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;transition:opacity .35s ease}
+#cv-loader.done{opacity:0;pointer-events:none}
+#cv-loader svg{width:64px;height:64px;overflow:visible}
+#cv-loader .arc{fill:none;stroke:var(--ink)}
+#cv-loader .dot{fill:var(--accent)}
+#cv-loader .ring{fill:none;stroke:var(--accent);stroke-width:1.5;transform-box:fill-box;transform-origin:center;opacity:0}
+#cv-loader .dot,#cv-loader .ring{animation-duration:1.4s;animation-iteration-count:infinite;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+#cv-loader .dot{transform-box:fill-box;transform-origin:center;animation-name:pulse}
+#cv-loader .ring{animation-name:ping}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(.7)}}
+@keyframes ping{0%{transform:scale(1);opacity:.55}100%{transform:scale(3.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){#cv-loader *{animation:none!important}}
+main{padding:12vh 24px;max-width:640px;margin:0 auto}
+</style>
+</head>
+<body>
+<div id="cv-loader" role="status" aria-live="polite" aria-label="Loading">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path class="arc" d="M37.02 13.07A17 17 0 1 0 37.02 34.93" stroke-width="7"/>
+    <circle class="ring" cx="38.5" cy="24" r="3.4"/>
+    <circle class="dot" cx="38.5" cy="24" r="3.4"/>
+  </svg>
+</div>
+<main><h1>Page loaded</h1><p>The loader fades out once the page has loaded (demo delay: 2.5s).</p></main>
+<script>
+(function(){
+  var el=document.getElementById('cv-loader'),start=Date.now(),MIN=600,DEMO=2500;
+  function hide(){el.classList.add('done');setTimeout(function(){el.remove()},400)}
+  /* Real use: replace DEMO with nothing and call hide() on 'load' or when your data resolves. MIN avoids a flash. */
+  addEventListener('load',function(){setTimeout(hide,Math.max(MIN-(Date.now()-start),DEMO))});
+})();
+</script>
+</body>
+</html>

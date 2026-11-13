@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cluvent</title>
+<link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
+<script>
+/* Runs before first paint: skip the intro for repeat visits, reduced motion, or ?nointro */
+try{if(sessionStorage.getItem('cv-intro')||matchMedia('(prefers-reduced-motion: reduce)').matches||location.search.includes('nointro'))document.documentElement.classList.add('no-intro')}catch(e){}
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4F6F8;--ink:#0F1B2D;--muted:#5B6778;--accent:#2D5BFF;--line:#DCE1E8}
+@media (prefers-color-scheme:dark){:root{--bg:#0A0E15;--ink:#EEF1F6;--muted:#93A0B3;--accent:#6C8CFF;--line:#232C3B}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 Sora,system-ui,-apple-system,"Segoe UI",sans-serif}
+.lk{color:var(--ink);overflow:visible}
+.lk path{fill:none;stroke:currentColor}
+.lk text{fill:currentColor;stroke:none;font:500 30px Sora,system-ui,sans-serif;letter-spacing:-.02em}
+.lk .dot{fill:var(--accent);stroke:none;transform-box:fill-box;transform-origin:center}
+
+/* ---- Intro overlay ---- */
+#intro{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;transition:opacity .45s ease}
+#intro.out{opacity:0;pointer-events:none}
+#intro .lk{width:min(72vw,360px);height:auto;--off:76px;--d:1.8s}
+#skip{position:absolute;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));font:500 14px Sora,system-ui,sans-serif;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
+#skip:hover{color:var(--ink);border-color:var(--ink)}
+#skip:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.no-intro #intro{display:none}
+.cg{animation:cg var(--d) both}
+.tx{animation:tx var(--d) both}
+.dot{animation:dot var(--d) both}
+@keyframes cg{
+0%{opacity:0;transform:translateX(var(--off)) scale(.8);animation-timing-function:cubic-bezier(.22,1,.36,1)}
+25%{opacity:1;transform:translateX(var(--off)) scale(1)}
+34%{opacity:1;transform:translateX(var(--off)) scale(1);animation-timing-function:cubic-bezier(.65,0,.35,1)}
+64%,100%{opacity:1;transform:none}}
+@keyframes tx{0%,46%{opacity:0;transform:translateX(-34px);animation-timing-function:cubic-bezier(.22,1,.36,1)}76%,100%{opacity:1;transform:none}}
+@keyframes dot{0%,62%{opacity:0;transform:scale(0);animation-timing-function:cubic-bezier(.22,1,.36,1)}82%,100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#intro *{animation:none!important}}
+
+/* ---- Site (placeholder: replace with your homepage) ---- */
+#site{min-height:100%;display:flex;flex-direction:column;opacity:0;transform:translateY(6px);transition:opacity .6s ease .1s,transform .6s ease .1s}
+.ready #site,.no-intro #site{opacity:1;transform:none}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px clamp(20px,5vw,56px)}
+header .lk{height:28px;width:auto;display:block}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 clamp(20px,5vw,56px) 12vh}
+h1{font-size:clamp(32px,6vw,64px);line-height:1.08;letter-spacing:-.03em;font-weight:500;margin:0 0 16px;max-width:14ch}
+p{color:var(--muted);max-width:46ch;margin:0}
+</style>
+</head>
+<body>
+
+<div id="intro" role="dialog" aria-label="Cluvent introduction">
+  <svg class="lk" viewBox="0 0 200 48" role="img" aria-label="cluvent">
+    <defs><clipPath id="reveal"><rect x="50" y="0" width="150" height="48"/></clipPath></defs>
+    <g transform="translate(24 24)"><g class="cg">
+      <path d="M13.02 -10.93A17 17 0 1 0 13.02 10.93" stroke-width="7"/>
+      <circle class="dot" cx="14.5" cy="0" r="3.4"/>
+    </g></g>
+    <g clip-path="url(#reveal)"><text class="tx" x="56" y="34">cluvent</text></g>
+  </svg>
+  <button id="skip" type="button">Skip</button>
+</div>
+
+<div id="site">
+  <header>
+    <svg class="lk" viewBox="0 0 200 48" role="img" aria-label="cluvent"><g transform="translate(24 24)"><path d="M13.02 -10.93A17 17 0 1 0 13.02 10.93" stroke-width="7"/><circle class="dot" cx="14.5" cy="0" r="3.4"/></g><text x="56" y="34">cluvent</text></svg>
+  </header>
+  <main>
+    <h1>Your homepage starts here.</h1>
+    <p>Replace this placeholder with your real site. The intro above plays once per session.</p>
+  </main>
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement,intro=document.getElementById('intro'),t1,t2;
+  function finish(){
+    clearTimeout(t1);
+    intro.classList.add('out');root.classList.add('ready');
+    try{sessionStorage.setItem('cv-intro','1')}catch(e){}
+    t2=setTimeout(function(){root.classList.add('no-intro')},480);
+  }
+  if(root.classList.contains('no-intro'))return;
+  /* 1.8s animation + short hold, then fade: ~2.4s total */
+  t1=setTimeout(finish,2000);
+  document.getElementById('skip').addEventListener('click',finish);
+  addEventListener('keydown',function(e){if(e.key==='Escape')finish()});
+  document.getElementById('skip').focus({preventScroll:true});
+})();
+</script>
+</body>
+</html>

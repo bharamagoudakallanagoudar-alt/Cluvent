@@ -1,0 +1,130 @@
+import { useState } from "react";
+import { api } from "../../api/client.js";
+import { Award, CheckCircle2, XCircle, Search, Loader2 } from "lucide-react";
+
+export default function VerifySection() {
+  const [verificationId, setVerificationId] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+
+  const handleVerify = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setResult(null);
+
+    const normalizedId = verificationId.trim().toLowerCase();
+
+    // 32-hex format validation
+    if (!/^[a-f0-9]{32}$/.test(normalizedId)) {
+      setError("Verification ID must be exactly 32 hexadecimal characters (0-9, a-f).");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await api.get(`/verify/${normalizedId}`);
+      if (res.success && res.data) {
+        setResult(res.data);
+      } else {
+        setError(res.message || "Certificate not found or invalid verification ID.");
+      }
+    } catch (err) {
+      setError(err.message || "Certificate not found or invalid verification ID.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section id="verify" className="py-12 scroll-mt-20">
+      <div className="glass-panel rounded-3xl p-6 sm:p-10 shadow-xl border border-line">
+        <div className="max-w-2xl mx-auto text-center">
+          <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center mx-auto mb-3">
+            <Award className="w-6 h-6" />
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight text-ink">Public Certificate Verification</h2>
+          <p className="text-xs text-muted mt-1 max-w-md mx-auto">
+            Verify official BMSCE credentials. Enter the 32-character hexadecimal verification ID embedded on the certificate.
+          </p>
+
+          <form onSubmit={handleVerify} className="mt-6 flex flex-col sm:flex-row gap-2 max-w-lg mx-auto">
+            <input
+              type="text"
+              value={verificationId}
+              onChange={(e) => setVerificationId(e.target.value)}
+              placeholder="e.g. 8f4a2b9c7e1d4f6a9b8c0e2d4f6a8b1c"
+              className="flex-1 px-4 py-2.5 rounded-xl border border-line bg-glass text-ink text-xs font-mono placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent"
+              disabled={loading}
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2.5 rounded-xl bg-accent text-white font-semibold text-xs flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50 transition-opacity focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verifying...</span>
+                </>
+              ) : (
+                <>
+                  <Search className="w-4 h-4" />
+                  <span>Verify</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Verification Results */}
+          {error && (
+            <div className="mt-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2 max-w-lg mx-auto text-left">
+              <XCircle className="w-5 h-5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {result && (
+            <div className="mt-6 p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-ink text-xs max-w-lg mx-auto text-left">
+              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold mb-3">
+                <CheckCircle2 className="w-5 h-5" />
+                <span>Officially Verified BMSCE Certificate</span>
+              </div>
+
+              <div className="space-y-1.5 text-[11px] font-mono">
+                <div>
+                  <span className="text-muted">Recipient:</span>{" "}
+                  <strong className="text-ink">{result.studentName}</strong>
+                </div>
+                <div>
+                  <span className="text-muted">Event:</span>{" "}
+                  <strong className="text-ink">{result.eventTitle}</strong>
+                </div>
+                <div>
+                  <span className="text-muted">Organizing Club:</span>{" "}
+                  <strong className="text-accent">{result.clubName}</strong>
+                </div>
+                <div>
+                  <span className="text-muted">Event Date:</span>{" "}
+                  <span className="text-ink">{result.eventDate}</span>
+                </div>
+                <div>
+                  <span className="text-muted">Verification ID:</span>{" "}
+                  <span className="text-muted">{result.verificationId}</span>
+                </div>
+                <div>
+                  <span className="text-muted">Status:</span>{" "}
+                  <strong className={result.valid ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600"}>
+                    {result.valid ? "Valid & Active" : "Revoked"}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+

@@ -2,13 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cluvent - BMSCE Event Platform</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Cluvent – BMSCE Event Platform</title>
+
+    <!-- Pre-paint Theme Flash Prevention & Intro Check -->
+    <script>
+      (function() {
+        try {
+          var stored = localStorage.getItem('cluvent_theme');
+          var theme = stored === 'dark' || stored === 'light' 
+            ? stored 
+            : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+
+        try {
+          if (
+            sessionStorage.getItem('cv-intro') ||
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+            location.search.includes('nointro')
+          ) {
+            document.documentElement.classList.add('no-intro');
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Brand Icons & Manifest -->
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/icons/favicon.ico" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/icons/site.webmanifest" />
   </head>
-  <body class="bg-gray-50 text-gray-900 antialiased">
+  <body class="min-h-screen antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
-

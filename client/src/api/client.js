@@ -1,0 +1,67 @@
+const BASE_URL = import.meta.env.VITE_API_URL || "/api";
+
+let onUnauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  onUnauthorizedHandler = handler;
+}
+
+export async function apiRequest(endpoint, options = {}) {
+  const token = localStorage.getItem("cluvent_token");
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const url = endpoint.startsWith("http")
+    ? endpoint
+    : `${BASE_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
+
+  const config = {
+    ...options,
+    headers,
+  };
+
+  if (options.body && typeof options.body === "object") {
+    config.body = JSON.stringify(options.body);
+  }
+
+  const res = await fetch(url, config);
+
+  // Parse JSON safely
+  let data;
+  const contentType = res.headers.get("content-type");
+  if (contentType && contentType.includes("application/json")) {
+    data = await res.json();
+  } else {
+    const text = await res.text();
+    data = { success: res.ok, message: text };
+  }
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      localStorage.removeItem("cluvent_token");
+      if (typeof onUnauthorizedHandler === "function") {
+        onUnauthorizedHandler();
+      }
+    }
+
+    const error = new Error(data.message || `Request failed with status ${res.status}`);
+    error.status = res.status;
+    error.data = data;
+    throw error;
+  }
+
+  return data;
+}
+
+export const api = {
+  get: (endpoint, options) => apiRequest(endpoint, { ...options, method: "GET" }),
+  post: (endpoint, body, options) => apiRequest(endpoint, { ...options, method: "POST", body }),
+  put: (endpoint, body, options) => apiRequest(endpoint, { ...options, method: "PUT", body }),
+  delete: (endpoint, options) => apiRequest(endpoint, { ...options, method: "DELETE" }),
+};
