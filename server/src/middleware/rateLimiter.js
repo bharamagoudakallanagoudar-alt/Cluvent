@@ -84,3 +84,33 @@ export function createVerifyRateLimiter(options = {}) {
   });
 }
 
+/**
+ * Creates a rate limiter instance for public events browsing.
+ * Default 600 req/min per IP to accommodate shared campus network IPs.
+ * Disabled by default in tests unless `enabledInTest: true`.
+ *
+ * @param {Object} options
+ * @param {number} [options.windowMs] - Window duration in milliseconds (default 1 minute)
+ * @param {number} [options.max] - Max requests per window per IP (default 600)
+ * @param {boolean} [options.enabledInTest] - Explicitly enable during tests
+ */
+export function createPublicEventsRateLimiter(options = {}) {
+  const windowMs = options.windowMs || Number(process.env.PUBLIC_EVENTS_RATE_LIMIT_WINDOW_MS) || 60 * 1000;
+  const max = options.max || Number(process.env.PUBLIC_EVENTS_RATE_LIMIT_MAX) || 600;
+
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        message: "Too many requests for public events, please slow down.",
+      });
+    },
+  });
+}
+
+

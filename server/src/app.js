@@ -9,6 +9,7 @@ import eventsRouter from "./routes/events.js";
 import meRouter from "./routes/me.js";
 import attendanceRouter from "./routes/attendance.js";
 import verifyRouter from "./routes/verify.js";
+import publicRouter from "./routes/public.js";
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use("/api/events", eventsRouter);
 app.use("/api/me", meRouter);
 app.use("/api/attendance", attendanceRouter);
 app.use("/api/verify", verifyRouter);
+app.use("/api/public", publicRouter);
 
 // 404 Handler
 app.use((req, res) => {

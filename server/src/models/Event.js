@@ -1,5 +1,15 @@
 import mongoose from "mongoose";
 
+export const EVENT_CATEGORIES = [
+  "Technical",
+  "Workshop",
+  "Hackathon",
+  "Cultural",
+  "Sports",
+  "Social",
+  "General",
+];
+
 const eventSchema = new mongoose.Schema(
   {
     clubId: {
@@ -25,6 +35,18 @@ const eventSchema = new mongoose.Schema(
       required: [true, "Category is required"],
       trim: true,
       maxlength: [50, "Category must not exceed 50 characters"],
+      enum: {
+        values: EVENT_CATEGORIES,
+        message: "{VALUE} is not a valid category",
+      },
+      set: (v) => {
+        if (typeof v !== "string") return v;
+        const trimmed = v.trim();
+        const matched = EVENT_CATEGORIES.find(
+          (c) => c.toLowerCase() === trimmed.toLowerCase()
+        );
+        return matched || trimmed;
+      },
     },
     venueId: {
       type: mongoose.Schema.Types.ObjectId,
