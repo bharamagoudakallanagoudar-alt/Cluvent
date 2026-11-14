@@ -1,4 +1,15 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "/api";
+// Normalize VITE_API_URL so callers never get double-slashes or a missing /api:
+//   "https://api.example.com"      → "https://api.example.com/api"
+//   "https://api.example.com/api"  → "https://api.example.com/api"
+//   "https://api.example.com/api/" → "https://api.example.com/api"
+//   (unset)                        → "/api"  (Vite dev proxy handles it)
+function resolveBaseUrl(raw) {
+  if (!raw) return "/api";
+  const withoutTrailing = raw.replace(/\/+$/, "");
+  if (withoutTrailing.endsWith("/api")) return withoutTrailing;
+  return `${withoutTrailing}/api`;
+}
+const BASE_URL = resolveBaseUrl(import.meta.env.VITE_API_URL);
 
 let onUnauthorizedHandler = null;
 

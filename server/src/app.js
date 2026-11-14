@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import morgan from "morgan";
 import healthRouter from "./routes/health.js";
 import authRouter from "./routes/auth.js";
@@ -14,18 +15,68 @@ import activityCategoryRouter from "./routes/activityCategories.js";
 
 const app = express();
 
-const trustProxy = process.env.TRUST_PROXY
-  ? (Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY)
-  : (process.env.NODE_ENV === "production" ? 1 : false);
-
-if (trustProxy) {
-  app.set("trust proxy", trustProxy);
+// ---------------------------------------------------------------------------
+// trust proxy — driven exclusively by TRUST_PROXY env var (a number or string
+// accepted by Express, e.g. "1", "loopback"). Never hard-coded for production.
+// If running in production without TRUST_PROXY set, rate-limiters will bucket
+// all users under the reverse proxy's IP — log a clear warning.
+// ---------------------------------------------------------------------------
+if (process.env.TRUST_PROXY) {
+  const raw = process.env.TRUST_PROXY;
+  const parsed = Number(raw);
+  app.set("trust proxy", Number.isNaN(parsed) ? raw : parsed);
+} else if (process.env.NODE_ENV === "production") {
+  console.warn(
+    "[WARN] TRUST_PROXY is not set in production. " +
+      "req.ip will reflect the reverse proxy address, not the real client IP. " +
+      "Set TRUST_PROXY=1 (or the correct hop count) in your hosting dashboard."
+  );
 }
 
-const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+// ---------------------------------------------------------------------------
+// Security headers — helmet with cross-origin resource policy relaxed so the
+// Vercel-hosted client (a different origin) can load assets from this server.
+// ---------------------------------------------------------------------------
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
+
+// ---------------------------------------------------------------------------
+// CORS — driven by CLIENT_ORIGIN env var (comma-separated list of explicit
+// origins, trailing slashes stripped). No wildcard. credentials: true.
+// Falls back to localhost defaults in development / test.
+// A disallowed origin receives no CORS headers (the browser blocks it);
+// we call callback(null, false) instead of throwing an Error so the server
+// never returns a 500 for a bad origin.
+// ---------------------------------------------------------------------------
+const DEV_ORIGINS = ["http://localhost:5173", "http://localhost:3000"];
+
+function buildAllowedOrigins() {
+  const raw = process.env.CLIENT_ORIGIN || "";
+  if (!raw.trim()) return null; // null → use dev defaults
+  return raw
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, "")) // strip trailing slashes
+    .filter(Boolean);
+}
+
+const allowedOrigins = buildAllowedOrigins();
+
 app.use(
   cors({
-    origin: clientUrl,
+    origin(origin, callback) {
+      // Allow server-to-server / curl requests (no Origin header)
+      if (!origin) return callback(null, true);
+
+      const list = allowedOrigins ?? DEV_ORIGINS;
+      if (list.includes(origin)) {
+        return callback(null, true);
+      }
+      // Disallowed: return false (not an Error) — browser blocks, no 500
+      return callback(null, false);
+    },
     credentials: true,
   })
 );
@@ -57,14 +108,32 @@ app.use((req, res) => {
   });
 });
 
+// ---------------------------------------------------------------------------
 // Global Error Handler
+// 5xx in production: generic message only, no stack trace.
+// 4xx (validation, auth, bad JSON, etc.): original message and status kept.
+// Development: stack always included for debugging.
+// ---------------------------------------------------------------------------
 app.use((err, req, res, _next) => {
-  const status = err.status || 500;
-  const message = err.message || "Internal Server Error";
-  res.status(status).json({
-    success: false,
-    message,
-  });
+  // Express's JSON body-parser throws a SyntaxError with status 400 for
+  // malformed JSON. Normalise it so it flows through the 4xx path below.
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    return res.status(400).json({ success: false, message: err.message });
+  }
+
+  const status = err.status || err.statusCode || 500;
+  const isProduction = process.env.NODE_ENV === "production";
+  const isServerError = status >= 500;
+
+  const message =
+    isProduction && isServerError ? "Internal Server Error" : (err.message || "Internal Server Error");
+
+  const body = { success: false, message };
+  if (!isProduction && err.stack) {
+    body.stack = err.stack;
+  }
+
+  res.status(status).json(body);
 });
 
 export default app;
