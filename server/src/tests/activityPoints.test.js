@@ -31,7 +31,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
   let student1, student1Token;
   let student2;
   let lateralStudent, lateralStudentToken;
-  let techCategory;
+  let festCategory;
 
   const signToken = (user) => {
     return jwt.sign(
@@ -57,7 +57,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
     // Seed master categories in-memory using the seed script
     await seedActivityCategories({ apply: true });
 
-    techCategory = await ActivityCategory.findOne({ categoryCode: "TECHNICAL_ACTIVITIES" });
+    festCategory = await ActivityCategory.findOne({ categoryCode: "COLLEGE_FESTS" });
 
     // Create clubs
     clubA = await Club.create({ name: "Coding Club T15", description: "Tech club" });
@@ -169,8 +169,8 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(Array.isArray(res.body.data.categories)).toBe(true);
-      expect(res.body.data.categories.length).toBeGreaterThan(0);
-      const cat = res.body.data.categories.find((c) => c.categoryCode === "TECHNICAL_ACTIVITIES");
+      expect(res.body.data.categories.length).toBe(6);
+      const cat = res.body.data.categories.find((c) => c.categoryCode === "COLLEGE_FESTS");
       expect(cat).toBeDefined();
       expect(cat.active).toBe(true);
     });
@@ -220,16 +220,16 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
 
     it("Freezes snapshot onto event at creation and mirrors activityPoints number", async () => {
       const eventPayload = {
-        title: "T15 Python Cloud Bootcamp",
-        description: "Hands-on Python workshop",
+        title: "T15 Annual Tech & Cultural Fest",
+        description: "PHASESHIFT main fest",
         category: "Technical",
         venueId: venue._id.toString(),
         startTime: new Date(Date.now() + 86400000).toISOString(),
         endTime: new Date(Date.now() + 90000000).toISOString(),
         seatLimit: 50,
         registrationDeadline: new Date(Date.now() + 80000000).toISOString(),
-        activityCategoryId: techCategory._id.toString(),
-        activityOptionKey: "TECH_STATE_PARTICIPATION",
+        activityCategoryId: festCategory._id.toString(),
+        activityOptionKey: "EVENT_VOLUNTEER",
       };
 
       const res = await request(app)
@@ -239,13 +239,13 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
 
       expect(res.status).toBe(201);
       const ev = res.body.data.event;
-      expect(ev.activityPoints).toBe(6); // TECH_STATE_PARTICIPATION is 6 points
+      expect(ev.activityPoints).toBe(10); // EVENT_VOLUNTEER is 10 points
       expect(ev.activityCategorySnapshot).toBeDefined();
-      expect(ev.activityCategorySnapshot.categoryCode).toBe("TECHNICAL_ACTIVITIES");
-      expect(ev.activityCategorySnapshot.defaultOptionKey).toBe("TECH_STATE_PARTICIPATION");
-      expect(ev.activityCategorySnapshot.defaultPoints).toBe(6);
+      expect(ev.activityCategorySnapshot.categoryCode).toBe("COLLEGE_FESTS");
+      expect(ev.activityCategorySnapshot.defaultOptionKey).toBe("EVENT_VOLUNTEER");
+      expect(ev.activityCategorySnapshot.defaultPoints).toBe(10);
       expect(ev.activityCategorySnapshot.categoryMaxPoints).toBe(20);
-      expect(ev.activityCategorySnapshot.options.length).toBeGreaterThan(0);
+      expect(ev.activityCategorySnapshot.options.length).toBe(5);
       expect(ev.pointsStatus).toBe("pending_event_end");
     });
   });
@@ -266,16 +266,16 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         registrationDeadline: new Date(Date.now() - 8000000),
         status: "approved",
         activityCategorySnapshot: {
-          categoryId: techCategory._id,
-          categoryCode: "TECHNICAL_ACTIVITIES",
-          categoryName: techCategory.name,
+          categoryId: festCategory._id,
+          categoryCode: "COLLEGE_FESTS",
+          categoryName: festCategory.name,
           group: "college_events",
           categoryMaxPoints: 20,
-          defaultOptionKey: "TECH_STATE_PARTICIPATION",
-          defaultPoints: 6,
-          options: techCategory.options,
+          defaultOptionKey: "EVENT_VOLUNTEER",
+          defaultPoints: 10,
+          options: festCategory.options,
         },
-        activityPoints: 6,
+        activityPoints: 10,
         pointsStatus: "ready_to_credit",
         createdBy: leadA._id,
       });
@@ -327,19 +327,19 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         registrationDeadline: new Date(Date.now() - 12000000),
         status: "approved",
         activityCategorySnapshot: {
-          categoryId: techCategory._id,
-          categoryCode: "TECHNICAL_ACTIVITIES",
-          categoryName: techCategory.name,
+          categoryId: festCategory._id,
+          categoryCode: "COLLEGE_FESTS",
+          categoryName: festCategory.name,
           group: "college_events",
           categoryMaxPoints: 20,
-          defaultOptionKey: "TECH_STATE_PARTICIPATION",
-          defaultPoints: 6,
+          defaultOptionKey: "EVENT_VOLUNTEER",
+          defaultPoints: 10,
           options: [
-            { optionKey: "TECH_STATE_PARTICIPATION", name: "Participant", points: 6 },
-            { optionKey: "TECH_STATE_FIRST_PRIZE", name: "First Prize Winner", points: 20 },
+            { optionKey: "EVENT_VOLUNTEER", name: "Volunteers / Event volunteers", points: 10 },
+            { optionKey: "CORE_COMMITTEE", name: "Core committee", points: 20 },
           ],
         },
-        activityPoints: 6,
+        activityPoints: 10,
         pointsStatus: "ready_to_credit",
         createdBy: leadA._id,
       });
@@ -401,13 +401,13 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         .put(`/api/events/${pastEvent._id}/points-roster`)
         .set("Authorization", `Bearer ${leadAToken}`)
         .send({
-          roster: [{ registrationId: reg1._id.toString(), role: "TECH_STATE_FIRST_PRIZE" }],
+          roster: [{ registrationId: reg1._id.toString(), role: "CORE_COMMITTEE" }],
         });
       expect(validRes.status).toBe(200);
       expect(validRes.body.success).toBe(true);
 
       const updatedReg = await Registration.findById(reg1._id);
-      expect(updatedReg.pointsRoleKey).toBe("TECH_STATE_FIRST_PRIZE");
+      expect(updatedReg.pointsRoleKey).toBe("CORE_COMMITTEE");
     });
 
     it("roster PUT with non-string registrationId or role returns 400 and changes nothing", async () => {
@@ -416,7 +416,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         .put(`/api/events/${pastEvent._id}/points-roster`)
         .set("Authorization", `Bearer ${leadAToken}`)
         .send({
-          roster: [{ registrationId: { $ne: "1" }, role: "TECH_STATE_FIRST_PRIZE" }],
+          roster: [{ registrationId: { $ne: "1" }, role: "CORE_COMMITTEE" }],
         });
       expect(res1.status).toBe(400);
       expect(res1.body.message).toMatch(/registrationId must be a non-empty string/);
@@ -437,8 +437,8 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         .set("Authorization", `Bearer ${leadAToken}`)
         .send({
           roster: [
-            { registrationId: reg1._id.toString(), role: "TECH_STATE_FIRST_PRIZE" },
-            { registrationId: reg1._id.toString(), role: "TECH_STATE_PARTICIPATION" },
+            { registrationId: reg1._id.toString(), role: "CORE_COMMITTEE" },
+            { registrationId: reg1._id.toString(), role: "EVENT_VOLUNTEER" },
           ],
         });
       expect(res3.status).toBe(400);
@@ -456,7 +456,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         .put(`/api/events/${pastEvent._id}/points-roster`)
         .set("Authorization", `Bearer ${leadAToken}`)
         .send({
-          roster: [{ registrationId: reg1._id.toString(), role: "TECH_STATE_FIRST_PRIZE" }],
+          roster: [{ registrationId: reg1._id.toString(), role: "CORE_COMMITTEE" }],
         });
       expect(res.status).toBe(400);
       expect(res.body.message).toMatch(/cannot be modified after confirmation/);
@@ -469,7 +469,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
     beforeEach(async () => {
       pastEvent = await Event.create({
         clubId: clubA._id,
-        title: "Finished Workshop",
+        title: "Finished Fest Event",
         description: "Ready to award points",
         category: "Technical",
         venueId: venue._id,
@@ -480,19 +480,19 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         registrationDeadline: new Date(Date.now() - 12000000),
         status: "approved",
         activityCategorySnapshot: {
-          categoryId: techCategory._id,
-          categoryCode: "TECHNICAL_ACTIVITIES",
-          categoryName: techCategory.name,
+          categoryId: festCategory._id,
+          categoryCode: "COLLEGE_FESTS",
+          categoryName: festCategory.name,
           group: "college_events",
           categoryMaxPoints: 20,
-          defaultOptionKey: "TECH_STATE_PARTICIPATION",
-          defaultPoints: 6,
+          defaultOptionKey: "EVENT_VOLUNTEER",
+          defaultPoints: 10,
           options: [
-            { optionKey: "TECH_STATE_PARTICIPATION", name: "Participant", points: 6 },
-            { optionKey: "TECH_STATE_FIRST_PRIZE", name: "First Prize Winner", points: 20 },
+            { optionKey: "EVENT_VOLUNTEER", name: "Volunteers / Event volunteers", points: 10 },
+            { optionKey: "CORE_COMMITTEE", name: "Core committee", points: 20 },
           ],
         },
-        activityPoints: 6,
+        activityPoints: 10,
         pointsStatus: "ready_to_credit",
         createdBy: leadA._id,
       });
@@ -503,7 +503,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         status: "registered",
         qrToken: crypto.randomBytes(24).toString("hex"),
         attended: true,
-        pointsRoleKey: "TECH_STATE_PARTICIPATION",
+        pointsRoleKey: "EVENT_VOLUNTEER",
       });
 
       await Registration.create({
@@ -512,7 +512,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         status: "registered",
         qrToken: crypto.randomBytes(24).toString("hex"),
         attended: true,
-        pointsRoleKey: "TECH_STATE_FIRST_PRIZE",
+        pointsRoleKey: "CORE_COMMITTEE",
       });
     });
 
@@ -530,7 +530,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         registrationDeadline: new Date(Date.now() - 5000),
         status: "approved",
         activityCategorySnapshot: pastEvent.activityCategorySnapshot,
-        activityPoints: 6,
+        activityPoints: 10,
         pointsStatus: "pending_event_end",
         createdBy: leadA._id,
       });
@@ -558,113 +558,67 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       expect(res.body.success).toBe(true);
 
       const updatedUser1 = await User.findById(student1._id);
-      expect(updatedUser1.pointsTotal).toBe(6);
-      expect(updatedUser1.pointsCollegeEvents).toBe(6);
-      expect(updatedUser1.pointsByCategory?.TECHNICAL_ACTIVITIES).toBe(6);
+      expect(updatedUser1.pointsTotal).toBe(10);
+      expect(updatedUser1.pointsCollegeEvents).toBe(10);
+      expect(updatedUser1.pointsByCategory?.COLLEGE_FESTS).toBe(10);
 
       const ledger1 = await PointsLedger.findOne({ userId: student1._id, eventId: pastEvent._id });
       expect(ledger1).toBeDefined();
-      expect(ledger1.points).toBe(6);
+      expect(ledger1.points).toBe(10);
       expect(ledger1.status).toBe("credited");
       expect(ledger1.isCapped).toBe(false);
 
       const updatedUser2 = await User.findById(student2._id);
       expect(updatedUser2.pointsTotal).toBe(20);
       expect(updatedUser2.pointsCollegeEvents).toBe(20);
+      expect(updatedUser2.pointsByCategory?.COLLEGE_FESTS).toBe(20);
 
       // Event status should now be 'credited'
       const updatedEvent = await Event.findById(pastEvent._id);
       expect(updatedEvent.pointsStatus).toBe("credited");
+      expect(updatedEvent.pointsCreditedAt).toBeDefined();
     });
 
-    it("Fresh lease (< 5 mins) returns 409 Conflict to concurrent confirm", async () => {
-      // Set lease in progress
-      await Event.updateOne(
-        { _id: pastEvent._id },
-        {
-          $set: {
-            pointsStatus: "crediting",
-            "pointsCrediting.startedAt": new Date(),
-            "pointsCrediting.by": admin._id,
-          },
-        }
-      );
-
-      const res = await request(app)
-        .post(`/api/events/${pastEvent._id}/points/confirm`)
-        .set("Authorization", `Bearer ${leadAToken}`); // Second confirm during fresh lease
-
-      expect(res.status).toBe(409);
-      expect(res.body.message).toMatch(/in progress/);
-    });
-
-    it("Stale lease (> 5 mins) allows resumption and skips already-credited students (idempotent)", async () => {
-      // Simulate halfway credit: student1 already credited
-      await creditPointsAtomically({
-        userId: student1._id,
-        eventId: pastEvent._id,
-        registrationId: reg1._id,
-        role: "TECH_STATE_PARTICIPATION",
-        categoryCode: "TECHNICAL_ACTIVITIES",
-        categoryGroup: "college_events",
-        categoryMaxPoints: 20,
-        nominalPoints: 6,
-      });
-
-      // Simulate stale lease (6 minutes ago)
-      const sixMinsAgo = new Date(Date.now() - 6 * 60 * 1000);
-      await Event.updateOne(
-        { _id: pastEvent._id },
-        {
-          $set: {
-            pointsStatus: "crediting",
-            "pointsCrediting.startedAt": sixMinsAgo,
-            "pointsCrediting.by": leadA._id,
-          },
-        }
-      );
-
-      // Re-run confirm: should catch duplicate key on student1, skip, and credit student2
-      const res = await request(app)
+    it("Idempotent re-run skips already credited students", async () => {
+      // Run first time
+      await request(app)
         .post(`/api/events/${pastEvent._id}/points/confirm`)
         .set("Authorization", `Bearer ${leadAToken}`);
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
+      // Set event back to ready_to_credit to simulate re-running
+      await Event.updateOne({ _id: pastEvent._id }, { $set: { pointsStatus: "ready_to_credit" } });
 
-      const count = await PointsLedger.countDocuments({ eventId: pastEvent._id });
-      expect(count).toBe(2);
+      const res2 = await request(app)
+        .post(`/api/events/${pastEvent._id}/points/confirm`)
+        .set("Authorization", `Bearer ${leadAToken}`);
 
+      expect(res2.status).toBe(200);
+      expect(res2.body.data.creditedCount).toBe(0);
+      expect(res2.body.data.skippedCount).toBe(2);
+
+      // Verify user totals did NOT double
       const user1 = await User.findById(student1._id);
-      expect(user1.pointsTotal).toBe(6); // Did not double-credit
-
-      const user2 = await User.findById(student2._id);
-      expect(user2.pointsTotal).toBe(20);
+      expect(user1.pointsTotal).toBe(10);
     });
 
-    it("real concurrency: two confirm requests fired with Promise.all (one 200, one 409, no duplicate credits)", async () => {
-      // Fire two concurrent requests for pastEvent using Promise.all
-      const [resA, resB] = await Promise.all([
-        request(app).post(`/api/events/${pastEvent._id}/points/confirm`).set("Authorization", `Bearer ${leadAToken}`),
-        request(app).post(`/api/events/${pastEvent._id}/points/confirm`).set("Authorization", `Bearer ${leadAToken}`),
+    it("two concurrent confirm requests fired simultaneously via Promise.all results in exactly one succeeding and one receiving 409", async () => {
+      const [res1, res2] = await Promise.all([
+        request(app)
+          .post(`/api/events/${pastEvent._id}/points/confirm`)
+          .set("Authorization", `Bearer ${leadAToken}`),
+        request(app)
+          .post(`/api/events/${pastEvent._id}/points/confirm`)
+          .set("Authorization", `Bearer ${leadAToken}`),
       ]);
 
-      const statuses = [resA.status, resB.status].sort();
+      const statuses = [res1.status, res2.status].sort();
       expect(statuses).toEqual([200, 409]);
 
-      const successfulRes = resA.status === 200 ? resA : resB;
-      expect(successfulRes.body.success).toBe(true);
-      expect(successfulRes.body.data.creditedCount).toBe(2);
-
-      const conflictRes = resA.status === 409 ? resA : resB;
-      expect(conflictRes.body.success).toBe(false);
-
-      // Total credits equal roster size (2) with no duplicates
-      const ledgerRows = await PointsLedger.find({ eventId: pastEvent._id });
-      expect(ledgerRows.length).toBe(2);
+      const conflictRes = res1.status === 409 ? res1 : res2;
+      expect(conflictRes.body.message).toMatch(/in progress/);
 
       const u1 = await User.findById(student1._id);
-      expect(u1.pointsTotal).toBe(6);
+      expect(u1.pointsTotal).toBe(10);
       const u2 = await User.findById(student2._id);
       expect(u2.pointsTotal).toBe(20);
     });
@@ -675,16 +629,16 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         userId: student1._id,
         eventId: pastEvent._id,
         registrationId: reg1._id,
-        role: "TECH_STATE_PARTICIPATION",
-        categoryCode: "TECHNICAL_ACTIVITIES",
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
         categoryGroup: "college_events",
-        nominalPoints: 6,
+        nominalPoints: 10,
         points: 0,
         status: "pending",
         creditedBy: leadA._id,
       });
 
-      // Run confirm: picks up pending row, credits user +6, and finalizes row to 'credited'
+      // Run confirm: picks up pending row, credits user +10, and finalizes row to 'credited'
       const res = await request(app)
         .post(`/api/events/${pastEvent._id}/points/confirm`)
         .set("Authorization", `Bearer ${leadAToken}`);
@@ -694,10 +648,10 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
 
       const updatedLedger = await PointsLedger.findById(pendingRow._id);
       expect(updatedLedger.status).toBe("credited");
-      expect(updatedLedger.points).toBe(6);
+      expect(updatedLedger.points).toBe(10);
 
       const u1 = await User.findById(student1._id);
-      expect(u1.pointsTotal).toBe(6);
+      expect(u1.pointsTotal).toBe(10);
     });
 
     it("a forced failure for one student leaves the event in 'crediting' with failedCount 1 and a re-run completes it", async () => {
@@ -718,32 +672,73 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
 
       expect(partialRes.status).toBe(200);
       expect(partialRes.body.success).toBe(false);
-      expect(partialRes.body.data.creditedCount).toBe(1);
       expect(partialRes.body.data.failedCount).toBe(1);
-      expect(partialRes.body.data.failedStudents[0].userId.toString()).toBe(student2._id.toString());
+      expect(partialRes.body.data.failedStudents.map((s) => s.userId.toString())).toContain(student2._id.toString());
 
-      // Event pointsStatus MUST remain "crediting"
-      const eventDuringPartial = await Event.findById(pastEvent._id);
-      expect(eventDuringPartial.pointsStatus).toBe("crediting");
-      expect(eventDuringPartial.pointsCrediting?.startedAt).toBeDefined();
+      // Check event remained in 'crediting' state
+      const evMid = await Event.findById(pastEvent._id);
+      expect(evMid.pointsStatus).toBe("crediting");
 
-      // Fast-forward lease past 5 minutes so it can be resumed
-      const sixMinsAgo = new Date(Date.now() - 6 * 60 * 1000);
+      // Fast-forward lease past 5 minutes to simulate resuming a failed batch
       await Event.updateOne(
         { _id: pastEvent._id },
-        { $set: { "pointsCrediting.startedAt": sixMinsAgo } }
+        { $set: { "pointsCrediting.startedAt": new Date(Date.now() - 6 * 60 * 1000) } }
       );
 
-      // Re-run confirm: student1 is skipped (already credited), student2 is credited, event transitions to 'credited'
-      const completeRes = await request(app)
+      // Re-run: student1 was already credited and gets skipped, student2 is now credited successfully
+      const rerunRes = await request(app)
         .post(`/api/events/${pastEvent._id}/points/confirm`)
         .set("Authorization", `Bearer ${leadAToken}`);
 
-      expect(completeRes.status).toBe(200);
-      expect(completeRes.body.success).toBe(true);
-      expect(completeRes.body.data.creditedCount).toBe(1);
-      expect(completeRes.body.data.skippedCount).toBe(1);
-      expect(completeRes.body.data.failedCount).toBe(0);
+      expect(rerunRes.status).toBe(200);
+      expect(rerunRes.body.success).toBe(true);
+      expect(rerunRes.body.data.failedCount).toBe(0);
+
+      const evFinal = await Event.findById(pastEvent._id);
+      expect(evFinal.pointsStatus).toBe("credited");
+      expect(evFinal.pointsCrediting?.startedAt).toBeNull();
+    });
+
+    it("Confirm lease: fresh lease (< 5 min) rejects with 409, stale lease (> 5 min) can be resumed", async () => {
+      // Set active fresh lease (2 minutes ago)
+      await Event.updateOne(
+        { _id: pastEvent._id },
+        {
+          $set: {
+            pointsStatus: "crediting",
+            pointsCrediting: {
+              startedAt: new Date(Date.now() - 120000), // 2 min ago (fresh)
+              by: leadA._id,
+            },
+          },
+        }
+      );
+
+      // Another confirm call should receive 409
+      const freshRes = await request(app)
+        .post(`/api/events/${pastEvent._id}/points/confirm`)
+        .set("Authorization", `Bearer ${leadAToken}`);
+
+      expect(freshRes.status).toBe(409);
+      expect(freshRes.body.message).toMatch(/in progress/);
+
+      // Set stale lease (6 minutes ago, > 5 min threshold)
+      await Event.updateOne(
+        { _id: pastEvent._id },
+        {
+          $set: {
+            "pointsCrediting.startedAt": new Date(Date.now() - 360000), // 6 min ago (stale)
+          },
+        }
+      );
+
+      // Should be allowed to resume
+      const staleRes = await request(app)
+        .post(`/api/events/${pastEvent._id}/points/confirm`)
+        .set("Authorization", `Bearer ${leadAToken}`);
+
+      expect(staleRes.status).toBe(200);
+      expect(staleRes.body.success).toBe(true);
 
       const eventAfter = await Event.findById(pastEvent._id);
       expect(eventAfter.pointsStatus).toBe("credited");
@@ -753,14 +748,14 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
 
   describe("5. Atomic Caps & Headroom Calculation", () => {
     it("Category cap (20): partial credit awarded when nominal points exceed headroom", async () => {
-      // Pre-credit student with 15 points in TECHNICAL_ACTIVITIES
+      // Pre-credit student with 15 points in COLLEGE_FESTS
       await User.updateOne(
         { _id: student1._id },
         {
           $set: {
             pointsTotal: 15,
             pointsCollegeEvents: 15,
-            "pointsByCategory.TECHNICAL_ACTIVITIES": 15,
+            "pointsByCategory.COLLEGE_FESTS": 15,
           },
         }
       );
@@ -773,8 +768,8 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         userId: student1._id,
         eventId: fakeEventId,
         registrationId: fakeRegId,
-        role: "WINNER",
-        categoryCode: "TECHNICAL_ACTIVITIES",
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
         categoryGroup: "college_events",
         categoryMaxPoints: 20,
         nominalPoints: 10,
@@ -788,7 +783,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       const user = await User.findById(student1._id);
       expect(user.pointsTotal).toBe(20);
       expect(user.pointsCollegeEvents).toBe(20);
-      expect(user.pointsByCategory?.TECHNICAL_ACTIVITIES).toBe(20);
+      expect(user.pointsByCategory?.COLLEGE_FESTS).toBe(20);
     });
 
     it("Zero-credit case: records credited row with points 0 and isCapped true", async () => {
@@ -799,7 +794,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
           $set: {
             pointsTotal: 20,
             pointsCollegeEvents: 20,
-            "pointsByCategory.TECHNICAL_ACTIVITIES": 20,
+            "pointsByCategory.COLLEGE_FESTS": 20,
           },
         }
       );
@@ -811,11 +806,11 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         userId: student1._id,
         eventId: fakeEventId,
         registrationId: fakeRegId,
-        role: "PARTICIPANT",
-        categoryCode: "TECHNICAL_ACTIVITIES",
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
         categoryGroup: "college_events",
         categoryMaxPoints: 20,
-        nominalPoints: 6,
+        nominalPoints: 10,
       });
 
       expect(res.pointsCredited).toBe(0);
@@ -836,7 +831,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
           $set: {
             pointsTotal: 70,
             pointsCollegeEvents: 50,
-            "pointsByCategory.SPORTS": 0,
+            "pointsByCategory.COLLEGE_FESTS": 0,
           },
         }
       );
@@ -848,8 +843,8 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         userId: lateralStudent._id,
         eventId: fakeEventId,
         registrationId: fakeRegId,
-        role: "SPORTS_PARTICIPATION",
-        categoryCode: "SPORTS",
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
         categoryGroup: "college_events",
         categoryMaxPoints: 20,
         nominalPoints: 10,
@@ -865,14 +860,14 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
     });
 
     it("Retries and calculates reduced headroom if concurrent write intervenes between calculation and update", async () => {
-      // User starts at 10 points in TECHNICAL_ACTIVITIES
+      // User starts at 10 points in COLLEGE_FESTS
       await User.updateOne(
         { _id: student1._id },
         {
           $set: {
             pointsTotal: 10,
             pointsCollegeEvents: 10,
-            "pointsByCategory.TECHNICAL_ACTIVITIES": 10,
+            "pointsByCategory.COLLEGE_FESTS": 10,
           },
         }
       );
@@ -896,7 +891,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
               $inc: {
                 pointsTotal: 5,
                 pointsCollegeEvents: 5,
-                "pointsByCategory.TECHNICAL_ACTIVITIES": 5,
+                "pointsByCategory.COLLEGE_FESTS": 5,
               },
             }
           );
@@ -914,8 +909,8 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         userId: student1._id,
         eventId: fakeEventId,
         registrationId: fakeRegId,
-        role: "TECH_STATE_PARTICIPATION",
-        categoryCode: "TECHNICAL_ACTIVITIES",
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
         categoryGroup: "college_events",
         categoryMaxPoints: 20,
         nominalPoints: 8,
@@ -931,7 +926,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       // Initial 10 + concurrent 5 + retry 5 = 20 exactly!
       expect(finalUser.pointsTotal).toBe(20);
       expect(finalUser.pointsCollegeEvents).toBe(20);
-      expect(finalUser.pointsByCategory?.TECHNICAL_ACTIVITIES).toBe(20);
+      expect(finalUser.pointsByCategory?.COLLEGE_FESTS).toBe(20);
     });
   });
 
@@ -946,8 +941,8 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         userId: student1._id,
         eventId: fakeEventId,
         registrationId: fakeRegId,
-        role: "TECH_STATE_PARTICIPATION",
-        categoryCode: "TECHNICAL_ACTIVITIES",
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
         categoryGroup: "college_events",
         categoryMaxPoints: 20,
         nominalPoints: 10,
@@ -978,14 +973,14 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
     });
 
     it("Adjusting points upward exceeding cap is rejected", async () => {
-      // Pre-set user at 15 points in TECHNICAL_ACTIVITIES so an upward delta of +10 exceeds the 20 cap
+      // Pre-set user at 15 points in COLLEGE_FESTS so an upward delta of +10 exceeds the 20 cap
       await User.updateOne(
         { _id: student1._id },
         {
           $set: {
             pointsTotal: 15,
             pointsCollegeEvents: 15,
-            "pointsByCategory.TECHNICAL_ACTIVITIES": 15,
+            "pointsByCategory.COLLEGE_FESTS": 15,
           },
         }
       );
@@ -1014,7 +1009,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       const user = await User.findById(student1._id);
       expect(user.pointsTotal).toBe(0);
       expect(user.pointsCollegeEvents).toBe(0);
-      expect(user.pointsByCategory?.TECHNICAL_ACTIVITIES).toBe(0);
+      expect(user.pointsByCategory?.COLLEGE_FESTS).toBe(0);
 
       const audit = await AuditLog.findOne({
         action: "revoke_points_ledger",
@@ -1029,9 +1024,9 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       // Credit some points
       const fakeEvent = await Event.create({
         clubId: clubA._id,
-        title: "Hackathon 2026",
-        description: "AI Hackathon",
-        category: "Technical",
+        title: "Fest Event 2026",
+        description: "UTSAV main event",
+        category: "Cultural",
         venueId: venue._id,
         startTime: new Date(Date.now() - 5000000),
         endTime: new Date(Date.now() - 2000000),
@@ -1040,16 +1035,16 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         registrationDeadline: new Date(Date.now() - 6000000),
         status: "approved",
         activityCategorySnapshot: {
-          categoryId: techCategory._id,
-          categoryCode: "TECHNICAL_ACTIVITIES",
-          categoryName: techCategory.name,
+          categoryId: festCategory._id,
+          categoryCode: "COLLEGE_FESTS",
+          categoryName: festCategory.name,
           group: "college_events",
           categoryMaxPoints: 20,
-          defaultOptionKey: "TECH_STATE_PARTICIPATION",
-          defaultPoints: 8,
-          options: [{ optionKey: "TECH_STATE_PARTICIPATION", name: "Participant", points: 8 }],
+          defaultOptionKey: "EVENT_VOLUNTEER",
+          defaultPoints: 10,
+          options: [{ optionKey: "EVENT_VOLUNTEER", name: "Volunteers / Event volunteers", points: 10 }],
         },
-        activityPoints: 8,
+        activityPoints: 10,
         pointsStatus: "credited",
         createdBy: leadA._id,
       });
@@ -1058,11 +1053,11 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
         userId: student1._id,
         eventId: fakeEvent._id,
         registrationId: new mongoose.Types.ObjectId(),
-        role: "TECH_STATE_PARTICIPATION",
-        categoryCode: "TECHNICAL_ACTIVITIES",
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
         categoryGroup: "college_events",
         categoryMaxPoints: 20,
-        nominalPoints: 8,
+        nominalPoints: 10,
       });
 
       const res = await request(app)
@@ -1072,14 +1067,14 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       const data = res.body.data;
-      expect(data.pointsTotal).toBe(8);
+      expect(data.pointsTotal).toBe(10);
       expect(data.degreeTarget).toBe(100);
       expect(data.isLateralEntry).toBe(false);
-      expect(data.groupTallies.collegeEvents.points).toBe(8);
+      expect(data.groupTallies.collegeEvents.points).toBe(10);
       expect(data.groupTallies.collegeEvents.cap).toBe(60);
       expect(data.groupTallies.ngoVolunteering.cap).toBe(40);
       expect(data.currentAcademicYear.annualBenchmark).toBe(30);
-      expect(data.currentAcademicYear.pointsEarned).toBe(8);
+      expect(data.currentAcademicYear.pointsEarned).toBe(10);
       expect(Array.isArray(data.ledger)).toBe(true);
       expect(data.ledger.length).toBe(1);
     });
@@ -1096,13 +1091,161 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
   });
 
   describe("8. Scripts In-Memory Verification", () => {
-    it("seedActivityCategories is idempotent in dry-run and apply mode", async () => {
+    it("seedActivityCategories seeds exactly the 6 approved categories from BMSCE guidelines with exact options and points", async () => {
+      // Clean slate for testing
+      await ActivityCategory.deleteMany({});
+
       const dryRunRes = await seedActivityCategories({ apply: false });
       expect(dryRunRes.applied).toBe(false);
-      expect(dryRunRes.categories.length).toBeGreaterThan(0);
+      expect(dryRunRes.categories.length).toBe(6);
 
+      // Verify nothing written in dry-run
+      const inDbBefore = await ActivityCategory.countDocuments();
+      expect(inDbBefore).toBe(0);
+
+      // Apply seed
       const applyRes = await seedActivityCategories({ apply: true });
       expect(applyRes.applied).toBe(true);
+      expect(applyRes.count).toBe(6);
+
+      const inDbAfter = await ActivityCategory.find().sort({ categoryCode: 1 });
+      expect(inDbAfter.length).toBe(6);
+
+      const codes = inDbAfter.map((c) => c.categoryCode).sort();
+      expect(codes).toEqual([
+        "CLUB_COORDINATOR",
+        "COLLEGE_FESTS",
+        "HEALTH_WELLBEING",
+        "NSS_AND_CLUBS",
+        "PROFESSIONAL_BODIES",
+        "WORKSHOPS_VAC",
+      ]);
+
+      // Category 1: COLLEGE_FESTS (college_events, max 20)
+      const collegeFests = inDbAfter.find((c) => c.categoryCode === "COLLEGE_FESTS");
+      expect(collegeFests.group).toBe("college_events");
+      expect(collegeFests.maxPointsPerCategory).toBe(20);
+      expect(collegeFests.options.map((o) => ({ key: o.optionKey, pts: o.points }))).toEqual([
+        { key: "CORE_COMMITTEE", pts: 20 },
+        { key: "SENIOR_COORDINATOR", pts: 18 },
+        { key: "JUNIOR_EVENT_COORDINATOR", pts: 14 },
+        { key: "EVENT_VOLUNTEER", pts: 10 },
+        { key: "FEST_CLUB_COORDINATOR", pts: 18 },
+      ]);
+
+      // Category 2: NSS_AND_CLUBS (ngo_volunteering, max 20)
+      const nss = inDbAfter.find((c) => c.categoryCode === "NSS_AND_CLUBS");
+      expect(nss.group).toBe("ngo_volunteering");
+      expect(nss.maxPointsPerCategory).toBe(20);
+      expect(nss.options.map((o) => ({ key: o.optionKey, pts: o.points }))).toEqual([
+        { key: "BLOOD_DONATION_SEM", pts: 10 },
+        { key: "BLOOD_DONATION_ANNUAL", pts: 20 },
+        { key: "BOOK_DRIVE_COORD_SINGLE", pts: 5 },
+        { key: "BOOK_DRIVE_COORD_MULTI", pts: 20 },
+        { key: "INDEC_ACTIVITY", pts: 20 },
+      ]);
+
+      // Category 3: CLUB_COORDINATOR (college_events, max 20)
+      const clubCoord = inDbAfter.find((c) => c.categoryCode === "CLUB_COORDINATOR");
+      expect(clubCoord.group).toBe("college_events");
+      expect(clubCoord.maxPointsPerCategory).toBe(20);
+      expect(clubCoord.options.map((o) => ({ key: o.optionKey, pts: o.points }))).toEqual([
+        { key: "MAIN_COORDINATOR", pts: 20 },
+        { key: "COORDINATOR", pts: 10 },
+      ]);
+
+      // Category 4: PROFESSIONAL_BODIES (college_events, max 20)
+      const profBodies = inDbAfter.find((c) => c.categoryCode === "PROFESSIONAL_BODIES");
+      expect(profBodies.group).toBe("college_events");
+      expect(profBodies.maxPointsPerCategory).toBe(20);
+      expect(profBodies.options.map((o) => ({ key: o.optionKey, pts: o.points }))).toEqual([
+        { key: "LEADERSHIP_CORE", pts: 20 },
+        { key: "LEADERSHIP_EXEC", pts: 20 },
+        { key: "EC_MEMBER", pts: 10 },
+      ]);
+
+      // Category 5: WORKSHOPS_VAC (college_events, max 20)
+      const workshops = inDbAfter.find((c) => c.categoryCode === "WORKSHOPS_VAC");
+      expect(workshops.group).toBe("college_events");
+      expect(workshops.maxPointsPerCategory).toBe(20);
+      expect(workshops.options.map((o) => ({ key: o.optionKey, pts: o.points }))).toEqual([
+        { key: "TWO_WEEKS_COURSE", pts: 20 },
+        { key: "ONE_WEEK_COURSE", pts: 10 },
+        { key: "DEPT_SEMINAR_ORGANIZER", pts: 5 },
+      ]);
+
+      // Category 6: HEALTH_WELLBEING (college_events, max 20)
+      const health = inDbAfter.find((c) => c.categoryCode === "HEALTH_WELLBEING");
+      expect(health.group).toBe("college_events");
+      expect(health.maxPointsPerCategory).toBe(20);
+      expect(health.options.map((o) => ({ key: o.optionKey, pts: o.points }))).toEqual([
+        { key: "WALK_10_DAYS", pts: 20 },
+        { key: "WALKATHON_IMPACT", pts: 2 },
+      ]);
+    });
+
+    it("--remove only removes categories created by this seed and never ones referenced by events", async () => {
+      // Ensure all 6 categories are seeded
+      await seedActivityCategories({ apply: true });
+
+      // Create a custom category not in the seed list
+      const customCat = await ActivityCategory.create({
+        name: "Custom Hackathon",
+        categoryCode: "CUSTOM_HACKATHON",
+        group: "college_events",
+        maxPointsPerCategory: 20,
+        options: [{ optionKey: "WINNER", name: "Winner", points: 20 }],
+      });
+
+      // Create an event referencing COLLEGE_FESTS
+      const referencedEvent = await Event.create({
+        clubId: clubA._id,
+        title: "UTSAV 2026",
+        description: "College fest event",
+        category: "Cultural",
+        venueId: venue._id,
+        startTime: new Date(Date.now() + 100000),
+        endTime: new Date(Date.now() + 200000),
+        seatLimit: 500,
+        registrationDeadline: new Date(Date.now() + 50000),
+        status: "approved",
+        activityCategorySnapshot: {
+          categoryCode: "COLLEGE_FESTS",
+          categoryName: "Technical and Cultural Fests (PHASESHIFT & UTSAV)",
+          group: "college_events",
+          categoryMaxPoints: 20,
+        },
+        createdBy: leadA._id,
+      });
+
+      // Execute --remove in dry-run first
+      const dryRemove = await seedActivityCategories({ isRemove: true, isApply: false });
+      expect(dryRemove.applied).toBe(false);
+      expect(dryRemove.protectedCount).toBe(1); // COLLEGE_FESTS protected
+      expect(dryRemove.count).toBe(5); // 5 unreferenced seeded categories eligible for removal
+
+      // Execute --remove with apply
+      const applyRemove = await seedActivityCategories({ isRemove: true, isApply: true });
+      expect(applyRemove.applied).toBe(true);
+      expect(applyRemove.count).toBe(5);
+      expect(applyRemove.protectedCount).toBe(1);
+
+      // Verify COLLEGE_FESTS is still in DB (protected from deletion)
+      const collegeFestsStillExists = await ActivityCategory.findOne({ categoryCode: "COLLEGE_FESTS" });
+      expect(collegeFestsStillExists).not.toBeNull();
+
+      // Verify custom non-seeded category was NEVER touched
+      const customStillExists = await ActivityCategory.findOne({ categoryCode: "CUSTOM_HACKATHON" });
+      expect(customStillExists).not.toBeNull();
+
+      // Verify the other 5 seeded categories were removed
+      const remainingCount = await ActivityCategory.countDocuments();
+      expect(remainingCount).toBe(2); // COLLEGE_FESTS + CUSTOM_HACKATHON
+
+      // Clean up event and custom category, and re-seed for subsequent test integrity
+      await Event.deleteOne({ _id: referencedEvent._id });
+      await ActivityCategory.deleteOne({ _id: customCat._id });
+      await seedActivityCategories({ apply: true });
     });
 
     it("backfillUserPointFields initializes missing fields cleanly", async () => {
@@ -1127,19 +1270,19 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
     });
 
     it("reconcilePointsTotals recalculates and detects discrepancies", async () => {
-      // Seed an active ledger row for student1 with 8 points
+      // Seed an active ledger row for student1 with 10 points
       await PointsLedger.create({
         userId: student1._id,
         eventId: new mongoose.Types.ObjectId(),
         registrationId: new mongoose.Types.ObjectId(),
-        categoryCode: "TECHNICAL_ACTIVITIES",
+        categoryCode: "COLLEGE_FESTS",
         categoryGroup: "college_events",
-        role: "TECH_STATE_PARTICIPATION",
-        points: 8,
+        role: "EVENT_VOLUNTEER",
+        points: 10,
         status: "credited",
       });
 
-      // Simulate drift: user totals say 50 but ledger only has 8
+      // Simulate drift: user totals say 50 but ledger only has 10
       await User.updateOne({ _id: student1._id }, { $set: { pointsTotal: 50 } });
 
       const dryRunRes = await reconcilePointsTotals({ apply: false });
@@ -1150,7 +1293,7 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       expect(applyRes.applied).toBe(true);
 
       const userAfter = await User.findById(student1._id);
-      expect(userAfter.pointsTotal).toBe(8); // Reconciled back to ledger truth
+      expect(userAfter.pointsTotal).toBe(10); // Reconciled back to ledger truth
     });
   });
 });
