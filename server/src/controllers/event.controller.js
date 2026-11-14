@@ -194,6 +194,17 @@ export const createEvent = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Category is required" });
     }
 
+    const allowedCategories = Event.schema.path("category")?.enumValues || [];
+    const canonicalCategory = allowedCategories.find(
+      (c) => c.toLowerCase() === category.trim().toLowerCase()
+    );
+    if (!canonicalCategory) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid category. Allowed categories: ${allowedCategories.join(", ")}`,
+      });
+    }
+
     if (!venueId || typeof venueId !== "string" || !mongoose.Types.ObjectId.isValid(venueId)) {
       return res.status(400).json({ success: false, message: "Valid venueId is required" });
     }
@@ -274,7 +285,7 @@ export const createEvent = async (req, res, next) => {
       createdBy: req.user.id || req.user._id,
       title: title.trim(),
       description: typeof description === "string" ? description.trim() : "",
-      category: category.trim(),
+      category: canonicalCategory,
       venueId,
       startTime: startDate,
       endTime: endDate,
@@ -374,8 +385,21 @@ export const getEvents = async (req, res, next) => {
       filter.venueId = req.query.venue;
     }
 
-    if (typeof req.query.category === "string" && req.query.category.trim()) {
-      filter.category = new RegExp(`^${req.query.category.trim()}$`, "i");
+    if (req.query.category !== undefined) {
+      if (typeof req.query.category !== "string" || !req.query.category.trim()) {
+        return res.status(400).json({ success: false, message: "Category must be a non-empty string" });
+      }
+      const allowedCategories = Event.schema.path("category")?.enumValues || [];
+      const canonicalCategory = allowedCategories.find(
+        (c) => c.toLowerCase() === req.query.category.trim().toLowerCase()
+      );
+      if (!canonicalCategory) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid category. Allowed categories: ${allowedCategories.join(", ")}`,
+        });
+      }
+      filter.category = canonicalCategory;
     }
 
     // Date range filters
@@ -393,6 +417,7 @@ export const getEvents = async (req, res, next) => {
 
     const [events, total] = await Promise.all([
       Event.find(filter, null, queryOptions)
+        .collation({ locale: "en", strength: 2 })
         .sort({ startTime: 1 })
         .skip(skip)
         .limit(limit)
@@ -400,7 +425,7 @@ export const getEvents = async (req, res, next) => {
         .populate("venueId", "name capacity")
         .populate("createdBy", "name role")
         .lean(),
-      Event.countDocuments(filter, queryOptions),
+      Event.countDocuments(filter, queryOptions).collation({ locale: "en", strength: 2 }),
     ]);
 
     return res.status(200).json({
@@ -519,8 +544,21 @@ export const updateEvent = async (req, res, next) => {
     if (typeof req.body.description === "string") {
       updates.description = req.body.description.trim().slice(0, 2000);
     }
-    if (typeof req.body.category === "string" && req.body.category.trim()) {
-      updates.category = req.body.category.trim().slice(0, 50);
+    if (req.body.category !== undefined) {
+      if (typeof req.body.category !== "string" || !req.body.category.trim()) {
+        return res.status(400).json({ success: false, message: "Category must be a non-empty string" });
+      }
+      const allowedCategories = Event.schema.path("category")?.enumValues || [];
+      const canonicalCategory = allowedCategories.find(
+        (c) => c.toLowerCase() === req.body.category.trim().toLowerCase()
+      );
+      if (!canonicalCategory) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid category. Allowed categories: ${allowedCategories.join(", ")}`,
+        });
+      }
+      updates.category = canonicalCategory;
     }
     if (typeof req.body.posterUrl === "string") {
       updates.posterUrl = req.body.posterUrl.trim();

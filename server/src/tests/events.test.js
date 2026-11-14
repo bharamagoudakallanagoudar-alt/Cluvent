@@ -347,6 +347,48 @@ describe("T7 Event CRUD & Status Lifecycle Test Suite", () => {
       expect(ev.volunteerPoints).toBe(0);
     });
 
+    it("should reject POST with unknown category with 400 and clear error message", async () => {
+      const { deadline, start, end } = getFutureDates(2);
+
+      const res = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${lead1Token}`)
+        .send({
+          title: "Unknown Category Event",
+          category: "NonExistentCategory",
+          venueId: testVenue._id.toString(),
+          startTime: start,
+          endTime: end,
+          registrationDeadline: deadline,
+          seatLimit: 50,
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/Invalid category. Allowed categories:/i);
+    });
+
+    it("should accept valid mixed-case category in POST and save as canonical ('tEcHnIcAl' -> 'Technical')", async () => {
+      const { deadline, start, end } = getFutureDates(2);
+
+      const res = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${lead1Token}`)
+        .send({
+          title: "Mixed Case Event",
+          category: "tEcHnIcAl",
+          venueId: testVenue._id.toString(),
+          startTime: start,
+          endTime: end,
+          registrationDeadline: deadline,
+          seatLimit: 50,
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.event.category).toBe("Technical");
+    });
+
     it("should handle 3-way simultaneous parallel creates at same venue & time: exactly 1 succeeds (smallest _id) and 2 get 409", async () => {
       const { deadline, start, end } = getFutureDates(3);
 
@@ -476,6 +518,32 @@ describe("T7 Event CRUD & Status Lifecycle Test Suite", () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.event.description).toBe("New fest guidelines");
+    });
+
+    it("should reject updating category to an unknown category with 400", async () => {
+      const res = await request(app)
+        .patch(`/api/events/${pendingEvent._id}`)
+        .set("Authorization", `Bearer ${lead1Token}`)
+        .send({
+          category: "AstronomyAndSpace",
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toMatch(/Invalid category. Allowed categories:/i);
+    });
+
+    it("should normalize valid mixed-case category update and save as canonical ('wOrKsHoP' -> 'Workshop')", async () => {
+      const res = await request(app)
+        .patch(`/api/events/${pendingEvent._id}`)
+        .set("Authorization", `Bearer ${lead1Token}`)
+        .send({
+          category: "wOrKsHoP",
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.event.category).toBe("Workshop");
     });
 
     it("should handle parallel update race and roll back loser to previous times with 409", async () => {
@@ -670,6 +738,28 @@ describe("T7 Event CRUD & Status Lifecycle Test Suite", () => {
         expect(ev.createdBy.email).toBeUndefined();
         expect(ev.createdBy.passwordHash).toBeUndefined();
       }
+    });
+
+    it("should reject NoSQL injection and ReDoS strings on category filter with 400 safely and quickly", async () => {
+      // 1. NoSQL injection attempt: ?category[$ne]=x
+      const resNoSql = await request(app)
+        .get("/api/events?category[$ne]=x")
+        .set("Authorization", `Bearer ${studentToken}`);
+      expect(resNoSql.status).toBe(400);
+      expect(resNoSql.body.success).toBe(false);
+      expect(resNoSql.body.message).toMatch(/Category must be a non-empty string/i);
+
+      // 2. ReDoS attempt: ?category=(a+)+$
+      const startMs = Date.now();
+      const resReDoS = await request(app)
+        .get("/api/events?category=(a%2B)%2B%24")
+        .set("Authorization", `Bearer ${studentToken}`);
+      const durationMs = Date.now() - startMs;
+
+      expect(resReDoS.status).toBe(400);
+      expect(resReDoS.body.success).toBe(false);
+      expect(resReDoS.body.message).toMatch(/Invalid category. Allowed categories:/i);
+      expect(durationMs).toBeLessThan(100); // Handled safely and immediately
     });
   });
 

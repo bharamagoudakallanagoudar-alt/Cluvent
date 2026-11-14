@@ -87,3 +87,4 @@ if (process.argv[1]?.endsWith("normalizeCategories.js")) {
       process.exit(1);
     });
 }
+
