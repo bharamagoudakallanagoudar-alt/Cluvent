@@ -142,3 +142,28 @@ graph TD
 - **Focus Indicators**: Visible focus rings with `focus-visible:outline-2 focus-visible:outline-accent`.
 - **Motion Preferences**: Respects `prefers-reduced-motion: reduce` by disabling intro canvas animations and smooth scroll transitions.
 
+---
+
+## 8. Development & Demo Data: Public Events
+
+To test the live public events feed on the Home page (`GET /api/public/events`) without manual data entry, a dedicated demo events seeder script is provided under `server/src/scripts/seedDemoEvents.js`.
+
+### 8.1 Key Characteristics
+- **Safe & Non-Destructive**: Dry-run by default. It will never write or delete database records without the explicit `--apply` flag.
+- **Uses Existing Foundation**: Requires existing clubs, active venues, and an admin user (from `npm run seed`). It never generates orphan clubs or venues.
+- **Identifiable & Scoped**: Every demo event title starts with the exact prefix `"[Demo] "`. Removal targets only events created by this script matching that prefix.
+- **Realistic Data**: Generates 9 approved, future events spread over the next 3 weeks across 7 categories (`Technical`, `Workshop`, `Hackathon`, `Cultural`, `Sports`, `Social`, `General`). One event is configured to cross midnight (IST). All demo events have `activityPoints: 0` and empty `posterUrl` (gradient cards fallback).
+- **Conflict-Free**: Events are scheduled across distinct venues or non-overlapping time slots, complying with venue conflict rules.
+
+### 8.2 Seeder CLI Commands
+
+From the `server` directory (or workspace root via `npm --prefix server run`):
+
+| Action | Command | Description |
+|---|---|---|
+| **Preview Insertion (Dry-Run)** | `npm run seed-demo-events` | Inspects database, prints plan for 9 events without modifying DB |
+| **Apply Insertion** | `npm run seed-demo-events -- --apply` | Inserts the 9 demo events into the database |
+| **Preview Removal (Dry-Run)** | `npm run seed-demo-events -- --remove` | Finds existing `[Demo] ` events and reports what would be removed |
+| **Apply Removal** | `npm run seed-demo-events -- --remove --apply` | Safely removes all demo events created by the script |
+
+
