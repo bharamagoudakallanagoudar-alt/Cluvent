@@ -3,56 +3,90 @@ import mongoose from "mongoose";
 import Registration from "../models/Registration.js";
 import Venue from "../models/Venue.js";
 import Certificate from "../models/Certificate.js";
+import PointsLedger from "../models/PointsLedger.js";
+import ActivityCategory from "../models/ActivityCategory.js";
+import Event from "../models/Event.js";
 
 /**
  * Migration utility to synchronize Mongoose schema indexes with MongoDB Atlas.
- * Scoped strictly to models requiring index adjustments: Registration, Venue, Certificate.
+ * Scoped to models requiring active index management:
+ * 1. Registration (partial unique on active statuses, partial unique on qrToken)
+ * 2. Venue (case-insensitive unique index on name)
+ * 3. Certificate (unique verificationId, unique registrationId)
+ * 4. PointsLedger (unique compound index on userId + eventId, status index)
+ * 5. ActivityCategory (unique categoryCode, compound group + active index)
+ * 6. Event (venue conflict compound indexes, pointsStatus index from T15)
  *
  * Default is DRY-RUN (inspects and prints diff without modifying database).
  * Pass --apply flag to execute index synchronization.
  */
-export async function syncAllIndexes() {
-  const uri = process.env.MONGO_URI;
-  if (!uri) {
+export async function syncAllIndexes(options = {}) {
+  const isApply = Boolean(
+    options.isApply || options.apply || process.argv.includes("--apply")
+  );
+  const mongoUri = options.mongoUri || null;
+  const log = options.log !== false;
+  const uri = mongoUri || process.env.MONGO_URI;
+  if (!uri && mongoose.connection.readyState === 0) {
     throw new Error("MONGO_URI environment variable is required.");
   }
 
-  const isApply = process.argv.includes("--apply");
-
-  console.log("====================================================");
-  if (isApply) {
-    console.log("MODE: APPLY (live index modifications will be executed)");
-  } else {
-    console.log("MODE: DRY-RUN (preview only - no changes will be made)");
-    console.log("To apply index changes, run with the --apply flag.");
+  const shouldDisconnect = options.disconnect ?? (mongoose.connection.readyState === 0);
+  if (mongoose.connection.readyState === 0) {
+    await mongoose.connect(uri);
   }
-  console.log("====================================================");
 
-  console.log("Connecting to database...");
-  await mongoose.connect(uri);
+  const logger = (...args) => {
+    if (log) console.log(...args);
+  };
 
-  const models = [Registration, Venue, Certificate];
+  logger("====================================================");
+  if (isApply) {
+    logger("MODE: APPLY (live index modifications will be executed)");
+  } else {
+    logger("MODE: DRY-RUN (preview only - no changes will be made)");
+    logger("To apply index changes, run with the --apply flag.");
+  }
+  logger("====================================================");
+
+  logger("Connecting to database...");
+
+  const models = [
+    Registration,
+    Venue,
+    Certificate,
+    PointsLedger,
+    ActivityCategory,
+    Event,
+  ];
+  const results = {};
 
   for (const model of models) {
-    console.log(`\nModel: ${model.modelName}`);
+    logger(`\nModel: ${model.modelName}`);
 
     if (isApply) {
-      console.log(`  Applying index synchronization...`);
+      logger(`  Applying index synchronization...`);
       const result = await model.syncIndexes();
-      console.log(`  Result:`, result || "Already in sync");
+      logger(`  Result:`, result || "Already in sync");
+      results[model.modelName] = { action: "sync", result };
     } else {
-      console.log(`  Computing index differences...`);
+      logger(`  Computing index differences...`);
       const diff = await model.diffIndexes();
-      console.log(`  Indexes to drop:  `, diff.toDrop || []);
-      console.log(`  Indexes to create:`, diff.toCreate || []);
+      logger(`  Indexes to drop:  `, diff.toDrop || []);
+      logger(`  Indexes to create:`, diff.toCreate || []);
+      results[model.modelName] = { action: "diff", diff };
     }
   }
 
-  console.log("\n====================================================");
-  console.log(isApply ? "Index synchronization complete." : "Dry-run complete. Database remained unchanged.");
-  console.log("====================================================");
+  logger("\n====================================================");
+  logger(isApply ? "Index synchronization complete." : "Dry-run complete. Database remained unchanged.");
+  logger("====================================================");
 
-  await mongoose.disconnect();
+  if (shouldDisconnect) {
+    await mongoose.disconnect();
+  }
+
+  return results;
 }
 
 // Allow direct CLI execution
