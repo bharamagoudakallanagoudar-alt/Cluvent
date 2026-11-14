@@ -36,3 +36,7 @@ Thumbs.db
 *.sln
 *.sw?
 
+# Reference documents
+docs/reference/*.pdf
+
+

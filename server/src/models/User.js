@@ -53,6 +53,24 @@ const userSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    isLateralEntry: {
+      type: Boolean,
+      default: false,
+    },
+    pointsCollegeEvents: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    pointsNgoVolunteering: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    pointsByCategory: {
+      type: Object,
+      default: () => ({}),
+    },
     accountStatus: {
       type: String,
       enum: ["active", "pending", "rejected", "suspended"],

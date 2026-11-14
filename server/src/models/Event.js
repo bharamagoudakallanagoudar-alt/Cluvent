@@ -128,6 +128,42 @@ const eventSchema = new mongoose.Schema(
       default: 0,
       min: [0, "Activity points cannot be negative"],
     },
+    // Activity Points category snapshot and lifecycle (T15)
+    activityCategorySnapshot: {
+      categoryId: { type: mongoose.Schema.Types.ObjectId, ref: "ActivityCategory", default: null },
+      categoryCode: { type: String, uppercase: true, trim: true, default: null },
+      categoryName: { type: String, trim: true, default: null },
+      group: { type: String, enum: ["college_events", "ngo_volunteering", null], default: null },
+      categoryMaxPoints: { type: Number, default: 20 },
+      options: [
+        {
+          optionKey: { type: String, required: true, uppercase: true, trim: true },
+          name: { type: String, required: true, trim: true },
+          points: { type: Number, required: true },
+        },
+      ],
+      defaultOptionKey: { type: String, default: null },
+      defaultPoints: { type: Number, default: 0 },
+    },
+    pointsStatus: {
+      type: String,
+      enum: ["not_applicable", "pending_event_end", "ready_to_credit", "crediting", "credited"],
+      default: "not_applicable",
+      index: true,
+    },
+    pointsCreditedAt: {
+      type: Date,
+      default: null,
+    },
+    pointsCreditedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    pointsCrediting: {
+      startedAt: { type: Date, default: null },
+      by: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    },
     posterUrl: {
       type: String,
       trim: true,

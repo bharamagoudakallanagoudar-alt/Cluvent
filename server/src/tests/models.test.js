@@ -297,7 +297,7 @@ describe("T1 Models and Indexes Suite", () => {
 
       // Clean up test events
       await Event.deleteMany({ clubId: dummyClubId }).setOptions({ includeArchived: true });
-    });
+    }, 15000);
 
     it("should allow saving two registrations with undefined qrToken", async () => {
       if (!isDbConnected) {

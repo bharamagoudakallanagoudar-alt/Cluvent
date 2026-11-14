@@ -10,6 +10,7 @@ import meRouter from "./routes/me.js";
 import attendanceRouter from "./routes/attendance.js";
 import verifyRouter from "./routes/verify.js";
 import publicRouter from "./routes/public.js";
+import activityCategoryRouter from "./routes/activityCategories.js";
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use("/api/me", meRouter);
 app.use("/api/attendance", attendanceRouter);
 app.use("/api/verify", verifyRouter);
 app.use("/api/public", publicRouter);
+app.use("/api/activity-categories", activityCategoryRouter);
 
 // 404 Handler
 app.use((req, res) => {

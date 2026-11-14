@@ -18,6 +18,11 @@ import {
   getStudentEventQr,
 } from "../controllers/attendance.controller.js";
 import { issueEventCertificates } from "../controllers/certificate.controller.js";
+import {
+  getEventPointsRoster,
+  updateEventPointsRoster,
+  confirmEventPoints,
+} from "../controllers/points.controller.js";
 
 
 const router = express.Router();
@@ -97,6 +102,27 @@ router.get(
   "/:id/attendance",
   requireRole("club_lead", "admin"),
   getEventAttendance
+);
+
+// Points roster (club_lead, admin) - only attended attendees, no email
+router.get(
+  "/:id/points-roster",
+  requireRole("club_lead", "admin"),
+  getEventPointsRoster
+);
+
+// Update points roster roles (club_lead, admin) - only frozen snapshot roles allowed
+router.put(
+  "/:id/points-roster",
+  requireRole("club_lead", "admin"),
+  updateEventPointsRoster
+);
+
+// Confirm and credit activity points post-event (club_lead, admin)
+router.post(
+  "/:id/points/confirm",
+  requireRole("club_lead", "admin"),
+  confirmEventPoints
 );
 
 // Issue certificate for attendee (club_lead, admin)

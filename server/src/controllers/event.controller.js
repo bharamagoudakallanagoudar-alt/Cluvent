@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Venue from "../models/Venue.js";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
+import ActivityCategory from "../models/ActivityCategory.js";
 import { checkVenueConflict, findVenueConflicts } from "../services/venueConflict.js";
 
 // Strict ISO 8601 with required timezone (Z or +/-HH:mm / +/-HHmm)
@@ -279,6 +280,52 @@ export const createEvent = async (req, res, next) => {
       });
     }
 
+    // Activity Points category validation & snapshotting (T15)
+    let activityCategorySnapshot = null;
+    let computedActivityPoints = 0;
+    let pointsStatus = "not_applicable";
+
+    const { activityCategoryId, activityOptionKey } = req.body;
+    if (activityCategoryId !== undefined && activityCategoryId !== null && activityCategoryId !== "") {
+      if (typeof activityCategoryId !== "string" || !mongoose.Types.ObjectId.isValid(activityCategoryId)) {
+        return res.status(400).json({ success: false, message: "Invalid activityCategoryId" });
+      }
+      const actCat = await ActivityCategory.findOne({ _id: activityCategoryId, active: true });
+      if (!actCat) {
+        return res.status(400).json({ success: false, message: "Active activity category not found" });
+      }
+      if (!activityOptionKey || typeof activityOptionKey !== "string" || !activityOptionKey.trim()) {
+        return res.status(400).json({ success: false, message: "activityOptionKey is required when activityCategoryId is provided" });
+      }
+      const trimmedOptionKey = activityOptionKey.trim().toUpperCase();
+      const selectedOption = actCat.options.find((o) => o.optionKey === trimmedOptionKey);
+      if (!selectedOption) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid activity option '${trimmedOptionKey}'. Available options: ${actCat.options.map((o) => o.optionKey).join(", ")}`,
+        });
+      }
+
+      activityCategorySnapshot = {
+        categoryId: actCat._id,
+        categoryCode: actCat.categoryCode,
+        categoryName: actCat.name,
+        group: actCat.group,
+        categoryMaxPoints: actCat.maxPointsPerCategory,
+        options: actCat.options.map((o) => ({
+          optionKey: o.optionKey,
+          name: o.name,
+          points: o.points,
+        })),
+        defaultOptionKey: selectedOption.optionKey,
+        defaultPoints: selectedOption.points,
+      };
+      computedActivityPoints = selectedOption.points;
+      pointsStatus = "pending_event_end";
+    } else if (typeof activityPoints === "number" && activityPoints >= 0) {
+      computedActivityPoints = activityPoints;
+    }
+
     // Step 2: Insert as pending
     const newEvent = await Event.create({
       clubId: targetClubId,
@@ -292,7 +339,9 @@ export const createEvent = async (req, res, next) => {
       registrationDeadline: deadlineDate,
       seatLimit: parsedSeatLimit,
       skillsTagged: Array.isArray(skillsTagged) ? skillsTagged.filter(s => typeof s === "string").map(s => s.trim()) : [],
-      activityPoints: typeof activityPoints === "number" && activityPoints >= 0 ? activityPoints : 0,
+      activityCategorySnapshot: activityCategorySnapshot || undefined,
+      activityPoints: computedActivityPoints,
+      pointsStatus,
       posterUrl: typeof posterUrl === "string" ? posterUrl.trim() : "",
       status: "pending",
       archived: false,
@@ -526,13 +575,63 @@ export const updateEvent = async (req, res, next) => {
       return res.status(403).json({ success: false, message: "Not authorized to modify this event" });
     }
 
-    // Approved events: cannot change venue or times
+    // Approved events: cannot change venue, time, or activity category/points
     if (existing.status === "approved") {
       if (req.body.venueId !== undefined || req.body.startTime !== undefined || req.body.endTime !== undefined) {
         return res.status(400).json({
           success: false,
           message: "Cannot change venue or time of an approved event. Cancel and recreate the event instead.",
         });
+      }
+      if (req.body.activityCategoryId !== undefined || req.body.activityOptionKey !== undefined) {
+        return res.status(400).json({
+          success: false,
+          message: "Cannot change activity category or points on an approved event",
+        });
+      }
+    }
+
+    // Activity points update on non-approved events (Item 9)
+    if (existing.status !== "approved" && req.body.activityCategoryId !== undefined) {
+      if (req.body.activityCategoryId === null || req.body.activityCategoryId === "") {
+        updates.activityCategorySnapshot = null;
+        updates.activityPoints = 0;
+        updates.pointsStatus = "not_applicable";
+      } else {
+        if (typeof req.body.activityCategoryId !== "string" || !mongoose.Types.ObjectId.isValid(req.body.activityCategoryId)) {
+          return res.status(400).json({ success: false, message: "Invalid activityCategoryId" });
+        }
+        const actCat = await ActivityCategory.findOne({ _id: req.body.activityCategoryId, active: true });
+        if (!actCat) {
+          return res.status(400).json({ success: false, message: "Active activity category not found" });
+        }
+        if (!req.body.activityOptionKey || typeof req.body.activityOptionKey !== "string" || !req.body.activityOptionKey.trim()) {
+          return res.status(400).json({ success: false, message: "activityOptionKey is required when activityCategoryId is provided" });
+        }
+        const trimmedOptionKey = req.body.activityOptionKey.trim().toUpperCase();
+        const selectedOption = actCat.options.find((o) => o.optionKey === trimmedOptionKey);
+        if (!selectedOption) {
+          return res.status(400).json({
+            success: false,
+            message: `Invalid activity option '${trimmedOptionKey}'. Available options: ${actCat.options.map((o) => o.optionKey).join(", ")}`,
+          });
+        }
+        updates.activityCategorySnapshot = {
+          categoryId: actCat._id,
+          categoryCode: actCat.categoryCode,
+          categoryName: actCat.name,
+          group: actCat.group,
+          categoryMaxPoints: actCat.maxPointsPerCategory,
+          options: actCat.options.map((o) => ({
+            optionKey: o.optionKey,
+            name: o.name,
+            points: o.points,
+          })),
+          defaultOptionKey: selectedOption.optionKey,
+          defaultPoints: selectedOption.points,
+        };
+        updates.activityPoints = selectedOption.points;
+        updates.pointsStatus = "pending_event_end";
       }
     }
 

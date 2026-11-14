@@ -42,6 +42,12 @@ const registrationSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    // Roster role option assigned for activity points crediting (T15)
+    pointsRoleKey: {
+      type: String,
+      trim: true,
+      default: null,
+    },
     // Future-ready waitlist fields (UPDATES.md Section 5)
     waitlistJoinedAt: {
       type: Date,

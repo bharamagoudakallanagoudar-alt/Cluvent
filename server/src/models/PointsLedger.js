@@ -6,20 +6,77 @@ const pointsLedgerSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: [true, "User ID is required"],
+      index: true,
     },
     eventId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Event",
       required: [true, "Event ID is required"],
+      index: true,
+    },
+    registrationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Registration",
+      default: null,
+    },
+    role: {
+      type: String,
+      required: [true, "Role is required"],
+      trim: true,
+    },
+    categoryCode: {
+      type: String,
+      required: [true, "Category code is required"],
+      uppercase: true,
+      trim: true,
+    },
+    categoryGroup: {
+      type: String,
+      enum: ["college_events", "ngo_volunteering"],
+      required: [true, "Category group is required"],
+    },
+    nominalPoints: {
+      type: Number,
+      required: [true, "Nominal points are required"],
+      min: [0, "Nominal points cannot be negative"],
+      default: 0,
     },
     points: {
       type: Number,
-      required: [true, "Points are required"],
       min: [0, "Points cannot be negative"],
+      default: 0,
+    },
+    isCapped: {
+      type: Boolean,
+      default: false,
+    },
+    cappedReason: {
+      type: String,
+      default: null,
+    },
+    status: {
+      type: String,
+      enum: ["pending", "credited", "adjusted", "revoked"],
+      default: "pending",
+      index: true,
     },
     creditedAt: {
       type: Date,
       default: Date.now,
+    },
+    creditedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    adjustedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    adjustmentReason: {
+      type: String,
+      default: null,
     },
   },
   {
@@ -27,7 +84,7 @@ const pointsLedgerSchema = new mongoose.Schema(
   }
 );
 
-// Compound unique index ensuring idempotent points crediting per user per event (Rule 3)
+// Unique index so a student cannot get points twice for the same event (Item 7)
 pointsLedgerSchema.index({ userId: 1, eventId: 1 }, { unique: true });
 
 const PointsLedger = mongoose.models.PointsLedger || mongoose.model("PointsLedger", pointsLedgerSchema);

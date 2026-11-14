@@ -10,6 +10,13 @@ import {
   approveEvent,
   rejectEvent,
 } from "../controllers/admin.controller.js";
+import {
+  getAdminActivityCategories,
+  createActivityCategory,
+  updateActivityCategory,
+  adjustPoints,
+  revokePoints,
+} from "../controllers/points.controller.js";
 
 const router = express.Router();
 
@@ -80,6 +87,15 @@ router.post(
   ),
   rejectEvent
 );
+
+// Master Activity Categories (Admin only)
+router.get("/activity-categories", getAdminActivityCategories);
+router.post("/activity-categories", createActivityCategory);
+router.put("/activity-categories/:id", updateActivityCategory);
+
+// Activity Points Adjustment & Revocation (Admin only)
+router.post("/points/:id/adjust", adjustPoints);
+router.post("/points/:id/revoke", revokePoints);
 
 export default router;
 

@@ -8,6 +8,7 @@ import PointsLedger from "./PointsLedger.js";
 import LoginLog from "./LoginLog.js";
 import AuditLog from "./AuditLog.js";
 import ClubLeadership from "./ClubLeadership.js";
+import ActivityCategory from "./ActivityCategory.js";
 
 export {
   User,
@@ -20,4 +21,5 @@ export {
   LoginLog,
   AuditLog,
   ClubLeadership,
+  ActivityCategory,
 };
