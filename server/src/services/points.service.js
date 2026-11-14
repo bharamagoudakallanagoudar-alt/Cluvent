@@ -56,6 +56,7 @@ export async function creditPointsAtomically({
 }) {
   // Step 1: Create PointsLedger row first with status "pending"
   let pendingRow;
+  let isResumedPending = false;
   try {
     pendingRow = await PointsLedger.create({
       userId,
@@ -72,12 +73,31 @@ export async function creditPointsAtomically({
   } catch (err) {
     // E11000 Duplicate key on { userId: 1, eventId: 1 }
     if (err.code === 11000) {
-      const duplicateError = new Error("Attendee already has a points ledger row for this event");
-      duplicateError.code = "DUPLICATE_CREDIT";
-      duplicateError.isDuplicate = true;
-      throw duplicateError;
+      const existingRow = await PointsLedger.findOne({ userId, eventId });
+      if (!existingRow) {
+        throw err;
+      }
+
+      // If already finalized (credited, adjusted, revoked), skip cleanly
+      if (["credited", "adjusted", "revoked"].includes(existingRow.status)) {
+        return {
+          isDuplicate: true,
+          status: existingRow.status,
+          pointsCredited: existingRow.points,
+          ledgerEntry: existingRow,
+        };
+      }
+
+      // If pending, continue credit flow using this existing pending row (Bug 2)
+      if (existingRow.status === "pending") {
+        pendingRow = existingRow;
+        isResumedPending = true;
+      } else {
+        throw err;
+      }
+    } else {
+      throw err;
     }
-    throw err;
   }
 
   // Step 2: Retry loop with headroom calculation inside
@@ -88,7 +108,9 @@ export async function creditPointsAtomically({
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     const user = await User.findById(userId);
     if (!user) {
-      await PointsLedger.deleteOne({ _id: pendingRow._id });
+      if (!isResumedPending) {
+        await PointsLedger.deleteOne({ _id: pendingRow._id });
+      }
       throw new Error(`Student with ID ${userId} not found`);
     }
 
@@ -112,24 +134,36 @@ export async function creditPointsAtomically({
       cappedReason = reasons.join("; ") || "Exceeded allowance";
     }
 
-    // Zero-credit case: Headroom is already 0. No $inc required on User.
+    // Zero-credit case: Headroom is already 0. Finalize pending row conditionally.
     if (pointsToCredit === 0) {
-      const updatedLedger = await PointsLedger.findByIdAndUpdate(
-        pendingRow._id,
+      const updatedLedger = await PointsLedger.findOneAndUpdate(
+        { _id: pendingRow._id, status: "pending" },
         {
           $set: {
             points: 0,
             status: "credited",
             isCapped: true,
-            cappedReason,
+            cappedReason: cappedReason || `Exceeds Category cap (0 pts remaining)`,
           },
         },
         { new: true }
       );
+
+      if (!updatedLedger) {
+        // Another concurrent worker finalized it
+        const current = await PointsLedger.findById(pendingRow._id);
+        return {
+          isDuplicate: true,
+          status: current?.status,
+          pointsCredited: current?.points || 0,
+          ledgerEntry: current,
+        };
+      }
+
       return {
         pointsCredited: 0,
         isCapped: true,
-        cappedReason,
+        cappedReason: cappedReason || `Exceeds Category cap (0 pts remaining)`,
         ledgerEntry: updatedLedger,
       };
     }
@@ -157,9 +191,9 @@ export async function creditPointsAtomically({
     );
 
     if (updatedUser) {
-      // Step 3: Success! Update pending ledger row to final credited state
-      const updatedLedger = await PointsLedger.findByIdAndUpdate(
-        pendingRow._id,
+      // Step 3: Success on User! Conditionally finalize the pending ledger row from "pending" to "credited"
+      const updatedLedger = await PointsLedger.findOneAndUpdate(
+        { _id: pendingRow._id, status: "pending" },
         {
           $set: {
             points: pointsToCredit,
@@ -170,6 +204,25 @@ export async function creditPointsAtomically({
         },
         { new: true }
       );
+
+      if (!updatedLedger) {
+        // Concurrency defense: Another runner finalized this pending row while we were incrementing User.
+        // Immediately rollback our User increment so the student is NEVER double-credited:
+        await User.findByIdAndUpdate(userId, {
+          $inc: {
+            pointsTotal: -pointsToCredit,
+            [groupField]: -pointsToCredit,
+            [`pointsByCategory.${categoryCode}`]: -pointsToCredit,
+          },
+        });
+        const current = await PointsLedger.findById(pendingRow._id);
+        return {
+          isDuplicate: true,
+          status: current?.status,
+          pointsCredited: current?.points || 0,
+          ledgerEntry: current,
+        };
+      }
 
       return {
         pointsCredited: pointsToCredit,
@@ -182,8 +235,10 @@ export async function creditPointsAtomically({
     // If updatedUser is null, headroom shrunk between calculation and query; retry.
   }
 
-  // If retries exhausted without succeeding, compensate by deleting the pending ledger row
-  await PointsLedger.deleteOne({ _id: pendingRow._id });
+  // If retries exhausted without succeeding:
+  if (!isResumedPending) {
+    await PointsLedger.deleteOne({ _id: pendingRow._id });
+  }
   throw new Error("Unable to credit points due to concurrent cap contention; please retry.");
 }
 

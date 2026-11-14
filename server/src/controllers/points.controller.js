@@ -257,16 +257,54 @@ export async function updateEventPointsRoster(req, res, next) {
     const allowedOptionKeys = new Set(snapshot.options.map((o) => o.optionKey));
 
     const { roster } = req.body;
-    if (!Array.isArray(roster)) {
-      return res.status(400).json({ success: false, message: "roster array is required" });
+    if (!Array.isArray(roster) || roster.length === 0) {
+      return res.status(400).json({ success: false, message: "roster array cannot be empty" });
     }
 
-    let updatedCount = 0;
-    for (const item of roster) {
-      const roleVal = item.pointsRoleKey || item.role;
-      if (!item.registrationId || !roleVal) continue;
-      const cleanKey = roleVal.trim().toUpperCase();
+    const seenRegIds = new Set();
+    const validatedUpdates = [];
 
+    // Step 1: Pre-validate all items (Bug 4)
+    for (const item of roster) {
+      if (!item || typeof item !== "object") {
+        return res.status(400).json({ success: false, message: "Roster items must be valid objects" });
+      }
+
+      // typeof string guard on registrationId
+      if (typeof item.registrationId !== "string" || !item.registrationId.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "registrationId must be a non-empty string",
+        });
+      }
+
+      const regId = item.registrationId.trim();
+      if (!mongoose.Types.ObjectId.isValid(regId)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid registration ID format: ${regId}`,
+        });
+      }
+
+      // Reject duplicate registrationIds in request
+      if (seenRegIds.has(regId)) {
+        return res.status(400).json({
+          success: false,
+          message: `Duplicate registration ID in roster request: ${regId}`,
+        });
+      }
+      seenRegIds.add(regId);
+
+      // typeof string guard on role key
+      const rawRole = item.pointsRoleKey !== undefined ? item.pointsRoleKey : item.role;
+      if (typeof rawRole !== "string" || !rawRole.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: `Role key for registration ${regId} must be a non-empty string`,
+        });
+      }
+
+      const cleanKey = rawRole.trim().toUpperCase();
       if (!allowedOptionKeys.has(cleanKey)) {
         return res.status(400).json({
           success: false,
@@ -274,16 +312,39 @@ export async function updateEventPointsRoster(req, res, next) {
         });
       }
 
-      const updated = await Registration.findOneAndUpdate(
-        { _id: item.registrationId, eventId: id, attended: true },
-        { $set: { pointsRoleKey: cleanKey } }
-      );
-      if (updated) updatedCount++;
+      validatedUpdates.push({ registrationId: regId, roleKey: cleanKey });
     }
+
+    // Step 2: Validate that all registrations exist, belong to this event, and attended
+    const regIdsArray = Array.from(seenRegIds);
+    const existingAttendedRegs = await Registration.find({
+      _id: { $in: regIdsArray },
+      eventId: id,
+      attended: true,
+    });
+
+    if (existingAttendedRegs.length !== regIdsArray.length) {
+      const foundSet = new Set(existingAttendedRegs.map((r) => r._id.toString()));
+      const missingId = regIdsArray.find((rId) => !foundSet.has(rId));
+      return res.status(400).json({
+        success: false,
+        message: `Registration ${missingId} does not belong to this event or was not marked attended`,
+      });
+    }
+
+    // Step 3: Apply updates atomically via bulkWrite only after 100% validation passed
+    const bulkOps = validatedUpdates.map((u) => ({
+      updateOne: {
+        filter: { _id: u.registrationId, eventId: id, attended: true },
+        update: { $set: { pointsRoleKey: u.roleKey } },
+      },
+    }));
+
+    const bulkRes = await Registration.bulkWrite(bulkOps);
 
     return res.status(200).json({
       success: true,
-      message: `Roster updated successfully (${updatedCount} attendee roles updated)`,
+      message: `Roster updated successfully (${bulkRes.modifiedCount} attendee roles updated)`,
     });
   } catch (error) {
     next(error);
@@ -292,7 +353,7 @@ export async function updateEventPointsRoster(req, res, next) {
 
 /**
  * POST /api/events/:id/points/confirm
- * Atomically locks event with 5-minute lease and credits points for attended attendees (Item 1 & 2).
+ * Atomically locks event with 5-minute lease and credits points for attended attendees (Item 1, 2, 3).
  */
 export async function confirmEventPoints(req, res, next) {
   try {
@@ -338,28 +399,21 @@ export async function confirmEventPoints(req, res, next) {
       });
     }
 
-    // Item 2: Confirm lease check (5 minutes)
-    if (event.pointsStatus === "crediting") {
-      const startedAt = event.pointsCrediting?.startedAt ? new Date(event.pointsCrediting.startedAt).getTime() : 0;
-      const leaseAgeMs = now.getTime() - startedAt;
-      const isFresh = leaseAgeMs < 5 * 60 * 1000;
-      const isSameActor = event.pointsCrediting?.by?.toString() === req.user.id.toString();
+    // Bug 1: Atomic lease acquisition in a single findOneAndUpdate filter (no read-then-check, no same-actor bypass)
+    const staleThreshold = new Date(now.getTime() - 5 * 60 * 1000);
 
-      if (isFresh && !isSameActor) {
-        return res.status(409).json({
-          success: false,
-          message: "Points crediting is currently in progress by another user",
-        });
-      }
-    }
-
-    // Atomic lease acquisition
     const lockedEvent = await Event.findOneAndUpdate(
       {
         _id: id,
         status: "approved",
         endTime: { $lte: now },
-        pointsStatus: { $in: ["pending_event_end", "ready_to_credit", "crediting"] },
+        $or: [
+          { pointsStatus: { $in: ["pending_event_end", "ready_to_credit"] } },
+          {
+            pointsStatus: "crediting",
+            "pointsCrediting.startedAt": { $lt: staleThreshold },
+          },
+        ],
       },
       {
         $set: {
@@ -374,7 +428,7 @@ export async function confirmEventPoints(req, res, next) {
     if (!lockedEvent) {
       return res.status(409).json({
         success: false,
-        message: "Event points are already being credited or already finalized",
+        message: "Points crediting is currently in progress or points have already been credited",
       });
     }
 
@@ -383,14 +437,25 @@ export async function confirmEventPoints(req, res, next) {
 
     let creditedCount = 0;
     let skippedCount = 0;
+    const failedStudents = [];
+    let processedInBatch = 0;
 
     for (const reg of registrations) {
+      processedInBatch++;
+      // Bug 1: Refresh the lease every 10 students so a long healthy batch run is never considered stale
+      if (processedInBatch % 10 === 0) {
+        await Event.updateOne(
+          { _id: id, pointsStatus: "crediting" },
+          { $set: { "pointsCrediting.startedAt": new Date() } }
+        );
+      }
+
       const roleKey = reg.pointsRoleKey || snapshot.defaultOptionKey;
       const option = snapshot.options?.find((o) => o.optionKey === roleKey);
       const nominalPoints = option ? option.points : snapshot.defaultPoints;
 
       try {
-        await creditPointsAtomically({
+        const result = await creditPointsAtomically({
           userId: reg.userId,
           eventId: id,
           registrationId: reg._id,
@@ -401,52 +466,93 @@ export async function confirmEventPoints(req, res, next) {
           nominalPoints,
           actorId: req.user.id,
         });
-        creditedCount++;
+
+        if (result.isDuplicate) {
+          skippedCount++;
+        } else {
+          creditedCount++;
+        }
       } catch (err) {
-        // Item 2: Catch duplicate E11000 and skip cleanly
         if (err.isDuplicate || err.code === "DUPLICATE_CREDIT") {
           skippedCount++;
         } else {
-          // Log non-duplicate error and continue batch
-          console.error(`Failed to credit student ${reg.userId}:`, err.message);
+          failedStudents.push({
+            userId: reg.userId,
+            registrationId: reg._id,
+            reason: err.message,
+          });
         }
       }
     }
 
-    // Mark event credited
-    await Event.findByIdAndUpdate(id, {
-      $set: {
-        pointsStatus: "credited",
-        pointsCreditedAt: new Date(),
-        pointsCreditedBy: req.user.id,
-        "pointsCrediting.startedAt": null,
-        "pointsCrediting.by": null,
-      },
-    });
+    // Bug 3: Only set pointsStatus "credited" when every attended student ended with a credited ledger row
+    if (failedStudents.length === 0) {
+      // All attended students succeeded: mark event credited and clear lease
+      await Event.findByIdAndUpdate(id, {
+        $set: {
+          pointsStatus: "credited",
+          pointsCreditedAt: new Date(),
+          pointsCreditedBy: req.user.id,
+          "pointsCrediting.startedAt": null,
+          "pointsCrediting.by": null,
+        },
+      });
 
-    await AuditLog.create({
-      actorId: req.user.id,
-      role: req.user.role,
-      action: "confirm_event_points",
-      targetType: "event",
-      targetId: id,
-      details: {
-        creditedCount,
-        skippedCount,
-        totalAttended: registrations.length,
-        categoryCode: snapshot.categoryCode,
-      },
-    });
+      await AuditLog.create({
+        actorId: req.user.id,
+        role: req.user.role,
+        action: "confirm_event_points",
+        targetType: "event",
+        targetId: id,
+        details: {
+          creditedCount,
+          skippedCount,
+          failedCount: 0,
+          totalAttended: registrations.length,
+          categoryCode: snapshot.categoryCode,
+        },
+      });
 
-    return res.status(200).json({
-      success: true,
-      message: "Event activity points credited successfully",
-      data: {
-        creditedCount,
-        skippedCount,
-        totalAttended: registrations.length,
-      },
-    });
+      return res.status(200).json({
+        success: true,
+        message: "Event activity points credited successfully",
+        data: {
+          creditedCount,
+          skippedCount,
+          failedCount: 0,
+          totalAttended: registrations.length,
+        },
+      });
+    } else {
+      // Bug 3: Some students failed -> keep event in 'crediting' status without clearing lease
+      await AuditLog.create({
+        actorId: req.user.id,
+        role: req.user.role,
+        action: "confirm_event_points_partial",
+        targetType: "event",
+        targetId: id,
+        details: {
+          creditedCount,
+          skippedCount,
+          failedCount: failedStudents.length,
+          failedStudents,
+          totalAttended: registrations.length,
+          categoryCode: snapshot.categoryCode,
+        },
+      });
+
+      return res.status(200).json({
+        success: false,
+        message: "Partial points crediting: some students failed to credit. Event remains in crediting state for resumption.",
+        data: {
+          creditedCount,
+          skippedCount,
+          failedCount: failedStudents.length,
+          failedStudents,
+          totalAttended: registrations.length,
+        },
+      });
+    }
   } catch (error) {
     next(error);
   }

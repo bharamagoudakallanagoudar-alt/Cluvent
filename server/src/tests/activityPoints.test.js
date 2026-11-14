@@ -409,6 +409,58 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       const updatedReg = await Registration.findById(reg1._id);
       expect(updatedReg.pointsRoleKey).toBe("TECH_STATE_FIRST_PRIZE");
     });
+
+    it("roster PUT with non-string registrationId or role returns 400 and changes nothing", async () => {
+      // Non-string registrationId (object)
+      const res1 = await request(app)
+        .put(`/api/events/${pastEvent._id}/points-roster`)
+        .set("Authorization", `Bearer ${leadAToken}`)
+        .send({
+          roster: [{ registrationId: { $ne: "1" }, role: "TECH_STATE_FIRST_PRIZE" }],
+        });
+      expect(res1.status).toBe(400);
+      expect(res1.body.message).toMatch(/registrationId must be a non-empty string/);
+
+      // Non-string role (object)
+      const res2 = await request(app)
+        .put(`/api/events/${pastEvent._id}/points-roster`)
+        .set("Authorization", `Bearer ${leadAToken}`)
+        .send({
+          roster: [{ registrationId: reg1._id.toString(), role: { hack: 1 } }],
+        });
+      expect(res2.status).toBe(400);
+      expect(res2.body.message).toMatch(/Role key.*must be a non-empty string/);
+
+      // Duplicate registrationId in single request returns 400
+      const res3 = await request(app)
+        .put(`/api/events/${pastEvent._id}/points-roster`)
+        .set("Authorization", `Bearer ${leadAToken}`)
+        .send({
+          roster: [
+            { registrationId: reg1._id.toString(), role: "TECH_STATE_FIRST_PRIZE" },
+            { registrationId: reg1._id.toString(), role: "TECH_STATE_PARTICIPATION" },
+          ],
+        });
+      expect(res3.status).toBe(400);
+      expect(res3.body.message).toMatch(/Duplicate registration ID/);
+
+      // Verify nothing changed in DB
+      const unchangedReg = await Registration.findById(reg1._id);
+      expect(unchangedReg.pointsRoleKey).toBeNull();
+    });
+
+    it("roster edit after event points credited is rejected with 400", async () => {
+      await Event.updateOne({ _id: pastEvent._id }, { $set: { pointsStatus: "credited" } });
+
+      const res = await request(app)
+        .put(`/api/events/${pastEvent._id}/points-roster`)
+        .set("Authorization", `Bearer ${leadAToken}`)
+        .send({
+          roster: [{ registrationId: reg1._id.toString(), role: "TECH_STATE_FIRST_PRIZE" }],
+        });
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/cannot be modified after confirmation/);
+    });
   });
 
   describe("4. Post-Event Confirm & Atomic Crediting", () => {
@@ -540,10 +592,10 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
 
       const res = await request(app)
         .post(`/api/events/${pastEvent._id}/points/confirm`)
-        .set("Authorization", `Bearer ${leadAToken}`); // Different actor
+        .set("Authorization", `Bearer ${leadAToken}`); // Second confirm during fresh lease
 
       expect(res.status).toBe(409);
-      expect(res.body.message).toMatch(/in progress by another user/);
+      expect(res.body.message).toMatch(/in progress/);
     });
 
     it("Stale lease (> 5 mins) allows resumption and skips already-credited students (idempotent)", async () => {
@@ -588,6 +640,114 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
 
       const user2 = await User.findById(student2._id);
       expect(user2.pointsTotal).toBe(20);
+    });
+
+    it("real concurrency: two confirm requests fired with Promise.all (one 200, one 409, no duplicate credits)", async () => {
+      // Fire two concurrent requests for pastEvent using Promise.all
+      const [resA, resB] = await Promise.all([
+        request(app).post(`/api/events/${pastEvent._id}/points/confirm`).set("Authorization", `Bearer ${leadAToken}`),
+        request(app).post(`/api/events/${pastEvent._id}/points/confirm`).set("Authorization", `Bearer ${leadAToken}`),
+      ]);
+
+      const statuses = [resA.status, resB.status].sort();
+      expect(statuses).toEqual([200, 409]);
+
+      const successfulRes = resA.status === 200 ? resA : resB;
+      expect(successfulRes.body.success).toBe(true);
+      expect(successfulRes.body.data.creditedCount).toBe(2);
+
+      const conflictRes = resA.status === 409 ? resA : resB;
+      expect(conflictRes.body.success).toBe(false);
+
+      // Total credits equal roster size (2) with no duplicates
+      const ledgerRows = await PointsLedger.find({ eventId: pastEvent._id });
+      expect(ledgerRows.length).toBe(2);
+
+      const u1 = await User.findById(student1._id);
+      expect(u1.pointsTotal).toBe(6);
+      const u2 = await User.findById(student2._id);
+      expect(u2.pointsTotal).toBe(20);
+    });
+
+    it("a pending row left from a simulated crash is resumed and the student ends up credited", async () => {
+      // Simulate crash: pre-insert PointsLedger row in 'pending' status with points: 0
+      const pendingRow = await PointsLedger.create({
+        userId: student1._id,
+        eventId: pastEvent._id,
+        registrationId: reg1._id,
+        role: "TECH_STATE_PARTICIPATION",
+        categoryCode: "TECHNICAL_ACTIVITIES",
+        categoryGroup: "college_events",
+        nominalPoints: 6,
+        points: 0,
+        status: "pending",
+        creditedBy: leadA._id,
+      });
+
+      // Run confirm: picks up pending row, credits user +6, and finalizes row to 'credited'
+      const res = await request(app)
+        .post(`/api/events/${pastEvent._id}/points/confirm`)
+        .set("Authorization", `Bearer ${leadAToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+
+      const updatedLedger = await PointsLedger.findById(pendingRow._id);
+      expect(updatedLedger.status).toBe("credited");
+      expect(updatedLedger.points).toBe(6);
+
+      const u1 = await User.findById(student1._id);
+      expect(u1.pointsTotal).toBe(6);
+    });
+
+    it("a forced failure for one student leaves the event in 'crediting' with failedCount 1 and a re-run completes it", async () => {
+      // Spy on User.findById to simulate failure for student2 only
+      const originalFindById = User.findById.bind(User);
+      const userSpy = jest.spyOn(User, "findById").mockImplementation(async (id) => {
+        if (id.toString() === student2._id.toString()) {
+          return null; // Force student2 lookup to fail
+        }
+        return originalFindById(id);
+      });
+
+      const partialRes = await request(app)
+        .post(`/api/events/${pastEvent._id}/points/confirm`)
+        .set("Authorization", `Bearer ${leadAToken}`);
+
+      userSpy.mockRestore();
+
+      expect(partialRes.status).toBe(200);
+      expect(partialRes.body.success).toBe(false);
+      expect(partialRes.body.data.creditedCount).toBe(1);
+      expect(partialRes.body.data.failedCount).toBe(1);
+      expect(partialRes.body.data.failedStudents[0].userId.toString()).toBe(student2._id.toString());
+
+      // Event pointsStatus MUST remain "crediting"
+      const eventDuringPartial = await Event.findById(pastEvent._id);
+      expect(eventDuringPartial.pointsStatus).toBe("crediting");
+      expect(eventDuringPartial.pointsCrediting?.startedAt).toBeDefined();
+
+      // Fast-forward lease past 5 minutes so it can be resumed
+      const sixMinsAgo = new Date(Date.now() - 6 * 60 * 1000);
+      await Event.updateOne(
+        { _id: pastEvent._id },
+        { $set: { "pointsCrediting.startedAt": sixMinsAgo } }
+      );
+
+      // Re-run confirm: student1 is skipped (already credited), student2 is credited, event transitions to 'credited'
+      const completeRes = await request(app)
+        .post(`/api/events/${pastEvent._id}/points/confirm`)
+        .set("Authorization", `Bearer ${leadAToken}`);
+
+      expect(completeRes.status).toBe(200);
+      expect(completeRes.body.success).toBe(true);
+      expect(completeRes.body.data.creditedCount).toBe(1);
+      expect(completeRes.body.data.skippedCount).toBe(1);
+      expect(completeRes.body.data.failedCount).toBe(0);
+
+      const eventAfter = await Event.findById(pastEvent._id);
+      expect(eventAfter.pointsStatus).toBe("credited");
+      expect(eventAfter.pointsCrediting?.startedAt).toBeNull();
     });
   });
 
