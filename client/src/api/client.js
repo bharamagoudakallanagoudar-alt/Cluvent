@@ -9,11 +9,16 @@ export function setUnauthorizedHandler(handler) {
 export async function apiRequest(endpoint, options = {}) {
   const token = localStorage.getItem("cluvent_token");
   const headers = {
-    "Content-Type": "application/json",
     ...(options.headers || {}),
   };
 
-  if (token) {
+  // Only send Content-Type header on requests with a body (never on GET)
+  if (options.body) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  // Omit Authorization header if skipAuth is explicitly set
+  if (token && !options.skipAuth) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
@@ -53,6 +58,12 @@ export async function apiRequest(endpoint, options = {}) {
     const error = new Error(data.message || `Request failed with status ${res.status}`);
     error.status = res.status;
     error.data = data;
+
+    const retryAfter = res.headers.get("Retry-After") || res.headers.get("retry-after");
+    if (retryAfter) {
+      error.retryAfter = retryAfter;
+    }
+
     throw error;
   }
 

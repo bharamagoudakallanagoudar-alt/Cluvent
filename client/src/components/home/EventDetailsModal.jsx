@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { SAMPLE_SAMPLE_QUERIES } from "../../mock/sampleData.js";
@@ -8,6 +8,7 @@ import { Calendar, MapPin, Users, Award, X, MessageSquare, AlertCircle, ArrowRig
 
 export default function EventDetailsModal({ event, onClose }) {
   const modalRef = useRef(null);
+  const [posterFailed, setPosterFailed] = useState(false);
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -57,11 +58,30 @@ export default function EventDetailsModal({ event, onClose }) {
 
   const schedule = formatEventSchedule(event);
 
-  const clubName = event.clubId?.name || event.clubName || "BMSCE Club";
-  const venueName = event.venueId?.name || event.venueName || "Campus Venue";
-  const seatCapacity = event.seatLimit || 100;
-  const registeredCount = event.registeredCount || 0;
-  const seatsLeft = Math.max(0, seatCapacity - registeredCount);
+  const clubName = event.clubName || event.clubId?.name || "BMSCE Club";
+  const venueName = event.venueName || event.venueId?.name || "Campus Venue";
+
+  // Capacity & seats computation - strictly avoids NaN or negative values
+  const capacity =
+    typeof event.capacity === "number"
+      ? event.capacity
+      : typeof event.seatLimit === "number"
+      ? event.seatLimit
+      : null;
+
+  const seatsLeft =
+    typeof event.seatsLeft === "number"
+      ? event.seatsLeft
+      : null;
+
+  const hasSeatNumbers = capacity !== null && seatsLeft !== null;
+  const registeredCount = hasSeatNumbers ? Math.max(0, capacity - seatsLeft) : null;
+
+  const hasValidHttpsPoster =
+    Boolean(event.posterUrl) &&
+    typeof event.posterUrl === "string" &&
+    /^https:\/\//i.test(event.posterUrl.trim()) &&
+    !posterFailed;
 
   return (
     <div
@@ -110,6 +130,20 @@ export default function EventDetailsModal({ event, onClose }) {
 
         {/* Scrollable Content Body */}
         <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
+          {/* Optional Poster Image with lazy loading & fallback */}
+          {hasValidHttpsPoster && (
+            <div className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden bg-muted/10 border border-line">
+              <img
+                src={event.posterUrl.trim()}
+                alt={event.title}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={() => setPosterFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
+
           {/* Info Tiles with Icon Chips */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-small tabular-nums min-w-0">
             {/* Date & Time Tile */}
@@ -146,7 +180,16 @@ export default function EventDetailsModal({ event, onClose }) {
               </div>
               <div className="min-w-0 flex-1 w-full">
                 <span className="text-muted block text-[11px] font-medium mb-0.5">Capacity</span>
-                <div className="font-semibold text-ink leading-snug break-words">{seatsLeft} seats left</div>
+                <div className="font-semibold text-ink leading-snug break-words">
+                  {hasSeatNumbers
+                    ? `${seatsLeft} seats left`
+                    : seatsLeft !== null
+                    ? `${seatsLeft} seats left`
+                    : "Open attendance"}
+                </div>
+                <div className="text-[11px] text-muted mt-0.5 break-words">
+                  {hasSeatNumbers ? `${registeredCount}/${capacity} registered` : "No seat limit"}
+                </div>
                 <div className="text-[11px] text-accent font-semibold mt-1 break-words">
                   {event.activityPoints ? `${event.activityPoints} Activity Points` : "Activity Points eligible"}
                 </div>
@@ -166,7 +209,7 @@ export default function EventDetailsModal({ event, onClose }) {
           </div>
 
           {/* What you'll learn */}
-          {event.skillsTagged && event.skillsTagged.length > 0 && (
+          {Array.isArray(event.skillsTagged) && event.skillsTagged.length > 0 && (
             <div>
               <span className="text-eyebrow text-muted block mb-2">
                 What you&apos;ll learn

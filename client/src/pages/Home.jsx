@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
-import { useAuth } from "../context/AuthContext.jsx";
+import { CATEGORY_CHIPS } from "../utils/categories.js";
 import { SAMPLE_FALLBACK_EVENTS } from "../mock/sampleData.js";
 import EventCard from "../components/home/EventCard.jsx";
 import EventDetailsModal from "../components/home/EventDetailsModal.jsx";
@@ -9,52 +9,166 @@ import ClubsSection from "../components/home/ClubsSection.jsx";
 import NewsSection from "../components/home/NewsSection.jsx";
 import VerifySection from "../components/home/VerifySection.jsx";
 import WhyCluvent from "../components/home/WhyCluvent.jsx";
-import { Sparkles, Calendar, ArrowRight, QrCode, Award, CheckCircle2 } from "lucide-react";
+import {
+  Sparkles,
+  Calendar,
+  ArrowRight,
+  QrCode,
+  Award,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
+} from "lucide-react";
 
-const CATEGORIES = ["All", "Technical", "Workshop", "Hackathon", "Cultural"];
+const SHOW_SAMPLE_FALLBACK =
+  import.meta.env.VITE_SHOW_SAMPLE_FALLBACK !== undefined
+    ? import.meta.env.VITE_SHOW_SAMPLE_FALLBACK === "true"
+    : import.meta.env.DEV;
 
 export default function Home() {
-  const { isAuthenticated } = useAuth();
-  const [events, setEvents] = useState(SAMPLE_FALLBACK_EVENTS);
+  const [events, setEvents] = useState([]);
   const [activeCategory, setActiveCategory] = useState("All");
-  const [isUsingLiveEvents, setIsUsingLiveEvents] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [isSampleFallback, setIsSampleFallback] = useState(false);
+  const [errorState, setErrorState] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
-  const [loadingEvents, setLoadingEvents] = useState(false);
+  const [retryCountdown, setRetryCountdown] = useState(0);
 
+  const abortControllerRef = useRef(null);
+
+  // 429 Retry Countdown Timer
   useEffect(() => {
-    async function loadEvents() {
-      // Backend /api/events requires authentication
-      if (!isAuthenticated) {
-        setEvents(SAMPLE_FALLBACK_EVENTS);
-        setIsUsingLiveEvents(false);
+    if (retryCountdown <= 0) return;
+    const interval = setInterval(() => {
+      setRetryCountdown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [retryCountdown]);
+
+  const fetchEvents = useCallback(async (targetCategory, targetPage, isAppend = false) => {
+    // Abort in-flight request if any
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    if (isAppend) {
+      setLoadingMore(true);
+    } else {
+      setLoadingInitial(true);
+      setErrorState(null);
+    }
+
+    try {
+      // Only documented query parameters: page, limit (max 20), category
+      const params = new URLSearchParams();
+      params.set("page", String(targetPage));
+      params.set("limit", "12");
+      if (targetCategory && targetCategory !== "All") {
+        params.set("category", targetCategory);
+      }
+
+      const res = await api.get(`/public/events?${params.toString()}`, {
+        skipAuth: true,
+        signal: controller.signal,
+      });
+
+      const incomingEvents = Array.isArray(res.data?.events) ? res.data.events : [];
+      const pagesCount = res.data?.pagination?.totalPages || 1;
+
+      if (isAppend) {
+        setEvents((prev) => {
+          const existingIds = new Set(prev.map((e) => e.id || e._id));
+          const newUnique = incomingEvents.filter((e) => !existingIds.has(e.id || e._id));
+          return [...prev, ...newUnique];
+        });
+        setPage(targetPage);
+        setTotalPages(pagesCount);
+      } else {
+        if (incomingEvents.length === 0 && targetCategory === "All" && SHOW_SAMPLE_FALLBACK) {
+          setEvents(SAMPLE_FALLBACK_EVENTS);
+          setIsSampleFallback(true);
+          setPage(1);
+          setTotalPages(1);
+        } else {
+          setEvents(incomingEvents);
+          setIsSampleFallback(false);
+          setPage(1);
+          setTotalPages(pagesCount);
+        }
+      }
+      setErrorState(null);
+    } catch (err) {
+      // Quietly ignore aborted requests without setting error state
+      if (err.name === "AbortError" || controller.signal.aborted) {
         return;
       }
 
-      setLoadingEvents(true);
-      try {
-        const res = await api.get("/events?limit=8");
-        if (res.success && Array.isArray(res.data?.events) && res.data.events.length > 0) {
-          setEvents(res.data.events);
-          setIsUsingLiveEvents(true);
-        } else {
-          setEvents(SAMPLE_FALLBACK_EVENTS);
-          setIsUsingLiveEvents(false);
+      const isRateLimit = err.status === 429;
+      let cooldown = 10;
+      if (err.retryAfter) {
+        const parsed = parseInt(err.retryAfter, 10);
+        if (!isNaN(parsed) && parsed > 0) {
+          cooldown = parsed;
         }
-      } catch {
-        setEvents(SAMPLE_FALLBACK_EVENTS);
-        setIsUsingLiveEvents(false);
-      } finally {
-        setLoadingEvents(false);
+      }
+
+      if (isRateLimit) {
+        setRetryCountdown(cooldown);
+        setErrorState({
+          isRateLimit: true,
+          message: "Too many requests, please try again in a minute.",
+        });
+      } else {
+        if (targetCategory === "All" && SHOW_SAMPLE_FALLBACK && !isAppend) {
+          setEvents(SAMPLE_FALLBACK_EVENTS);
+          setIsSampleFallback(true);
+          setPage(1);
+          setTotalPages(1);
+          setErrorState(null);
+        } else {
+          setErrorState({
+            isRateLimit: false,
+            message: err.message || "Failed to load events. Please try again.",
+          });
+        }
+      }
+    } finally {
+      if (abortControllerRef.current === controller) {
+        setLoadingInitial(false);
+        setLoadingMore(false);
       }
     }
+  }, []);
 
-    loadEvents();
-  }, [isAuthenticated]);
+  // Trigger on Mount and when category chip changes
+  useEffect(() => {
+    fetchEvents(activeCategory, 1, false);
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, [activeCategory, fetchEvents]);
 
-  const filteredEvents = events.filter((ev) => {
-    if (activeCategory === "All") return true;
-    return (ev.category || "").toLowerCase() === activeCategory.toLowerCase();
-  });
+  const handleCategorySelect = (cat) => {
+    if (activeCategory === cat) return;
+    setActiveCategory(cat);
+  };
+
+  const handleLoadMore = () => {
+    if (loadingMore || page >= totalPages || isSampleFallback) return;
+    fetchEvents(activeCategory, page + 1, true);
+  };
+
+  const handleRetry = () => {
+    if (retryCountdown > 0) return;
+    fetchEvents(activeCategory, 1, false);
+  };
 
   return (
     <div className="relative min-h-screen overflow-x-hidden">
@@ -198,25 +312,25 @@ export default function Home() {
             </div>
 
             <div className="flex items-center gap-2">
-              {isUsingLiveEvents ? (
+              {isSampleFallback ? (
+                <span className="text-small text-amber-600 dark:text-amber-400 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 font-medium">
+                  Sample events
+                </span>
+              ) : events.length > 0 ? (
                 <span className="text-small text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 font-medium">
-                  ● Live Backend Events
+                  ● Live Campus Events
                 </span>
-              ) : (
-                <span className="text-small text-muted px-3 py-1 rounded-full bg-muted/10 border border-line font-medium">
-                  Sample events (Log in for live data)
-                </span>
-              )}
+              ) : null}
             </div>
           </div>
 
           {/* Category Filter Chips */}
           <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none">
-            {CATEGORIES.map((cat) => (
+            {CATEGORY_CHIPS.map((cat) => (
               <button
                 key={cat}
                 type="button"
-                onClick={() => setActiveCategory(cat)}
+                onClick={() => handleCategorySelect(cat)}
                 className={`px-3.5 py-1.5 rounded-full text-small font-medium transition-all focus-visible:outline-2 focus-visible:outline-accent shrink-0 ${
                   activeCategory === cat
                     ? "bg-accent text-white shadow-sm"
@@ -228,22 +342,100 @@ export default function Home() {
             ))}
           </div>
 
-          {loadingEvents ? (
-            <div className="text-center py-12 text-muted text-small">Loading campus events...</div>
-          ) : filteredEvents.length === 0 ? (
-            <div className="text-center py-12 text-muted text-small bg-card rounded-3xl border border-line p-8">
-              No events found in category &ldquo;{activeCategory}&rdquo;.
-            </div>
-          ) : (
+          {/* 1. Skeletons State */}
+          {loadingInitial ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {filteredEvents.map((ev) => (
-                <EventCard
-                  key={ev._id || ev.id}
-                  event={ev}
-                  onViewDetails={(e) => setSelectedEvent(e)}
-                />
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="glass-panel rounded-3xl p-6 border border-line animate-pulse space-y-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="h-4 w-24 bg-muted/20 rounded" />
+                    <div className="w-12 h-12 bg-muted/20 rounded-2xl" />
+                  </div>
+                  <div className="h-6 w-3/4 bg-muted/20 rounded" />
+                  <div className="h-10 w-full bg-muted/10 rounded" />
+                  <div className="h-4 w-1/2 bg-muted/20 rounded" />
+                  <div className="h-2 w-full bg-muted/20 rounded-full mt-4" />
+                  <div className="h-10 w-full bg-muted/20 rounded-2xl mt-4" />
+                </div>
               ))}
             </div>
+          ) : errorState ? (
+            /* 2. Error / Rate Limit State */
+            <div className="p-8 rounded-3xl bg-card border border-line text-center space-y-3">
+              <div className="w-10 h-10 rounded-full bg-accent/10 text-accent mx-auto flex items-center justify-center">
+                {errorState.isRateLimit ? (
+                  <AlertTriangle className="w-5 h-5 text-amber-500" />
+                ) : (
+                  <AlertTriangle className="w-5 h-5 text-rose-500" />
+                )}
+              </div>
+              <div className="font-semibold text-ink text-base">
+                {errorState.isRateLimit ? "Rate limit reached" : "Unable to load events"}
+              </div>
+              <p className="text-small text-muted max-w-[50ch] mx-auto">
+                {errorState.message}
+              </p>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  disabled={retryCountdown > 0}
+                  onClick={handleRetry}
+                  className="px-5 py-2.5 rounded-2xl bg-accent text-white font-semibold text-small disabled:opacity-50 inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>
+                    {retryCountdown > 0 ? `Retry in ${retryCountdown}s` : "Retry"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : events.length === 0 ? (
+            /* 3. Empty State */
+            <div className="text-center py-12 text-muted text-small bg-card rounded-3xl border border-line p-8">
+              {activeCategory === "All"
+                ? "No upcoming events yet. Check back soon."
+                : `No ${activeCategory} events right now.`}
+            </div>
+          ) : (
+            /* 4. Events Grid */
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {events.map((ev) => (
+                  <EventCard
+                    key={ev.id || ev._id}
+                    event={ev}
+                    onViewDetails={(e) => setSelectedEvent(e)}
+                  />
+                ))}
+              </div>
+
+              {/* Load More Button */}
+              {!isSampleFallback && page < totalPages && (
+                <div className="mt-8 text-center">
+                  <button
+                    type="button"
+                    onClick={handleLoadMore}
+                    disabled={loadingMore}
+                    className="px-6 py-2.5 rounded-2xl bg-card hover:bg-glass border border-line text-small font-semibold text-ink shadow-sm hover:border-accent transition-all inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                  >
+                    {loadingMore ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin text-accent" />
+                        <span>Loading more events...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Load more events</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
 
