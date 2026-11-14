@@ -58,8 +58,13 @@ export default function EventCard({ event, onViewDetails }) {
 
         {/* Top Header Row with Club, Category & Date Badge */}
         <div className="flex items-start justify-between gap-3 mb-4">
-          <div className="space-y-1.5 min-w-0">
-            <span className="text-small font-semibold text-accent block truncate">{clubName}</span>
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <span
+              className="text-[12px] sm:text-small font-semibold text-accent block line-clamp-2 leading-tight break-words"
+              title={clubName}
+            >
+              {clubName}
+            </span>
             <span className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${chipClass}`}>
               {event.category || "General"}
             </span>

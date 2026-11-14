@@ -11,15 +11,15 @@ export const SAMPLE_FALLBACK_EVENTS = [
     title: "Hack Night 2026",
     clubName: "Protocol Club",
     category: "Hackathon",
-    venueName: "Dr. D.G. Narayan Memorial Hall",
-    startTime: "2026-11-14T09:00:00.000Z",
-    endTime: "2026-11-14T21:00:00.000Z",
+    venueName: "Dr. B.S. Narayan Memorial Hall",
+    startTime: "2026-11-14T04:00:00.000Z", // 09:30 AM IST
+    endTime: "2026-11-14T11:30:00.000Z", // 05:00 PM IST
     seatLimit: 100,
     registeredCount: 62,
     activityPoints: 40,
     skillsTagged: ["Web Development", "System Design", "Teamwork"],
     description:
-      "A 12-hour intensive campus hackathon with a faculty jury. Teams tackle real campus problems to design, build, and pitch functional prototypes.",
+      "An intensive campus hackathon with a faculty jury. Teams tackle real campus problems to design, build, and pitch functional prototypes.",
     isSample: true,
   },
   {
@@ -28,8 +28,8 @@ export const SAMPLE_FALLBACK_EVENTS = [
     clubName: "Protocol Club",
     category: "Workshop",
     venueName: "Mechanical Seminar Hall",
-    startTime: "2026-11-28T10:00:00.000Z",
-    endTime: "2026-11-28T13:00:00.000Z",
+    startTime: "2026-11-28T04:30:00.000Z", // 10:00 AM IST
+    endTime: "2026-11-28T07:30:00.000Z", // 01:00 PM IST
     seatLimit: 150,
     registeredCount: 0,
     activityPoints: 25,
@@ -44,8 +44,8 @@ export const SAMPLE_FALLBACK_EVENTS = [
     clubName: "IEEE BMSCE Student Branch",
     category: "Technical",
     venueName: "Library Seminar Hall",
-    startTime: "2026-11-16T14:00:00.000Z",
-    endTime: "2026-11-16T17:00:00.000Z",
+    startTime: "2026-11-16T08:30:00.000Z", // 02:00 PM IST
+    endTime: "2026-11-16T11:30:00.000Z", // 05:00 PM IST
     seatLimit: 60,
     registeredCount: 48,
     activityPoints: 30,
@@ -60,8 +60,8 @@ export const SAMPLE_FALLBACK_EVENTS = [
     clubName: "Rotaract Club of BMSCE",
     category: "Cultural",
     venueName: "Library Seminar Hall",
-    startTime: "2026-11-26T16:00:00.000Z",
-    endTime: "2026-11-26T18:00:00.000Z",
+    startTime: "2026-11-26T09:30:00.000Z", // 03:00 PM IST
+    endTime: "2026-11-26T12:00:00.000Z", // 05:30 PM IST
     seatLimit: 50,
     registeredCount: 22,
     activityPoints: 15,

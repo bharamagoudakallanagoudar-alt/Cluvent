@@ -225,11 +225,11 @@ export default function Home() {
             </div>
 
             {/* Right Side: Floating Stack of Sample Glass Cards */}
-            <div className="lg:col-span-5 relative mt-6 lg:mt-0 select-none">
-              <div className="relative w-full max-w-md mx-auto h-[260px] sm:h-[280px]">
+            <div className="lg:col-span-5 relative mt-8 lg:mt-0 select-none">
+              <div className="relative w-full max-w-md mx-auto h-[310px] sm:h-[330px]">
                 
                 {/* Sample Card 3 (Bottom Layer: Verifiable Certificate) */}
-                <div className="absolute inset-x-0 bottom-0 glass-panel rounded-2xl p-4 border border-line shadow-md transform translate-x-4 translate-y-3 rotate-3 opacity-90 hover:opacity-100 transition-all duration-300">
+                <div className="absolute inset-x-0 bottom-0 glass-panel rounded-2xl p-4 border border-line shadow-md transform translate-x-2 sm:translate-x-3 rotate-1 sm:rotate-2 opacity-95 hover:opacity-100 hover:rotate-0 transition-all duration-300 z-10">
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-accent bg-accent/10 px-2 py-0.5 rounded-full">
                       Sample Credential
@@ -248,7 +248,7 @@ export default function Home() {
                 </div>
 
                 {/* Sample Card 2 (Middle Layer: QR Door Pass) */}
-                <div className="absolute inset-x-0 top-10 glass-panel rounded-2xl p-4 border border-line shadow-xl transform -translate-x-3 -rotate-2 hover:rotate-0 transition-all duration-300 bg-card/90">
+                <div className="absolute inset-x-0 top-20 glass-panel rounded-2xl p-4 border border-line shadow-xl transform -translate-x-2 sm:-translate-x-3 -rotate-1 sm:-rotate-2 hover:rotate-0 transition-all duration-300 bg-card/95 z-20">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                       Sample Ticket
@@ -270,7 +270,7 @@ export default function Home() {
                 </div>
 
                 {/* Sample Card 1 (Top Layer: Featured Snapshot) */}
-                <div className="absolute inset-x-0 top-0 glass-panel rounded-2xl p-4 border border-line shadow-2xl bg-card/95 hover:-translate-y-1 transition-all duration-300">
+                <div className="absolute inset-x-0 top-0 glass-panel rounded-2xl p-4 border border-line shadow-2xl bg-card hover:-translate-y-1 transition-all duration-300 z-30">
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted bg-muted/10 px-2 py-0.5 rounded-full">
                       Sample Preview
@@ -282,7 +282,7 @@ export default function Home() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-bold text-small text-ink truncate">Hack Night 2026</div>
-                      <div className="text-[11px] text-muted truncate">Dr. D.G. Narayan Memorial Hall</div>
+                      <div className="text-[11px] text-muted truncate">Dr. B.S. Narayan Memorial Hall</div>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex flex-col items-center justify-center text-center tabular-nums shrink-0">
                       <span className="text-[9px] font-bold text-accent uppercase leading-none">NOV</span>
@@ -313,12 +313,14 @@ export default function Home() {
 
             <div className="flex items-center gap-2">
               {isSampleFallback ? (
-                <span className="text-small text-amber-600 dark:text-amber-400 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 font-medium">
-                  Sample events
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted bg-muted/10 border border-line px-2.5 py-0.5 rounded-full select-none">
+                  <span className="w-1.5 h-1.5 rounded-full bg-muted/60 shrink-0" aria-hidden="true" />
+                  <span>Sample events</span>
                 </span>
               ) : events.length > 0 ? (
-                <span className="text-small text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 font-medium">
-                  ● Live Campus Events
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full select-none">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                  <span>Live campus events</span>
                 </span>
               ) : null}
             </div>

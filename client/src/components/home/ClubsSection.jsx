@@ -12,8 +12,9 @@ export default function ClubsSection() {
             Technical, cultural, social. Every club runs its events here.
           </p>
         </div>
-        <span className="text-small text-muted px-3 py-1 rounded-full bg-muted/10 border border-line">
-          Sample directory
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted bg-muted/10 border border-line px-2.5 py-0.5 rounded-full select-none">
+          <span className="w-1.5 h-1.5 rounded-full bg-muted/60 shrink-0" aria-hidden="true" />
+          <span>Sample directory</span>
         </span>
       </div>
 
