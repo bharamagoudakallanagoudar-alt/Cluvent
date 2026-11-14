@@ -276,6 +276,28 @@ describe("T13 Public Events List for Home Page (`GET /api/public/events`)", () =
       expect(res.body.data.events[0].category).toBe("Workshop");
     });
 
+    it("matches and returns canonical category for legacy lowercase category stored in DB", async () => {
+      const now = Date.now();
+      // Insert directly into collection to simulate legacy document inserted before enum/setter
+      await mongoose.connection.collection("events").insertOne({
+        clubId: testClub._id,
+        title: "Legacy Lowercase Event",
+        category: "cultural", // strictly lowercase
+        venueId: testVenue._id,
+        startTime: new Date(now + 24 * 3600 * 1000),
+        endTime: new Date(now + 48 * 3600 * 1000),
+        status: "approved",
+        archived: false,
+        createdBy: leadUser._id,
+      });
+
+      const res = await request(app).get("/api/public/events?category=Cultural");
+      expect(res.status).toBe(200);
+      const found = res.body.data.events.find((e) => e.title === "Legacy Lowercase Event");
+      expect(found).toBeDefined();
+      expect(found.category).toBe("Cultural"); // Canonicalized in output
+    });
+
     it("rejects empty category (?category=) with 400", async () => {
       const res = await request(app).get("/api/public/events?category=");
       expect(res.status).toBe(400);
@@ -482,3 +504,4 @@ describe("T13 Public Events List for Home Page (`GET /api/public/events`)", () =
     });
   });
 });
+

@@ -129,12 +129,13 @@ export async function getPublicEvents(req, res) {
       filter.category = canonicalCategory; // Exact stored value match, NO RegExp
     }
 
-    // 5. Total count for pagination (consistent with filter)
-    const total = await Event.countDocuments(filter);
+    // 5. Total count for pagination (consistent with filter, case-insensitive collation for legacy data)
+    const total = await Event.countDocuments(filter).collation({ locale: "en", strength: 2 });
     const totalPages = Math.ceil(total / limit) || 1;
 
-    // 6. Whitelisted database projection using .select() and .lean()
+    // 6. Whitelisted database projection using .select(), .collation(), and .lean()
     const events = await Event.find(filter)
+      .collation({ locale: "en", strength: 2 })
       .select(
         "title description category clubId venueId startTime endTime seatLimit registeredCount activityPoints skillsTagged posterUrl"
       )
@@ -150,13 +151,16 @@ export async function getPublicEvents(req, res) {
       const seatLimit = typeof event.seatLimit === "number" ? event.seatLimit : null;
       const registeredCount = typeof event.registeredCount === "number" ? event.registeredCount : 0;
       const seatsLeft = seatLimit !== null ? Math.max(0, seatLimit - registeredCount) : null;
+      const canonicalEventCategory =
+        allowedCategories.find((c) => c.toLowerCase() === (event.category || "").toLowerCase()) ||
+        event.category;
 
       return {
         id: event._id.toString(),
         title: event.title,
         shortDescription: event.description ? event.description.slice(0, 250) : "",
         description: event.description || "",
-        category: event.category,
+        category: canonicalEventCategory,
         clubName: event.clubId?.name || "Club",
         venueName: event.venueId?.name || "Venue TBA",
         startTime: event.startTime,

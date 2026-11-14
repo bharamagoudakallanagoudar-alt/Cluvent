@@ -8,3 +8,4 @@ const router = Router();
 router.get("/events", createPublicEventsRateLimiter(), getPublicEvents);
 
 export default router;
+
