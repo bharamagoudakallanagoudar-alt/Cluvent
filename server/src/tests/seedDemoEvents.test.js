@@ -5,6 +5,8 @@ import User from "../models/User.js";
 import Club from "../models/Club.js";
 import Venue from "../models/Venue.js";
 import Event from "../models/Event.js";
+import Registration from "../models/Registration.js";
+import Certificate from "../models/Certificate.js";
 
 describe("seedDemoEvents Script Suite", () => {
   let mongod;
@@ -192,6 +194,121 @@ describe("seedDemoEvents Script Suite", () => {
     const remaining = await Event.find({});
     expect(remaining).toHaveLength(1);
     expect(remaining[0]._id.toString()).toBe(nonDemo._id.toString());
+  });
+
+  it("does not remove non-demo user's event even if titled with '[Demo] ' prefix", async () => {
+    // Seed demo events
+    await runDemoEventsSeed({ isApply: true, isRemove: false, mongoUri, log: false });
+
+    // Create a non-demo club lead user
+    const otherUser = await User.create({
+      name: "Club Lead User",
+      email: "lead.student@bmsce.ac.in",
+      passwordHash: "hash456",
+      role: "club_lead",
+      accountStatus: "active",
+      branch: "Computer Science",
+      year: 3,
+    });
+
+    const venue = await Venue.findOne();
+    const club = await Club.findOne();
+
+    // Create an event with title "[Demo] Fake Test" but createdBy otherUser
+    const otherUserDemoEvent = await Event.create({
+      title: "[Demo] Club Lead Personal Event",
+      category: "Technical",
+      clubId: club._id,
+      venueId: venue._id,
+      startTime: new Date(Date.now() + 500000),
+      endTime: new Date(Date.now() + 600000),
+      createdBy: otherUser._id,
+      status: "approved",
+    });
+
+    expect(await Event.countDocuments({})).toBe(10);
+
+    const res = await runDemoEventsSeed({
+      isApply: true,
+      isRemove: true,
+      mongoUri,
+      log: false,
+    });
+
+    expect(res.applied).toBe(true);
+    expect(res.count).toBe(9);
+
+    // Assert otherUser's event was preserved
+    const remaining = await Event.find({});
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]._id.toString()).toBe(otherUserDemoEvent._id.toString());
+    expect(remaining[0].title).toBe("[Demo] Club Lead Personal Event");
+  });
+
+  it("refuses removal and exits non-zero if Registration, Certificate or attendance exists for demo event", async () => {
+    // Seed demo events
+    await runDemoEventsSeed({ isApply: true, isRemove: false, mongoUri, log: false });
+
+    const demoEvents = await Event.find({ createdBy: adminUser._id });
+    expect(demoEvents.length).toBe(9);
+    const targetEvent = demoEvents[0];
+
+    // Create a student user
+    const studentUser = await User.create({
+      name: "Demo Student",
+      email: "demo.student@bmsce.ac.in",
+      passwordHash: "hashstudent",
+      role: "student",
+      accountStatus: "active",
+      branch: "Information Science",
+      year: 2,
+    });
+
+    // Create a registration with attendance marked
+    const reg = await Registration.create({
+      eventId: targetEvent._id,
+      userId: studentUser._id,
+      status: "registered",
+      attended: true,
+      attendedAt: new Date(),
+    });
+
+    // Create a certificate for this registration
+    await Certificate.create({
+      registrationId: reg._id,
+      eventId: targetEvent._id,
+      userId: studentUser._id,
+      verificationId: "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      studentName: "Demo Student",
+      eventTitle: targetEvent.title,
+      clubName: "Protocol Club",
+      eventDate: new Date(),
+    });
+
+    // Verify dry-run warns but does not throw or delete
+    const dryRunRes = await runDemoEventsSeed({
+      isApply: false,
+      isRemove: true,
+      mongoUri,
+      log: false,
+    });
+    expect(dryRunRes.applied).toBe(false);
+    expect(await Event.countDocuments({ createdBy: adminUser._id })).toBe(9);
+
+    // Verify --remove --apply throws with breakdown
+    await expect(
+      runDemoEventsSeed({
+        isApply: true,
+        isRemove: true,
+        mongoUri,
+        log: false,
+      })
+    ).rejects.toThrow(
+      /Refusing to remove demo events: existing associated records detected \(1 registration\(s\), 1 attendance check-in\(s\), 1 certificate\(s\)\)/i
+    );
+
+    // Verify 0 events were deleted
+    expect(await Event.countDocuments({ createdBy: adminUser._id })).toBe(9);
   });
 
   it("aborts with clear error if admin user or venues/clubs are missing", async () => {

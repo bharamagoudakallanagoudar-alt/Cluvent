@@ -4,6 +4,8 @@ import Event, { EVENT_CATEGORIES } from "../models/Event.js";
 import Club from "../models/Club.js";
 import Venue from "../models/Venue.js";
 import User from "../models/User.js";
+import Registration from "../models/Registration.js";
+import Certificate from "../models/Certificate.js";
 
 /**
  * Demo events definition factory.
@@ -240,7 +242,7 @@ export async function runDemoEventsSeed({
     };
 
     const existingDemoEvents = await Event.find(query, null, { includeArchived: true });
-    logger(`Found ${existingDemoEvents.length} demo event(s) matching prefix '[Demo] '.`);
+    logger(`Found ${existingDemoEvents.length} demo event(s) matching prefix '[Demo] ' and admin createdBy.`);
 
     if (existingDemoEvents.length === 0) {
       logger("No demo events found to remove.");
@@ -251,6 +253,37 @@ export async function runDemoEventsSeed({
     existingDemoEvents.forEach((e) => {
       logger(`  - [${e._id}] "${e.title}" (${e.category})`);
     });
+
+    const demoEventIds = existingDemoEvents.map((e) => e._id);
+    const [totalRegistrations, attendedRegistrations, totalCertificates] = await Promise.all([
+      Registration.countDocuments({ eventId: { $in: demoEventIds } }),
+      Registration.countDocuments({ eventId: { $in: demoEventIds }, attended: true }),
+      Certificate.countDocuments({ eventId: { $in: demoEventIds } }),
+    ]);
+
+    const hasAssociatedRecords =
+      totalRegistrations > 0 || attendedRegistrations > 0 || totalCertificates > 0;
+
+    if (hasAssociatedRecords) {
+      const recordsBreakdown =
+        `${totalRegistrations} registration(s), ` +
+        `${attendedRegistrations} attendance check-in(s), ` +
+        `${totalCertificates} certificate(s)`;
+
+      if (isApply) {
+        const errorMsg =
+          `Refusing to remove demo events: existing associated records detected (${recordsBreakdown}). ` +
+          `Demo events with active student records cannot be deleted.`;
+        logger(`\n[ABORTED]: ${errorMsg}`);
+        if (shouldDisconnect) await mongoose.disconnect();
+        throw new Error(errorMsg);
+      } else {
+        logger(
+          `\n[WARNING]: Detected associated records for these demo events (${recordsBreakdown}). ` +
+            `'--remove --apply' will refuse deletion until these records are cleaned.`
+        );
+      }
+    }
 
     if (isApply) {
       const deleteResult = await Event.deleteMany(query);
