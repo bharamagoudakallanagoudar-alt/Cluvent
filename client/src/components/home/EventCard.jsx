@@ -40,11 +40,11 @@ export default function EventCard({ event, onViewDetails }) {
     !imgFailed;
 
   return (
-    <article className="glass-panel rounded-3xl p-6 flex flex-col justify-between hover:-translate-y-1.5 hover:shadow-xl transition-all duration-200 border border-line">
-      <div>
+    <article className="h-full glass-panel rounded-3xl p-6 flex flex-col justify-between hover:-translate-y-1.5 hover:shadow-xl transition-all duration-200 border border-line">
+      <div className="flex-1 flex flex-col">
         {/* Optional Poster Image with lazy loading & fallback */}
         {hasValidHttpsPoster && (
-          <div className="relative w-full h-36 rounded-2xl overflow-hidden mb-4 bg-muted/10 border border-line">
+          <div className="relative w-full h-36 rounded-2xl overflow-hidden mb-4 bg-muted/10 border border-line shrink-0">
             <img
               src={event.posterUrl.trim()}
               alt={event.title}
@@ -72,12 +72,12 @@ export default function EventCard({ event, onViewDetails }) {
           </div>
         </div>
 
-        <h3 className="text-h3 text-ink mb-1.5 line-clamp-1">{event.title}</h3>
+        <h3 className="text-h3 text-ink mb-1.5 line-clamp-2" title={event.title}>{event.title}</h3>
         <p className="text-small text-muted line-clamp-2 mb-4 max-w-[60ch]">
           {event.shortDescription || event.description || "Campus event organized at BMSCE."}
         </p>
 
-        <div className="space-y-2 text-small text-muted mb-4 tabular-nums">
+        <div className="space-y-2 text-small text-muted mb-4 tabular-nums mt-auto">
           <div className="flex items-start gap-2">
             <Calendar className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
             <div className="min-w-0 leading-tight">
@@ -92,7 +92,7 @@ export default function EventCard({ event, onViewDetails }) {
         </div>
       </div>
 
-      <div>
+      <div className="mt-auto pt-2">
         {/* Seat Gauge */}
         <div className="mb-4">
           <div className="flex justify-between text-[11px] text-muted mb-1 tabular-nums font-medium">

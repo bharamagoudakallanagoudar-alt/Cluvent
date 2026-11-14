@@ -348,17 +348,21 @@ export default function Home() {
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="glass-panel rounded-3xl p-6 border border-line animate-pulse space-y-4"
+                  className="h-full glass-panel rounded-3xl p-6 border border-line animate-pulse flex flex-col justify-between"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="h-4 w-24 bg-muted/20 rounded" />
-                    <div className="w-12 h-12 bg-muted/20 rounded-2xl" />
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="h-4 w-24 bg-muted/20 rounded" />
+                      <div className="w-12 h-12 bg-muted/20 rounded-2xl" />
+                    </div>
+                    <div className="h-6 w-3/4 bg-muted/20 rounded" />
+                    <div className="h-10 w-full bg-muted/10 rounded" />
+                    <div className="h-4 w-1/2 bg-muted/20 rounded" />
                   </div>
-                  <div className="h-6 w-3/4 bg-muted/20 rounded" />
-                  <div className="h-10 w-full bg-muted/10 rounded" />
-                  <div className="h-4 w-1/2 bg-muted/20 rounded" />
-                  <div className="h-2 w-full bg-muted/20 rounded-full mt-4" />
-                  <div className="h-10 w-full bg-muted/20 rounded-2xl mt-4" />
+                  <div className="mt-auto pt-4 space-y-4">
+                    <div className="h-2 w-full bg-muted/20 rounded-full" />
+                    <div className="h-10 w-full bg-muted/20 rounded-2xl" />
+                  </div>
                 </div>
               ))}
             </div>
