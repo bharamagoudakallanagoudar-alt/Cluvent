@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { CATEGORY_CHIPS } from "../utils/categories.js";
 import { SAMPLE_FALLBACK_EVENTS } from "../mock/sampleData.js";
@@ -9,6 +9,7 @@ import ClubsSection from "../components/home/ClubsSection.jsx";
 import NewsSection from "../components/home/NewsSection.jsx";
 import VerifySection from "../components/home/VerifySection.jsx";
 import WhyCluvent from "../components/home/WhyCluvent.jsx";
+import { useMyRegistrations } from "../hooks/useMyRegistrations.js";
 import {
   Sparkles,
   Calendar,
@@ -36,6 +37,14 @@ export default function Home() {
   const [errorState, setErrorState] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [retryCountdown, setRetryCountdown] = useState(0);
+  const [eventNotFound, setEventNotFound] = useState(false);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const autoOpenEventId = searchParams.get("event");
+  const autoOpenAttemptedRef = useRef(false);
+
+  // Registrations hook — provides registered IDs and registration objects for the student
+  const { registeredIds, getRegistration, upsertRegistration } = useMyRegistrations();
 
   const abortControllerRef = useRef(null);
 
@@ -155,9 +164,58 @@ export default function Home() {
     };
   }, [activeCategory, fetchEvents]);
 
+  // ?event= auto-open: runs after the events list has loaded (spec item 4)
+  // Only attempts once per param to avoid infinite re-runs.
+  useEffect(() => {
+    if (!autoOpenEventId || loadingInitial || autoOpenAttemptedRef.current) return;
+    autoOpenAttemptedRef.current = true;
+
+    const found = events.find(
+      (e) => (e._id ?? e.id)?.toString() === autoOpenEventId
+    );
+    if (found) {
+      setSelectedEvent(found);
+      setEventNotFound(false);
+      // Remove the param so refreshing the page doesn't re-open it
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("event");
+        return next;
+      }, { replace: true });
+    } else {
+      setEventNotFound(true);
+    }
+  }, [autoOpenEventId, events, loadingInitial, setSearchParams]);
+
+  // Update seatsLeft on a card after a successful registration (spec item 5)
+  const handleRegistered = useCallback((eventId, remainingSeats, reg) => {
+    if (!eventId) return;
+    setEvents((prev) =>
+      prev.map((e) => {
+        const eid = (e._id ?? e.id)?.toString();
+        if (eid !== eventId.toString()) return e;
+        return typeof remainingSeats === "number"
+          ? { ...e, seatsLeft: remainingSeats }
+          : e;
+      })
+    );
+    // Also update the currently-open selectedEvent so the modal tile refreshes
+    setSelectedEvent((prev) => {
+      if (!prev) return prev;
+      const eid = (prev._id ?? prev.id)?.toString();
+      if (eid !== eventId.toString()) return prev;
+      return typeof remainingSeats === "number"
+        ? { ...prev, seatsLeft: remainingSeats }
+        : prev;
+    });
+    // Update the hook's registrations list if a registration object was returned
+    if (reg) upsertRegistration(reg);
+  }, [upsertRegistration]);
+
   const handleCategorySelect = (cat) => {
     if (activeCategory === cat) return;
     setActiveCategory(cat);
+    autoOpenAttemptedRef.current = false; // allow re-attempt after category change
   };
 
   const handleLoadMore = () => {
@@ -409,13 +467,17 @@ export default function Home() {
             /* 4. Events Grid */
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {events.map((ev) => (
-                  <EventCard
-                    key={ev.id || ev._id}
-                    event={ev}
-                    onViewDetails={(e) => setSelectedEvent(e)}
-                  />
-                ))}
+                {events.map((ev) => {
+                  const evId = (ev._id || ev.id)?.toString();
+                  return (
+                    <EventCard
+                      key={ev.id || ev._id}
+                      event={ev}
+                      isRegistered={registeredIds.has(evId)}
+                      onViewDetails={(e) => setSelectedEvent(e)}
+                    />
+                  );
+                })}
               </div>
 
               {/* Load More Button */}
@@ -491,7 +553,25 @@ export default function Home() {
         <EventDetailsModal
           event={selectedEvent}
           onClose={() => setSelectedEvent(null)}
+          registration={getRegistration(selectedEvent._id ?? selectedEvent.id)}
+          onRegistered={handleRegistered}
         />
+      )}
+
+      {/* ?event= not-found notice */}
+      {eventNotFound && autoOpenEventId && !selectedEvent && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-5 py-3 rounded-2xl bg-card border border-line shadow-lg text-small text-muted flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+          <span>Event not found on this page — it may be on a different page or have ended.</span>
+          <button
+            type="button"
+            onClick={() => setEventNotFound(false)}
+            className="ml-2 text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            aria-label="Dismiss"
+          >
+            ✕
+          </button>
+        </div>
       )}
 
     </div>

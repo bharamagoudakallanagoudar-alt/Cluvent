@@ -3,7 +3,7 @@ import { Calendar, MapPin } from "lucide-react";
 import { getCategoryChipClass } from "../../utils/categories.js";
 import { formatEventSchedule, getIstDateBadge } from "../../utils/dateFormatter.js";
 
-export default function EventCard({ event, onViewDetails }) {
+export default function EventCard({ event, onViewDetails, isRegistered = false }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   const clubName = event.clubName || event.clubId?.name || "BMSCE Club";
@@ -130,9 +130,13 @@ export default function EventCard({ event, onViewDetails }) {
         <button
           type="button"
           onClick={() => onViewDetails(event)}
-          className="w-full py-2.5 rounded-2xl bg-glass hover:border-accent border border-line text-small font-semibold text-ink transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+          className={`w-full py-2.5 rounded-2xl border text-small font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-accent flex items-center justify-center gap-1.5 ${
+            isRegistered
+              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+              : "bg-glass hover:border-accent border-line text-ink"
+          }`}
         >
-          View details →
+          {isRegistered ? "Registered · View details →" : "View details →"}
         </button>
       </div>
     </article>

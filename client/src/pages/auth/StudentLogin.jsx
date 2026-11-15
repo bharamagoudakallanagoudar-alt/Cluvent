@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
 import { AlertCircle, Lock, Mail, ArrowRight, Loader2 } from "lucide-react";
@@ -7,6 +7,8 @@ import { AlertCircle, Lock, Mail, ArrowRight, Loader2 } from "lucide-react";
 export default function StudentLogin() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const eventParam = searchParams.get("event");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,8 +38,12 @@ export default function StudentLogin() {
         expectedDoor: "student",
       });
 
-      // Requirement 3: Post-login flow: after student login go to Home (/), not the dashboard.
-      navigate("/");
+      // Requirement 3: Post-login flow: return to Home (/), preserving ?event= if specified
+      if (eventParam) {
+        navigate(`/?event=${encodeURIComponent(eventParam)}`);
+      } else {
+        navigate("/");
+      }
     } catch (err) {
       setError(err.message || "Login failed. Please check your credentials.");
     } finally {
