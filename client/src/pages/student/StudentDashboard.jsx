@@ -1,337 +1,238 @@
-import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+/**
+ * client/src/pages/student/StudentDashboard.jsx
+ *
+ * Redesigned Student Dashboard (T18).
+ * Answers: "What do I do next, and how am I doing?"
+ *
+ * Structure:
+ * 1. Mobile-first single column, 2-column on desktop (7/12 & 5/12).
+ * 2. Next Up Section at the very top (nearest active/upcoming event + countdown + ticket button).
+ * 3. Joined Summary (Registered + Attended counts).
+ * 4. Activity Points Progress (Total vs 100/75, College vs NGO split, 20-pt cap notice).
+ * 5. My Registrations (Compact tabbed list: Upcoming / Past).
+ * 6. Your Trail (Attended timeline with points & skills; hidden if 0).
+ * 7. Certificates (Verifiable credentials; hidden if 0).
+ * 8. What's Next For You (Smart recommendations from public events).
+ *
+ * Rules:
+ * - No redundant Back to Home or Sign Out buttons (navbar already has them).
+ * - No big hero banner, no fake stats.
+ * - Every section manages its loading/error/empty states.
+ * - Strict IST timezone display.
+ */
+
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useMyRegistrations } from "../../hooks/useMyRegistrations.js";
-import { formatEventSchedule } from "../../utils/dateFormatter.js";
+import { api } from "../../api/client.js";
+import {
+  splitRegistrationsByTime,
+  filterSuggestedEvents,
+  mergeYourTrail,
+} from "../../utils/dashboardLogic.js";
+
+// Modular Student Dashboard Sections
+import NextUpSection from "../../components/student/NextUpSection.jsx";
+import JoinedSummarySection from "../../components/student/JoinedSummarySection.jsx";
+import PointsProgressSection from "../../components/student/PointsProgressSection.jsx";
+import RegistrationsList from "../../components/student/RegistrationsList.jsx";
+import YourTrailSection from "../../components/student/YourTrailSection.jsx";
+import SuggestedEventsSection from "../../components/student/SuggestedEventsSection.jsx";
+import CertificatesSection from "../../components/student/CertificatesSection.jsx";
 import TicketModal from "../../components/student/TicketModal.jsx";
-import { 
-  ArrowLeft, 
-  Calendar, 
-  Award, 
-  QrCode, 
-  LogOut, 
-  CheckCircle2, 
-  Sparkles, 
-  Clock, 
-  AlertTriangle,
-  MapPin,
-  Loader2
-} from "lucide-react";
+import EventDetailsModal from "../../components/home/EventDetailsModal.jsx";
 
 export default function StudentDashboard() {
-  const { user, logout } = useAuth();
-  const { registrations, loading } = useMyRegistrations();
-  const [activeTab, setActiveTab] = useState("upcoming");
+  const { user } = useAuth();
+
+  // 1. Registrations data from hook (reused, no refetching)
+  const {
+    registrations,
+    registeredIds,
+    loading: regsLoading,
+    error: regsError,
+    refresh: refreshRegs,
+    upsertRegistration,
+    getRegistration,
+  } = useMyRegistrations();
+
+  // 2. Points data state
+  const [pointsData, setPointsData] = useState(null);
+  const [pointsLoading, setPointsLoading] = useState(true);
+  const [pointsError, setPointsError] = useState(null);
+
+  // 3. Certificates state
+  const [certificates, setCertificates] = useState([]);
+  const [certsLoading, setCertsLoading] = useState(true);
+  const [certsError, setCertsError] = useState(null);
+
+  // 4. Public events for recommendations
+  const [publicEvents, setPublicEvents] = useState([]);
+
+  // Modals state
   const [ticketEvent, setTicketEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
 
-  // Separate upcoming vs past registrations
-  const { upcoming, past, attendedCount } = useMemo(() => {
-    const up = [];
-    const p = [];
-    let attended = 0;
-    const now = new Date();
-
-    for (const r of registrations) {
-      if (r.attended) {
-        attended++;
-      }
-      const eventEnd = r.eventId?.endTime ? new Date(r.eventId.endTime) : (r.eventId?.startTime ? new Date(r.eventId.startTime) : null);
-      const isEnded = eventEnd && eventEnd < now;
-
-      if (r.status === "cancelled" || isEnded || r.attended) {
-        p.push(r);
-      } else {
-        up.push(r);
-      }
+  // Fetch points from /api/me/points
+  const fetchPoints = useCallback(async () => {
+    setPointsLoading(true);
+    setPointsError(null);
+    try {
+      const res = await api.get("/me/points");
+      setPointsData(res?.data ?? null);
+    } catch (err) {
+      setPointsError(err?.message ?? "Failed to load points");
+    } finally {
+      setPointsLoading(false);
     }
+  }, []);
 
-    return { upcoming: up, past: p, attendedCount: attended };
-  }, [registrations]);
+  // Fetch certificates from /api/me/certificates
+  const fetchCertificates = useCallback(async () => {
+    setCertsLoading(true);
+    setCertsError(null);
+    try {
+      const res = await api.get("/me/certificates?limit=20");
+      setCertificates(res?.data?.certificates ?? []);
+    } catch (err) {
+      setCertsError(err?.message ?? "Failed to load certificates");
+    } finally {
+      setCertsLoading(false);
+    }
+  }, []);
 
-  const activeList = activeTab === "upcoming" ? upcoming : past;
-  const primaryUpcoming = upcoming.length > 0 ? upcoming[0] : null;
+  // Fetch public events for "What's Next For You"
+  const fetchPublicEvents = useCallback(async () => {
+    try {
+      const res = await api.get("/public/events?limit=20", { skipAuth: true });
+      setPublicEvents(Array.isArray(res?.data?.events) ? res.data.events : []);
+    } catch {
+      // Non-critical; fallback to empty list
+      setPublicEvents([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPoints();
+    fetchCertificates();
+    fetchPublicEvents();
+  }, [fetchPoints, fetchCertificates, fetchPublicEvents]);
+
+  // Pure logic calculations
+  const now = useMemo(() => new Date(), []);
+
+  const { upcoming, happeningNow, past, registeredCount, attendedCount } = useMemo(() => {
+    return splitRegistrationsByTime(registrations, now);
+  }, [registrations, now]);
+
+  // Nearest event for Next Up
+  const activeNextUp = useMemo(() => {
+    if (happeningNow.length > 0) {
+      return { ...happeningNow[0], isHappeningNow: true };
+    }
+    if (upcoming.length > 0) {
+      return { ...upcoming[0], isHappeningNow: false };
+    }
+    return null;
+  }, [happeningNow, upcoming]);
+
+  // Suggested events
+  const suggestedEvents = useMemo(() => {
+    return filterSuggestedEvents(
+      publicEvents,
+      registeredIds,
+      user?.skillsEarned || {},
+      now,
+      3
+    );
+  }, [publicEvents, registeredIds, user?.skillsEarned, now]);
+
+  // Your Trail merged history
+  const yourTrail = useMemo(() => {
+    return mergeYourTrail(pointsData?.ledger || [], registrations);
+  }, [pointsData?.ledger, registrations]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       
-      {/* Top Navigation & Profile Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-line bg-glass text-xs font-semibold text-ink hover:text-accent transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Home</span>
-          </Link>
-          <span className="text-xs text-muted">/ Student Dashboard</span>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <div className="text-xs font-bold text-ink">{user?.name || "Student"}</div>
-            <div className="text-[11px] text-muted">
-              {user?.branch ? `${user.branch} • Year ${user.year}` : user?.email}
-            </div>
-          </div>
-          <button
-            onClick={logout}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/20 transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Welcome Banner */}
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-line relative overflow-hidden">
-        <div className="relative z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-accent/10 text-accent border border-accent/20 mb-3">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Student Portal</span>
+      {/* 1. Header (Student identity & academic info - no redundant back/signout) */}
+      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-4 border-b border-line">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-accent">
+            Student Portal
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
-            Welcome back, {user?.name?.split(" ")[0] || "Scholar"}
+          <h1 className="text-2xl sm:text-3xl font-black text-ink mt-0.5">
+            {user?.name || "Student"}
           </h1>
-          <p className="text-xs sm:text-sm text-muted mt-2 leading-relaxed">
-            Track your verified registrations, live check-in QR tickets, earned activity points, and skill credentials across all BMSCE campus clubs.
-          </p>
         </div>
-        <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-8 opacity-10 pointer-events-none hidden md:block">
-          <Award className="w-64 h-64 text-accent" />
+        <div className="text-xs text-muted font-medium tabular-nums">
+          {user?.branch && `${user.branch} • Year ${user.year}`}
+          {user?.rollNo && ` • ${user.rollNo}`}
         </div>
       </div>
 
-      {/* Quick Stat Counter Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="glass-panel p-5 rounded-2xl border border-line">
-          <div className="text-xs font-medium text-muted">Registered Events</div>
-          <div className="text-2xl font-extrabold text-ink mt-2">
-            {loading ? "--" : upcoming.length}
-          </div>
-          <div className="text-[10px] text-muted mt-1 flex items-center gap-1">
-            <Clock className="w-3 h-3 text-accent" />
-            <span>Upcoming in semester</span>
-          </div>
-        </div>
+      {/* 2. NEXT UP (Highest priority: nearest upcoming or active event) */}
+      <NextUpSection
+        activeItem={activeNextUp}
+        onOpenTicket={(ev) => setTicketEvent(ev)}
+      />
 
-        <div className="glass-panel p-5 rounded-2xl border border-line">
-          <div className="text-xs font-medium text-muted">Attended</div>
-          <div className="text-2xl font-extrabold text-ink mt-2">
-            {loading ? "--" : attendedCount}
-          </div>
-          <div className="text-[10px] text-muted mt-1 flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-            <span>QR verified check-ins</span>
-          </div>
-        </div>
-
-        <div className="glass-panel p-5 rounded-2xl border border-line">
-          <div className="text-xs font-medium text-muted">Activity Points</div>
-          <div className="text-2xl font-extrabold text-accent mt-2">
-            {user?.pointsTotal ?? "--"}
-          </div>
-          <div className="text-[10px] text-muted mt-1 flex items-center gap-1">
-            <Award className="w-3 h-3 text-accent" />
-            <span>Institutional points total</span>
-          </div>
-        </div>
-
-        <div className="glass-panel p-5 rounded-2xl border border-line">
-          <div className="text-xs font-medium text-muted">Certificates Issued</div>
-          <div className="text-2xl font-extrabold text-ink mt-2">--</div>
-          <div className="text-[10px] text-muted mt-1 flex items-center gap-1">
-            <QrCode className="w-3 h-3 text-indigo-400" />
-            <span>Tamper-proof verifiable</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Grid: My Registrations (2 cols) & Active Pass (1 col) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* 3. Main Dashboard Responsive Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* Left Column: My Registrations */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="glass-panel rounded-3xl p-6 border border-line">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-              <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-accent" />
-                <span>My Registrations</span>
-              </h2>
+        {/* Main Column (Desktop 7 cols, Mobile single column) */}
+        <div className="lg:col-span-7 space-y-6">
+          
+          {/* Section 2: Joined Summary (Real metrics) */}
+          <JoinedSummarySection
+            registeredCount={registeredCount}
+            attendedCount={attendedCount}
+            loading={regsLoading}
+            error={regsError}
+            onRetry={refreshRegs}
+          />
 
-              {/* Tabs */}
-              <div className="flex items-center gap-1.5 p-1 bg-line/40 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("upcoming")}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                    activeTab === "upcoming"
-                      ? "bg-accent text-white shadow-sm"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  Upcoming ({upcoming.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("past")}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                    activeTab === "past"
-                      ? "bg-accent text-white shadow-sm"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  Past ({past.length})
-                </button>
-              </div>
-            </div>
+          {/* Section 4: My Registrations (Upcoming & Past tabs) */}
+          <RegistrationsList
+            upcoming={upcoming}
+            happeningNow={happeningNow}
+            past={past}
+            loading={regsLoading}
+            error={regsError}
+            onRetry={refreshRegs}
+            onOpenTicket={(ev) => setTicketEvent(ev)}
+          />
 
-            {loading ? (
-              <div className="py-12 flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-6 h-6 animate-spin text-accent" />
-                <span className="text-xs text-muted">Loading registrations...</span>
-              </div>
-            ) : activeList.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl border border-dashed border-line bg-glass/30">
-                <Calendar className="w-10 h-10 text-muted mx-auto mb-3 opacity-60" />
-                <p className="text-xs font-semibold text-ink">
-                  {activeTab === "upcoming" ? "No upcoming registrations" : "No past registrations"}
-                </p>
-                <p className="text-[11px] text-muted max-w-sm mx-auto mt-1">
-                  {activeTab === "upcoming"
-                    ? "Browse through club events across the campus and secure your seat."
-                    : "Events you attend or cancel will appear here in your history."}
-                </p>
-                {activeTab === "upcoming" && (
-                  <Link
-                    to="/"
-                    className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:opacity-90 transition-opacity"
-                  >
-                    Browse Campus Events
-                  </Link>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {activeList.map((reg) => {
-                  const ev = reg.eventId;
-                  if (!ev) return null;
-                  const schedule = formatEventSchedule(ev);
-                  const venueName = ev.venueId?.name || "Campus Venue";
+          {/* Section 5: Your Trail (Timeline of attended events & skills; hidden if empty) */}
+          <YourTrailSection trail={yourTrail} />
 
-                  return (
-                    <div
-                      key={reg._id}
-                      className="p-4 rounded-2xl border border-line bg-card/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-accent/30 transition-colors"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-semibold text-accent">
-                            {ev.clubId?.name || "BMSCE Club"}
-                          </span>
-                          <span
-                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
-                              reg.attended
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                                : reg.status === "cancelled"
-                                ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                                : "bg-accent/10 text-accent border-accent/20"
-                            }`}
-                          >
-                            {reg.attended ? "Checked In" : reg.status}
-                          </span>
-                        </div>
-                        <h3 className="text-sm font-bold text-ink leading-tight truncate">
-                          {ev.title}
-                        </h3>
-                        <div className="flex items-center gap-3 text-[11px] text-muted tabular-nums pt-0.5">
-                          <span className="flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-accent shrink-0" />
-                            <span>{schedule.primary} · {schedule.secondary}</span>
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-accent shrink-0" />
-                            <span className="truncate max-w-[14ch]">{venueName}</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      {reg.status !== "cancelled" && (
-                        <button
-                          type="button"
-                          onClick={() => setTicketEvent(ev)}
-                          className="shrink-0 px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:opacity-95 transition-opacity flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-accent"
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                          <span>View ticket</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
         </div>
 
-        {/* Right Column: Check-in QR Ticket Card */}
-        <div className="space-y-6">
-          <div className="glass-panel rounded-3xl p-6 border border-line">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-accent" />
-                <span>Active Check-in Pass</span>
-              </h2>
-              {primaryUpcoming && (
-                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                  Ready
-                </span>
-              )}
-            </div>
+        {/* Sidebar Column (Desktop 5 cols, Mobile single column) */}
+        <div className="lg:col-span-5 space-y-6">
+          
+          {/* Section 3: Points Progress (Target, Groups 60/40, Category Caps) */}
+          <PointsProgressSection
+            pointsData={pointsData}
+            loading={pointsLoading}
+            error={pointsError}
+            onRetry={fetchPoints}
+          />
 
-            {primaryUpcoming ? (
-              <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-line text-center shadow-inner flex flex-col items-center justify-center">
-                <div className="w-full text-left mb-3">
-                  <div className="text-[10px] font-bold text-accent uppercase tracking-wide">
-                    Next upcoming
-                  </div>
-                  <div className="text-xs font-bold text-ink truncate mt-0.5">
-                    {primaryUpcoming.eventId?.title}
-                  </div>
-                </div>
+          {/* Section 7: Certificates (Hidden if 0) */}
+          <CertificatesSection
+            certificates={certificates}
+            loading={certsLoading}
+            error={certsError}
+            onRetry={fetchCertificates}
+          />
 
-                <button
-                  type="button"
-                  onClick={() => setTicketEvent(primaryUpcoming.eventId)}
-                  className="w-full py-2.5 rounded-xl bg-accent text-white font-semibold text-xs flex items-center justify-center gap-2 hover:opacity-95 transition-opacity focus-visible:outline-2 focus-visible:outline-accent shadow"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>Show Pass &amp; QR</span>
-                </button>
-                <div className="text-[11px] text-muted mt-2">
-                  Scan at the venue door for instant verified attendance
-                </div>
-              </div>
-            ) : (
-              <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-line text-center shadow-inner flex flex-col items-center justify-center">
-                <div className="w-40 h-40 rounded-xl border-2 border-dashed border-line flex items-center justify-center bg-slate-50 dark:bg-slate-800/50">
-                  <QrCode className="w-20 h-20 text-muted opacity-40" />
-                </div>
-                <div className="mt-4 text-xs font-bold text-ink">No Active Passes</div>
-                <div className="text-[11px] text-muted mt-0.5">
-                  Register for an upcoming event to get a check-in ticket
-                </div>
-              </div>
-            )}
+          {/* Section 6: What's Next For You (Smart recommendations) */}
+          <SuggestedEventsSection
+            suggestedEvents={suggestedEvents}
+            onSelectEvent={(ev) => setSelectedEventModal(ev)}
+          />
 
-            <div className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                Personal QR tokens are unique per registration to prevent tampering and duplicate credit.
-              </span>
-            </div>
-          </div>
         </div>
 
       </div>
@@ -339,6 +240,19 @@ export default function StudentDashboard() {
       {/* Ticket Modal */}
       {ticketEvent && (
         <TicketModal event={ticketEvent} onClose={() => setTicketEvent(null)} />
+      )}
+
+      {/* Event Details Modal (when opening suggested event) */}
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={selectedEventModal}
+          onClose={() => setSelectedEventModal(null)}
+          registration={getRegistration(selectedEventModal._id || selectedEventModal.id)}
+          onRegistered={(_id, _remaining, reg) => {
+            if (reg) upsertRegistration(reg);
+            fetchPoints();
+          }}
+        />
       )}
 
     </div>
