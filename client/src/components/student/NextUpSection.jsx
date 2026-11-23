@@ -15,6 +15,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { formatCountdown } from "../../utils/dashboardLogic.js";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
+import AddToCalendar from "../common/AddToCalendar.jsx";
 import { QrCode, MapPin, Calendar, Clock, ArrowRight, Radio } from "lucide-react";
 
 export default function NextUpSection({ activeItem, onOpenTicket }) {
@@ -113,14 +114,17 @@ export default function NextUpSection({ activeItem, onOpenTicket }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onOpenTicket(event)}
-          className="shrink-0 px-6 py-3 rounded-2xl bg-accent text-white font-bold text-xs flex items-center justify-center gap-2 hover:opacity-95 shadow-md hover:shadow-lg transition-all focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <QrCode className="w-4 h-4" />
-          <span>Show Check-in Pass &amp; QR</span>
-        </button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          <AddToCalendar event={event} isRegistered={activeItem?.status !== "cancelled"} />
+          <button
+            type="button"
+            onClick={() => onOpenTicket(event)}
+            className="px-6 py-3 rounded-2xl bg-accent text-white font-bold text-xs flex items-center justify-center gap-2 hover:opacity-95 shadow-md hover:shadow-lg transition-all focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <QrCode className="w-4 h-4" />
+            <span>Show Check-in Pass &amp; QR</span>
+          </button>
+        </div>
       </div>
     </div>
   );

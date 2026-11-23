@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getRegisterState, REGISTER_STATE } from "./registerState.js";
+import { getRegisterState, REGISTER_STATE, REGISTER_LABELS } from "./registerState.js";
 
 test("getRegisterState - guest user", () => {
   const event = { startTime: "2026-11-20T10:00:00Z", seatsLeft: 50 };
@@ -84,4 +84,9 @@ test("getRegisterState - student idle (can register)", () => {
   const now = new Date("2026-11-15T10:00:00Z");
 
   assert.equal(getRegisterState(event, null, student, now), REGISTER_STATE.IDLE);
+});
+
+test("REGISTER_LABELS matches Participant copy specifications", () => {
+  assert.equal(REGISTER_LABELS.IDLE, "Register as Participant");
+  assert.equal(REGISTER_LABELS.REGISTERED, "Registered as Participant");
 });

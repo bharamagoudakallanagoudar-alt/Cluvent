@@ -12,6 +12,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getEventQr } from "../../api/registrations.js";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
+import AddToCalendar from "../common/AddToCalendar.jsx";
 import { X, Loader2, AlertCircle, CheckCircle2, QrCode, MapPin, Calendar } from "lucide-react";
 
 export default function TicketModal({ event, onClose }) {
@@ -181,6 +182,9 @@ export default function TicketModal({ event, onClose }) {
                 <QrCode className="w-3.5 h-3.5 shrink-0" />
                 <span>Present at the venue door for check-in</span>
               </div>
+              <div className="mt-1 w-full flex justify-center">
+                <AddToCalendar event={event} isRegistered={true} />
+              </div>
             </>
           )}
         </div>
@@ -195,15 +199,20 @@ export default function TicketModal({ event, onClose }) {
               <div className="text-[11px] text-muted mt-0.5">{user.rollNo}</div>
             )}
           </div>
-          <span
-            className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full border ${
-              attended
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                : "bg-accent/10 text-accent border-accent/20"
-            }`}
-          >
-            {attended ? "Checked in" : "Registered"}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-line text-muted">
+              Participant
+            </span>
+            <span
+              className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full border ${
+                attended
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                  : "bg-accent/10 text-accent border-accent/20"
+              }`}
+            >
+              {attended ? "Checked in" : "Registered"}
+            </span>
+          </div>
         </div>
       </div>
     </div>

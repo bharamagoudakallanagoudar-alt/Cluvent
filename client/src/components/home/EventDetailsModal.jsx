@@ -4,9 +4,10 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { SAMPLE_SAMPLE_QUERIES } from "../../mock/sampleData.js";
 import { getCategoryChipClass } from "../../utils/categories.js";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
-import { getRegisterState, REGISTER_STATE } from "../../utils/registerState.js";
+import { getRegisterState, REGISTER_STATE, REGISTER_LABELS } from "../../utils/registerState.js";
 import { registerForEvent, getEventQr } from "../../api/registrations.js";
 import TicketModal from "../student/TicketModal.jsx";
+import AddToCalendar from "../common/AddToCalendar.jsx";
 import {
   Calendar, MapPin, Users, Award, X, MessageSquare,
   ArrowRight, ShieldCheck, Loader2, CheckCircle2, AlertCircle,
@@ -223,31 +224,31 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
     const isRegistered = regStatus === "registered" || derivedState === REGISTER_STATE.REGISTERED;
 
     // Determine button label and disabled state
-    let btnLabel = "Register";
+    let btnLabel = REGISTER_LABELS.IDLE;
     let btnDisabled = false;
     let btnClass =
       "w-full py-2 rounded-xl text-small font-semibold bg-accent text-white hover:opacity-95 transition-opacity focus-visible:outline-2 focus-visible:outline-accent";
 
     if (event.isSample) {
-      btnLabel = "Sample event";
+      btnLabel = REGISTER_LABELS.SAMPLE;
       btnDisabled = true;
       btnClass = "w-full py-2 rounded-xl text-small font-medium bg-line text-muted cursor-not-allowed";
     } else if (isRegistering) {
-      btnLabel = "Registering…";
+      btnLabel = REGISTER_LABELS.REGISTERING;
       btnDisabled = true;
     } else if (retryCountdown > 0) {
       btnLabel = `Try again in ${retryCountdown}s`;
       btnDisabled = true;
     } else if (derivedState === REGISTER_STATE.STARTED) {
-      btnLabel = "Event has started";
+      btnLabel = REGISTER_LABELS.STARTED;
       btnDisabled = true;
       btnClass = "w-full py-2 rounded-xl text-small font-medium bg-line text-muted cursor-not-allowed";
     } else if (derivedState === REGISTER_STATE.ENDED) {
-      btnLabel = "Event ended";
+      btnLabel = REGISTER_LABELS.ENDED;
       btnDisabled = true;
       btnClass = "w-full py-2 rounded-xl text-small font-medium bg-line text-muted cursor-not-allowed";
     } else if (derivedState === REGISTER_STATE.FULL || (localSeatsLeft !== null && localSeatsLeft <= 0 && !isRegistered)) {
-      btnLabel = "Event full";
+      btnLabel = REGISTER_LABELS.FULL;
       btnDisabled = true;
       btnClass = "w-full py-2 rounded-xl text-small font-medium bg-line text-muted cursor-not-allowed";
     }
@@ -264,15 +265,18 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
             <div className="space-y-2">
               <div className="flex items-center gap-2 py-2 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-small font-semibold">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Registered</span>
+                <span>{REGISTER_LABELS.REGISTERED}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowTicket(true)}
-                className="w-full py-2 rounded-xl text-small font-semibold bg-accent text-white hover:opacity-95 transition-opacity focus-visible:outline-2 focus-visible:outline-accent flex items-center justify-center gap-1.5"
-              >
-                View ticket →
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTicket(true)}
+                  className="flex-1 py-2 rounded-xl text-small font-semibold bg-accent text-white hover:opacity-95 transition-opacity focus-visible:outline-2 focus-visible:outline-accent flex items-center justify-center gap-1.5"
+                >
+                  View ticket →
+                </button>
+                <AddToCalendar event={event} isRegistered={true} />
+              </div>
             </div>
           ) : (
             <button

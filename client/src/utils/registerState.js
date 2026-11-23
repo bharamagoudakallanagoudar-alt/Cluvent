@@ -33,6 +33,18 @@ export const REGISTER_STATE = Object.freeze({
   IDLE: "idle",
 });
 
+export const REGISTER_LABELS = Object.freeze({
+  IDLE: "Register as Participant",
+  REGISTERING: "Registering…",
+  REGISTERED: "Registered as Participant",
+  SAMPLE: "Sample event",
+  STARTED: "Event has started",
+  ENDED: "Event ended",
+  FULL: "Event full",
+  LEAD_ADMIN: "Registration is for students.",
+  GUEST: "Log in to register",
+});
+
 /**
  * @param {object|null} event       The event object from the API / sample data.
  * @param {object|null} registration The student's registration for this event, or null.
