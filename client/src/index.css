@@ -41,26 +41,46 @@
   --hero-border-top: rgba(255, 255, 255, 1);
   --hero-sheen: inset 0 1px 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 0 rgba(15, 27, 45, 0.03);
 
-  /* Category Chip Tint Pairs */
-  --cat-hackathon-bg: rgba(99, 102, 241, 0.12);
-  --cat-hackathon-text: #4338CA;
-  --cat-hackathon-border: rgba(99, 102, 241, 0.25);
+  /* Category Chip & Swatch Tokens (7 canonical categories) */
+  --cat-tech-bg: rgba(37, 99, 235, 0.10);
+  --cat-tech-text: #1D4ED8;
+  --cat-tech-border: rgba(37, 99, 235, 0.28);
+  --cat-tech-dot: #2563EB;
 
-  --cat-workshop-bg: rgba(13, 148, 136, 0.12);
+  --cat-workshop-bg: rgba(13, 148, 136, 0.10);
   --cat-workshop-text: #0F766E;
-  --cat-workshop-border: rgba(13, 148, 136, 0.25);
+  --cat-workshop-border: rgba(13, 148, 136, 0.28);
+  --cat-workshop-dot: #0D9488;
 
-  --cat-tech-bg: rgba(45, 91, 255, 0.12);
-  --cat-tech-text: #1E40AF;
-  --cat-tech-border: rgba(45, 91, 255, 0.25);
+  --cat-hackathon-bg: rgba(124, 58, 237, 0.10);
+  --cat-hackathon-text: #6D28D9;
+  --cat-hackathon-border: rgba(124, 58, 237, 0.28);
+  --cat-hackathon-dot: #7C3AED;
 
   --cat-cultural-bg: rgba(225, 29, 72, 0.10);
   --cat-cultural-text: #BE123C;
-  --cat-cultural-border: rgba(225, 29, 72, 0.22);
+  --cat-cultural-border: rgba(225, 29, 72, 0.28);
+  --cat-cultural-dot: #E11D48;
 
-  --cat-other-bg: rgba(91, 103, 120, 0.10);
-  --cat-other-text: #334155;
-  --cat-other-border: rgba(91, 103, 120, 0.22);
+  --cat-sports-bg: rgba(22, 163, 74, 0.10);
+  --cat-sports-text: #15803D;
+  --cat-sports-border: rgba(22, 163, 74, 0.28);
+  --cat-sports-dot: #16A34A;
+
+  --cat-social-bg: rgba(217, 119, 6, 0.10);
+  --cat-social-text: #B45309;
+  --cat-social-border: rgba(217, 119, 6, 0.28);
+  --cat-social-dot: #D97706;
+
+  --cat-general-bg: rgba(71, 85, 105, 0.10);
+  --cat-general-text: #334155;
+  --cat-general-border: rgba(71, 85, 105, 0.25);
+  --cat-general-dot: #64748B;
+
+  --cat-other-bg: var(--cat-general-bg);
+  --cat-other-text: var(--cat-general-text);
+  --cat-other-border: var(--cat-general-border);
+  --cat-other-dot: var(--cat-general-dot);
 
   /* Background Grid & Gradient Blends */
   --bg-radial-accent: rgba(45, 91, 255, 0.07);
@@ -101,26 +121,46 @@
   --hero-border-top: rgba(255, 255, 255, 0.24);
   --hero-sheen: inset 0 1px 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 0 rgba(255, 255, 255, 0.04);
 
-  /* Category Chip Tint Pairs */
-  --cat-hackathon-bg: rgba(129, 140, 248, 0.16);
-  --cat-hackathon-text: #C7D2FE;
-  --cat-hackathon-border: rgba(129, 140, 248, 0.35);
+  /* Category Chip Tint Pairs (Dark Mode) */
+  --cat-tech-bg: rgba(96, 165, 250, 0.16);
+  --cat-tech-text: #BFDBFE;
+  --cat-tech-border: rgba(96, 165, 250, 0.35);
+  --cat-tech-dot: #60A5FA;
 
   --cat-workshop-bg: rgba(45, 212, 191, 0.16);
   --cat-workshop-text: #99F6E4;
   --cat-workshop-border: rgba(45, 212, 191, 0.35);
+  --cat-workshop-dot: #2DD4BF;
 
-  --cat-tech-bg: rgba(108, 140, 255, 0.16);
-  --cat-tech-text: #BFDBFE;
-  --cat-tech-border: rgba(108, 140, 255, 0.35);
+  --cat-hackathon-bg: rgba(167, 139, 250, 0.18);
+  --cat-hackathon-text: #DDD6FE;
+  --cat-hackathon-border: rgba(167, 139, 250, 0.35);
+  --cat-hackathon-dot: #A78BFA;
 
   --cat-cultural-bg: rgba(251, 113, 133, 0.16);
   --cat-cultural-text: #FECDD3;
   --cat-cultural-border: rgba(251, 113, 133, 0.35);
+  --cat-cultural-dot: #FB7185;
 
-  --cat-other-bg: rgba(147, 160, 179, 0.14);
-  --cat-other-text: #E2E8F0;
-  --cat-other-border: rgba(147, 160, 179, 0.28);
+  --cat-sports-bg: rgba(74, 222, 128, 0.16);
+  --cat-sports-text: #BBF7D0;
+  --cat-sports-border: rgba(74, 222, 128, 0.35);
+  --cat-sports-dot: #4ADE80;
+
+  --cat-social-bg: rgba(251, 191, 36, 0.16);
+  --cat-social-text: #FDE68A;
+  --cat-social-border: rgba(251, 191, 36, 0.35);
+  --cat-social-dot: #FBBF24;
+
+  --cat-general-bg: rgba(148, 163, 184, 0.14);
+  --cat-general-text: #E2E8F0;
+  --cat-general-border: rgba(148, 163, 184, 0.28);
+  --cat-general-dot: #94A3B8;
+
+  --cat-other-bg: var(--cat-general-bg);
+  --cat-other-text: var(--cat-general-text);
+  --cat-other-border: var(--cat-general-border);
+  --cat-other-dot: var(--cat-general-dot);
 
   /* Background Grid & Gradient Blends */
   --bg-radial-accent: rgba(108, 140, 255, 0.09);
@@ -276,10 +316,105 @@ body,
   border: 1px solid var(--cat-cultural-border);
 }
 
+.chip-sports {
+  background-color: var(--cat-sports-bg);
+  color: var(--cat-sports-text);
+  border: 1px solid var(--cat-sports-border);
+}
+
+.chip-social {
+  background-color: var(--cat-social-bg);
+  color: var(--cat-social-text);
+  border: 1px solid var(--cat-social-border);
+}
+
+.chip-general {
+  background-color: var(--cat-general-bg);
+  color: var(--cat-general-text);
+  border: 1px solid var(--cat-general-border);
+}
+
 .chip-other {
   background-color: var(--cat-other-bg);
   color: var(--cat-other-text);
   border: 1px solid var(--cat-other-border);
+}
+
+/* Calendar animations & showcase styling */
+.calendar-glass-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.08), 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="dark"] .calendar-glass-card {
+  background: linear-gradient(135deg, rgba(22, 30, 46, 0.82) 0%, rgba(16, 22, 34, 0.92) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.1), 0 0 40px -10px rgba(108, 140, 255, 0.12);
+}
+
+.calendar-cell {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+.calendar-cell:hover {
+  transform: translateY(-2px);
+}
+
+.calendar-cell:active {
+  transform: translateY(0);
+}
+
+@keyframes today-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(45, 91, 255, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(45, 91, 255, 0);
+  }
+}
+
+@keyframes today-pulse-dark {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(108, 140, 255, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(108, 140, 255, 0);
+  }
+}
+
+.calendar-today-badge {
+  animation: today-pulse 2.2s infinite ease-in-out;
+}
+
+[data-theme="dark"] .calendar-today-badge {
+  animation: today-pulse-dark 2.2s infinite ease-in-out;
+}
+
+@keyframes cell-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.calendar-cell-stagger {
+  animation: cell-fade-in 200ms ease-out both;
+  animation-delay: calc(var(--cell-idx, 0) * 4ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-cell,
+  .calendar-today-badge,
+  .calendar-cell-stagger {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }
 
 /* Ambient Accent Blooms */

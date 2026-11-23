@@ -15,6 +15,7 @@ import AdminLogin from "./pages/auth/AdminLogin.jsx";
 
 // Dashboards (Foundation Placeholders for T12)
 import StudentDashboard from "./pages/student/StudentDashboard.jsx";
+import StudentDayPage from "./pages/student/StudentDayPage.jsx";
 import ClubDashboard from "./pages/club/ClubDashboard.jsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 
@@ -66,6 +67,14 @@ export default function App() {
                   element={
                     <ProtectedRoute allowedRoles={["student"]}>
                       <StudentDashboard />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/student/calendar/:date"
+                  element={
+                    <ProtectedRoute allowedRoles={["student"]}>
+                      <StudentDayPage />
                     </ProtectedRoute>
                   }
                 />

@@ -37,6 +37,15 @@ export function useCalendarMonth(initialMonth) {
   const cacheRef = useRef(new Map());
   const abortControllerRef = useRef(null);
 
+  useEffect(() => {
+    if (initialMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(initialMonth)) {
+      const [y, m] = initialMonth.split("-").map(Number);
+      if (isMonthInAllowedWindow(y, m) && initialMonth !== month) {
+        setMonthState(initialMonth);
+      }
+    }
+  }, [initialMonth, month]);
+
   const [year, mNum] = month.split("-").map(Number);
   const canPrev = isMonthInAllowedWindow(mNum === 1 ? year - 1 : year, mNum === 1 ? 12 : mNum - 1);
   const canNext = isMonthInAllowedWindow(mNum === 12 ? year + 1 : year, mNum === 12 ? 1 : mNum + 1);
@@ -175,6 +184,7 @@ export function useCalendarMonth(initialMonth) {
     goToToday,
     canNext,
     canPrev,
+    changeMonth,
     slideDirection,
     setSlideDirection,
     updateEventSeats,

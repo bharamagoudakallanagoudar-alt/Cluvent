@@ -1,27 +1,19 @@
 /**
  * client/src/pages/student/StudentDashboard.jsx
  *
- * Redesigned Student Dashboard (T18).
+ * Redesigned Student Dashboard (T18, T18c, T18c.1).
  * Answers: "What do I do next, and how am I doing?"
  *
  * Structure:
- * 1. Mobile-first single column, 2-column on desktop (7/12 & 5/12).
- * 2. Next Up Section at the very top (nearest active/upcoming event + countdown + ticket button).
- * 3. Joined Summary (Registered + Attended counts).
- * 4. Activity Points Progress (Total vs 100/75, College vs NGO split, 20-pt cap notice).
- * 5. My Registrations (Compact tabbed list: Upcoming / Past).
- * 6. Your Trail (Attended timeline with points & skills; hidden if 0).
- * 7. Certificates (Verifiable credentials; hidden if 0).
- * 8. What's Next For You (Smart recommendations from public events).
- *
- * Rules:
- * - No redundant Back to Home or Sign Out buttons (navbar already has them).
- * - No big hero banner, no fake stats.
- * - Every section manages its loading/error/empty states.
- * - Strict IST timezone display.
+ * 1. Showcase Monthly Campus Calendar at the very top (full width, rich interaction).
+ * 2. Mobile-first single column, 2-column on desktop (7/12 & 5/12).
+ *    Left: Next Up Section, Joined Summary, My Registrations, Your Trail.
+ *    Right: Points Progress, Certificates, What's Next For You.
+ * 3. Strict IST timezone display and accurate real numbers.
  */
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useMyRegistrations } from "../../hooks/useMyRegistrations.js";
 import { api } from "../../api/client.js";
@@ -30,6 +22,7 @@ import {
   filterSuggestedEvents,
   mergeYourTrail,
 } from "../../utils/dashboardLogic.js";
+import { isValidMonthParam } from "../../utils/calendarNavigation.js";
 
 // Modular Student Dashboard Sections
 import NextUpSection from "../../components/student/NextUpSection.jsx";
@@ -46,6 +39,10 @@ import { useCalendarMonth } from "../../hooks/useCalendarMonth.js";
 
 export default function StudentDashboard() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const urlMonth = searchParams.get("month");
+  const initialMonth = isValidMonthParam(urlMonth) ? urlMonth : undefined;
 
   // 1. Registrations data from hook (reused, no refetching)
   const {
@@ -88,7 +85,21 @@ export default function StudentDashboard() {
     canPrev: canPrevCal,
     slideDirection: calSlideDir,
     updateEventSeats: updateCalSeats,
-  } = useCalendarMonth();
+  } = useCalendarMonth(initialMonth);
+
+  // Keep URL query param synced with active calendar month
+  useEffect(() => {
+    if (calMonth && calMonth !== urlMonth) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("month", calMonth);
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  }, [calMonth, urlMonth, setSearchParams]);
 
   // Modals state
   const [ticketEvent, setTicketEvent] = useState(null);
@@ -128,7 +139,6 @@ export default function StudentDashboard() {
       const res = await api.get("/public/events?limit=20", { skipAuth: true });
       setPublicEvents(Array.isArray(res?.data?.events) ? res.data.events : []);
     } catch {
-      // Non-critical; fallback to empty list
       setPublicEvents([]);
     }
   }, []);
@@ -192,10 +202,25 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      {/* 2. NEXT UP (Highest priority: nearest upcoming or active event) */}
-      <NextUpSection
-        activeItem={activeNextUp}
-        onOpenTicket={(ev) => setTicketEvent(ev)}
+      {/* 2. SHOWCASE: Monthly Campus Calendar (Full Width at Top) */}
+      <MonthCalendar
+        month={calMonth}
+        year={calYear}
+        monthNum={calMonthNum}
+        events={calEvents}
+        truncated={calTruncated}
+        loading={calLoading}
+        error={calError}
+        onRetry={retryCal}
+        onNextMonth={nextCalMonth}
+        onPrevMonth={prevCalMonth}
+        onGoToToday={goCalToday}
+        canNext={canNextCal}
+        canPrev={canPrevCal}
+        slideDirection={calSlideDir}
+        registeredIds={registeredIds}
+        nextUpEvent={activeNextUp?.eventId}
+        onViewTicket={(ev) => setTicketEvent(ev)}
       />
 
       {/* 3. Main Dashboard Responsive Grid */}
@@ -204,7 +229,13 @@ export default function StudentDashboard() {
         {/* Main Column (Desktop 7 cols, Mobile single column) */}
         <div className="lg:col-span-7 space-y-6">
           
-          {/* Section 2: Joined Summary (Real metrics) */}
+          {/* Section: Next Up (Nearest upcoming or active event) */}
+          <NextUpSection
+            activeItem={activeNextUp}
+            onOpenTicket={(ev) => setTicketEvent(ev)}
+          />
+
+          {/* Section: Joined Summary (Real metrics) */}
           <JoinedSummarySection
             registeredCount={registeredCount}
             attendedCount={attendedCount}
@@ -213,7 +244,7 @@ export default function StudentDashboard() {
             onRetry={refreshRegs}
           />
 
-          {/* Section 4: My Registrations (Upcoming & Past tabs) */}
+          {/* Section: My Registrations (Upcoming & Past tabs) */}
           <RegistrationsList
             upcoming={upcoming}
             happeningNow={happeningNow}
@@ -224,28 +255,7 @@ export default function StudentDashboard() {
             onOpenTicket={(ev) => setTicketEvent(ev)}
           />
 
-          {/* Monthly Campus Calendar (T18c) */}
-          <MonthCalendar
-            month={calMonth}
-            year={calYear}
-            monthNum={calMonthNum}
-            events={calEvents}
-            truncated={calTruncated}
-            loading={calLoading}
-            error={calError}
-            onRetry={retryCal}
-            onNextMonth={nextCalMonth}
-            onPrevMonth={prevCalMonth}
-            onGoToToday={goCalToday}
-            canNext={canNextCal}
-            canPrev={canPrevCal}
-            slideDirection={calSlideDir}
-            registeredIds={registeredIds}
-            onViewDetails={(ev) => setSelectedEventModal(ev)}
-            onViewTicket={(ev) => setTicketEvent(ev)}
-          />
-
-          {/* Section 5: Your Trail (Timeline of attended events & skills; hidden if empty) */}
+          {/* Section: Your Trail (Timeline of attended events & skills; hidden if empty) */}
           <YourTrailSection trail={yourTrail} />
 
         </div>
@@ -253,7 +263,7 @@ export default function StudentDashboard() {
         {/* Sidebar Column (Desktop 5 cols, Mobile single column) */}
         <div className="lg:col-span-5 space-y-6">
           
-          {/* Section 3: Points Progress (Target, Groups 60/40, Category Caps) */}
+          {/* Section: Points Progress (Target, Groups 60/40, Category Caps) */}
           <PointsProgressSection
             pointsData={pointsData}
             loading={pointsLoading}
@@ -261,7 +271,7 @@ export default function StudentDashboard() {
             onRetry={fetchPoints}
           />
 
-          {/* Section 7: Certificates (Hidden if 0) */}
+          {/* Section: Certificates (Hidden if 0) */}
           <CertificatesSection
             certificates={certificates}
             loading={certsLoading}
@@ -269,7 +279,7 @@ export default function StudentDashboard() {
             onRetry={fetchCertificates}
           />
 
-          {/* Section 6: What's Next For You (Smart recommendations) */}
+          {/* Section: What's Next For You (Smart recommendations) */}
           <SuggestedEventsSection
             suggestedEvents={suggestedEvents}
             onSelectEvent={(ev) => setSelectedEventModal(ev)}
