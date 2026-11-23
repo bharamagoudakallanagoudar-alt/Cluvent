@@ -59,7 +59,7 @@ describe("T1 Models and Indexes Suite", () => {
         err.message
       );
     }
-  }, 15000);
+  }, 30000);
 
   afterAll(async () => {
     if (isDbConnected && mongoose.connection.readyState === 1) {

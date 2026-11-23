@@ -36,11 +36,13 @@ import NextUpSection from "../../components/student/NextUpSection.jsx";
 import JoinedSummarySection from "../../components/student/JoinedSummarySection.jsx";
 import PointsProgressSection from "../../components/student/PointsProgressSection.jsx";
 import RegistrationsList from "../../components/student/RegistrationsList.jsx";
+import MonthCalendar from "../../components/common/MonthCalendar.jsx";
 import YourTrailSection from "../../components/student/YourTrailSection.jsx";
 import SuggestedEventsSection from "../../components/student/SuggestedEventsSection.jsx";
 import CertificatesSection from "../../components/student/CertificatesSection.jsx";
 import TicketModal from "../../components/student/TicketModal.jsx";
 import EventDetailsModal from "../../components/home/EventDetailsModal.jsx";
+import { useCalendarMonth } from "../../hooks/useCalendarMonth.js";
 
 export default function StudentDashboard() {
   const { user } = useAuth();
@@ -68,6 +70,25 @@ export default function StudentDashboard() {
 
   // 4. Public events for recommendations
   const [publicEvents, setPublicEvents] = useState([]);
+
+  // 5. Monthly Calendar hook
+  const {
+    month: calMonth,
+    year: calYear,
+    monthNum: calMonthNum,
+    events: calEvents,
+    truncated: calTruncated,
+    loading: calLoading,
+    error: calError,
+    retry: retryCal,
+    nextMonth: nextCalMonth,
+    prevMonth: prevCalMonth,
+    goToToday: goCalToday,
+    canNext: canNextCal,
+    canPrev: canPrevCal,
+    slideDirection: calSlideDir,
+    updateEventSeats: updateCalSeats,
+  } = useCalendarMonth();
 
   // Modals state
   const [ticketEvent, setTicketEvent] = useState(null);
@@ -203,6 +224,27 @@ export default function StudentDashboard() {
             onOpenTicket={(ev) => setTicketEvent(ev)}
           />
 
+          {/* Monthly Campus Calendar (T18c) */}
+          <MonthCalendar
+            month={calMonth}
+            year={calYear}
+            monthNum={calMonthNum}
+            events={calEvents}
+            truncated={calTruncated}
+            loading={calLoading}
+            error={calError}
+            onRetry={retryCal}
+            onNextMonth={nextCalMonth}
+            onPrevMonth={prevCalMonth}
+            onGoToToday={goCalToday}
+            canNext={canNextCal}
+            canPrev={canPrevCal}
+            slideDirection={calSlideDir}
+            registeredIds={registeredIds}
+            onViewDetails={(ev) => setSelectedEventModal(ev)}
+            onViewTicket={(ev) => setTicketEvent(ev)}
+          />
+
           {/* Section 5: Your Trail (Timeline of attended events & skills; hidden if empty) */}
           <YourTrailSection trail={yourTrail} />
 
@@ -242,14 +284,15 @@ export default function StudentDashboard() {
         <TicketModal event={ticketEvent} onClose={() => setTicketEvent(null)} />
       )}
 
-      {/* Event Details Modal (when opening suggested event) */}
+      {/* Event Details Modal (when opening suggested event or calendar event) */}
       {selectedEventModal && (
         <EventDetailsModal
           event={selectedEventModal}
           onClose={() => setSelectedEventModal(null)}
           registration={getRegistration(selectedEventModal._id || selectedEventModal.id)}
-          onRegistered={(_id, _remaining, reg) => {
+          onRegistered={(eventId, remaining, reg) => {
             if (reg) upsertRegistration(reg);
+            if (eventId) updateCalSeats(eventId, remaining);
             fetchPoints();
           }}
         />
