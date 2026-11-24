@@ -212,21 +212,7 @@ export default function MonthCalendar({
       aria-label="Campus Events Calendar"
       className={`calendar-glass-card rounded-3xl p-6 sm:p-8 lg:p-9 relative overflow-hidden transition-all duration-300 ${className}`}
     >
-      {/* Aurora Ambient Drift Blooms (behind glass cards) */}
-      <div
-        aria-hidden="true"
-        className="aurora-blob aurora-drift-slow -top-24 -left-20 w-80 h-80 rounded-full bg-[var(--aurora-blue)] blur-3xl pointer-events-none absolute z-0"
-      />
-      <div
-        aria-hidden="true"
-        className="aurora-blob aurora-drift-slow top-10 right-0 w-80 h-80 rounded-full bg-[var(--aurora-violet)] blur-3xl pointer-events-none absolute z-0"
-      />
-      <div
-        aria-hidden="true"
-        className="aurora-blob aurora-drift-slow -bottom-20 left-1/3 w-72 h-72 rounded-full bg-[var(--aurora-teal)] blur-3xl pointer-events-none absolute z-0"
-      />
-
-      {/* Calendar Header with Aurora Glow Bar */}
+      {/* Calendar Header */}
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-line/80">
         
         {/* Title & Unique Counts Summary */}

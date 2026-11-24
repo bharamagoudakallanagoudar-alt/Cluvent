@@ -202,17 +202,6 @@ export default function StudentDayPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-7 relative">
-      
-      {/* Aurora Ambient Background Blooms */}
-      <div
-        aria-hidden="true"
-        className="aurora-blob aurora-drift-slow -top-20 -left-16 w-80 h-80 rounded-full bg-[var(--aurora-blue)] blur-3xl pointer-events-none absolute z-0"
-      />
-      <div
-        aria-hidden="true"
-        className="aurora-blob aurora-drift-slow top-20 -right-20 w-80 h-80 rounded-full bg-[var(--aurora-violet)] blur-3xl pointer-events-none absolute z-0"
-      />
-
       {/* Top Navigation Row */}
       <div className="relative z-10 flex items-center justify-between gap-4">
         <Link
@@ -246,8 +235,8 @@ export default function StudentDayPage() {
         </div>
       </div>
 
-      {/* Day Header Glass Card */}
-      <div className="relative z-10 calendar-glass-card rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-lg">
+      {/* Day Header Card */}
+      <div className="relative z-10 calendar-glass-card rounded-3xl p-6 sm:p-8 overflow-hidden shadow-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <span className="text-[11px] font-black uppercase tracking-widest text-accent flex items-center gap-1.5">
