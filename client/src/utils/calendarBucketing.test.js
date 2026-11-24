@@ -16,7 +16,9 @@ import {
   getNearbyEvents,
   resolveEventMeta,
   formatEventScheduleText,
+  formatIstChipTime,
 } from "./calendarBucketing.js";
+import { resolveCategoryDotVar } from "./categories.js";
 
 test("WEEKDAYS - starts on Sunday", () => {
   assert.equal(WEEKDAYS[0], "Sun");
@@ -316,4 +318,46 @@ test("resolveEventMeta - null-safe handling of venue, club, endTime, seats, poin
   assert.equal(metaNull.clubName, "BMSCE Club");
   assert.equal(metaNull.scheduleText, "Schedule TBA");
   assert.equal(metaNull.hasSeats, false);
+});
+
+test("formatIstChipTime - formats time range strictly in Asia/Kolkata with IST suffix", () => {
+  // 1. Single start time
+  const single = formatIstChipTime("2026-11-12T04:30:00.000Z"); // 10:00 AM IST
+  assert.equal(single, "10:00 AM IST");
+
+  // 2. Start and end time range
+  const range = formatIstChipTime(
+    "2026-11-12T04:30:00.000Z", // 10:00 AM IST
+    "2026-11-12T06:30:00.000Z"  // 12:00 PM IST
+  );
+  assert.equal(range, "10:00 AM - 12:00 PM IST");
+
+  // 3. Same start and end time
+  const same = formatIstChipTime(
+    "2026-11-12T04:30:00.000Z",
+    "2026-11-12T04:30:00.000Z"
+  );
+  assert.equal(same, "10:00 AM IST");
+
+  // 4. Null/missing startTime
+  assert.equal(formatIstChipTime(null), "");
+  assert.equal(formatIstChipTime("invalid-date"), "");
+});
+
+test("resolveCategoryDotVar - safely normalizes bare and wrapped CSS variables", () => {
+  assert.equal(resolveCategoryDotVar("--cat-tech-dot"), "var(--cat-tech-dot)");
+  assert.equal(resolveCategoryDotVar("var(--cat-tech-dot)"), "var(--cat-tech-dot)");
+  assert.equal(resolveCategoryDotVar({ dotVar: "--cat-workshop-dot" }), "var(--cat-workshop-dot)");
+  assert.equal(resolveCategoryDotVar({ cssVar: "var(--cat-hackathon-dot)" }), "var(--cat-hackathon-dot)");
+  assert.equal(resolveCategoryDotVar(null), "var(--cat-general-dot)");
+});
+
+test("countUniqueEventsInMonth - handles events without id but with _id or title fallback", () => {
+  const events = [
+    { _id: "mongo1", title: "Event A", startTime: "2026-11-10T04:30:00.000Z" },
+    { title: "Event B", startTime: "2026-11-12T04:30:00.000Z" }, // no id or _id
+    { title: "Event B", startTime: "2026-11-12T04:30:00.000Z" }, // duplicate of B
+  ];
+  const count = countUniqueEventsInMonth(events, 2026, 11);
+  assert.equal(count, 2, "Should count 2 unique events despite missing id field");
 });

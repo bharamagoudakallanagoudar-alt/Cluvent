@@ -98,8 +98,8 @@ export default function NextUpSection({ activeItem, onOpenTicket }) {
       </div>
 
       <div className="pt-4 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2 min-w-0">
-          <h2 className="text-xl sm:text-2xl font-black text-ink leading-tight truncate" title={event.title}>
+        <div className="space-y-2 flex-1 min-w-0">
+          <h2 className="text-xl sm:text-2xl font-black text-ink leading-snug break-words">
             {event.title}
           </h2>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted tabular-nums">

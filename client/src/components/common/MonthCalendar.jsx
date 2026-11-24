@@ -24,12 +24,14 @@ import {
   countUniqueEventsInMonth,
   countUniqueRegisteredInMonth,
   formatIstTime,
+  formatIstChipTime,
   getIstRelativeDayLabel,
   WEEKDAYS,
 } from "../../utils/calendarBucketing.js";
 import {
   getCategoryTheme,
   getCategorySolidClass,
+  resolveCategoryDotVar,
   ALL_CATEGORIES,
 } from "../../utils/categories.js";
 import {
@@ -92,14 +94,14 @@ export default function MonthCalendar({
     return bucketEventsByIstDay(eventsForBucketing);
   }, [eventsForBucketing]);
 
-  // Unique event counts in current month
+  // Unique event counts in current month (deduplicated across month & padding days)
   const uniqueTotal = useMemo(() => {
-    return countUniqueEventsInMonth(events, year, monthNum);
-  }, [events, year, monthNum]);
+    return countUniqueEventsInMonth(eventsForBucketing, year, monthNum);
+  }, [eventsForBucketing, year, monthNum]);
 
   const uniqueRegistered = useMemo(() => {
-    return countUniqueRegisteredInMonth(events, year, monthNum, registeredIds);
-  }, [events, year, monthNum, registeredIds]);
+    return countUniqueRegisteredInMonth(eventsForBucketing, year, monthNum, registeredIds);
+  }, [eventsForBucketing, year, monthNum, registeredIds]);
 
   // Active cell index for roving tabindex
   const activeCellIndex = useMemo(() => {
@@ -208,7 +210,7 @@ export default function MonthCalendar({
     <section
       data-testid="section-calendar"
       aria-label="Campus Events Calendar"
-      className={`calendar-glass-card rounded-3xl p-5 sm:p-7 relative overflow-hidden transition-all duration-300 ${className}`}
+      className={`calendar-glass-card rounded-3xl p-6 sm:p-8 lg:p-9 relative overflow-hidden transition-all duration-300 ${className}`}
     >
       {/* Aurora Ambient Drift Blooms (behind glass cards) */}
       <div
@@ -225,7 +227,7 @@ export default function MonthCalendar({
       />
 
       {/* Calendar Header with Aurora Glow Bar */}
-      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-line/70">
+      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-line/80">
         
         {/* Title & Unique Counts Summary */}
         <div className="flex items-start gap-3">
@@ -425,11 +427,13 @@ export default function MonthCalendar({
                       ? "border-accent/30 bg-accent/10 dark:bg-accent/15 hover:border-accent/40"
                       : isCurrentMonth
                       ? hasEvents
-                        ? "border-line/90 bg-card/85 hover:border-accent/40 text-ink"
+                        ? "border-line/90 bg-white/95 dark:bg-card/85 hover:border-accent/40 text-ink shadow-xs"
                         : isWeekend
-                        ? "border-line/60 bg-card/40 hover:border-accent/30 text-ink"
-                        : "border-line/75 bg-card/60 hover:border-accent/30 text-ink"
-                      : "border-dashed border-line/40 bg-transparent opacity-35 text-muted hover:opacity-65"
+                        ? "border-line/60 bg-white/70 dark:bg-card/40 hover:border-accent/30 text-ink"
+                        : "border-line/75 bg-white/80 dark:bg-card/60 hover:border-accent/30 text-ink"
+                      : hasEvents
+                      ? "border-dashed border-accent/40 bg-line/25 dark:bg-white/[0.04] opacity-80 text-muted hover:opacity-100 hover:border-accent"
+                      : "border-dashed border-line/50 bg-line/15 dark:bg-transparent opacity-40 text-muted hover:opacity-70"
                   }`}
                 >
                   {/* Cell Top Row: Day Number + Registered (✓) Badge */}
@@ -462,18 +466,18 @@ export default function MonthCalendar({
                     {/* Desktop View (>= lg): Solid Color Chips */}
                     <div className="hidden lg:flex flex-col gap-1 w-full overflow-hidden">
                       {dayEvents.length === 1 && (
-                        /* 1 Event: 2-line solid chip (Title + IST time) */
+                        /* 1 Event: 2-line solid chip (Title + IST time range) */
                         <div
                           className={`w-full px-1.5 py-1 rounded-md shadow-xs border border-white/10 ${getCategorySolidClass(
                             dayEvents[0].category
                           )}`}
-                          title={`${dayEvents[0].title} (${formatIstTime(dayEvents[0].startTime)})`}
+                          title={`${dayEvents[0].title} (${formatIstChipTime(dayEvents[0].startTime, dayEvents[0].endTime)})`}
                         >
                           <div className="text-[10px] font-bold truncate leading-tight">
                             {dayEvents[0].title}
                           </div>
-                          <div className="text-[9px] font-semibold opacity-90 truncate leading-tight mt-0.5">
-                            {formatIstTime(dayEvents[0].startTime)}
+                          <div className="text-[9px] font-semibold opacity-95 truncate leading-tight mt-0.5">
+                            {formatIstChipTime(dayEvents[0].startTime, dayEvents[0].endTime)}
                           </div>
                         </div>
                       )}
@@ -486,7 +490,7 @@ export default function MonthCalendar({
                             className={`w-full px-1.5 py-0.5 rounded-md text-[10px] font-bold truncate shadow-xs border border-white/10 ${getCategorySolidClass(
                               ev.category
                             )}`}
-                            title={ev.title}
+                            title={`${ev.title} (${formatIstChipTime(ev.startTime, ev.endTime)})`}
                           >
                             <span className="truncate">{ev.title}</span>
                           </div>
@@ -500,7 +504,7 @@ export default function MonthCalendar({
                             className={`w-full px-1.5 py-0.5 rounded-md text-[10px] font-bold truncate shadow-xs border border-white/10 ${getCategorySolidClass(
                               dayEvents[0].category
                             )}`}
-                            title={dayEvents[0].title}
+                            title={`${dayEvents[0].title} (${formatIstChipTime(dayEvents[0].startTime, dayEvents[0].endTime)})`}
                           >
                             <span className="truncate">{dayEvents[0].title}</span>
                           </div>
@@ -517,11 +521,12 @@ export default function MonthCalendar({
                         const id = (ev.id || ev._id)?.toString();
                         const isReg = id && registeredIds?.has(id);
                         const catTheme = getCategoryTheme(ev.category);
+                        const dotBg = resolveCategoryDotVar(catTheme);
                         return (
                           <span
                             key={id || `dot-${i}`}
-                            style={{ backgroundColor: `var(${catTheme.dotVar})` }}
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            style={{ backgroundColor: dotBg }}
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 shadow-xs ${
                               isReg ? "ring-2 ring-accent ring-offset-1 ring-offset-card" : ""
                             }`}
                             title={`${ev.title} (${catTheme.name})`}
@@ -545,13 +550,14 @@ export default function MonthCalendar({
           <div className="flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-6 gap-y-2 pt-4 border-t border-line/60 text-[11px] text-muted mt-4">
             {ALL_CATEGORIES.map((cat) => {
               const theme = getCategoryTheme(cat);
+              const dotBg = resolveCategoryDotVar(theme);
               return (
                 <div key={cat} className="flex items-center gap-1.5">
                   <span
-                    style={{ backgroundColor: `var(${theme.dotVar})` }}
-                    className="w-2.5 h-2.5 rounded-full inline-block shrink-0 shadow-xs border border-white/20"
+                    style={{ backgroundColor: dotBg }}
+                    className="w-3 h-3 rounded-full inline-block shrink-0 shadow-xs ring-1 ring-black/10 dark:ring-white/20"
                   />
-                  <span className="font-semibold text-ink/85">{cat}</span>
+                  <span className="font-semibold text-ink/90">{cat}</span>
                 </div>
               );
             })}
@@ -694,8 +700,9 @@ export default function MonthCalendar({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 text-[10px] text-muted">
-                    <span>{formatIstTime(ev.startTime)}</span>
+                  <div className="flex items-center gap-1.5 text-[10px] text-muted">
+                    <Clock className="w-3 h-3 text-accent shrink-0" />
+                    <span className="font-semibold text-ink/90">{formatIstChipTime(ev.startTime, ev.endTime)}</span>
                     <span>•</span>
                     <span className="truncate">{ev.venueName || "Campus"}</span>
                   </div>

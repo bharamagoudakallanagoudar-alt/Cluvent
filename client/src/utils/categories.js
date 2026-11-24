@@ -45,30 +45,39 @@ export function getCategoryChipClass(category) {
 }
 
 /**
+ * Resolves a category dot CSS variable cleanly without nested var(var(...)).
+ */
+export function resolveCategoryDotVar(themeOrVar) {
+  const val = typeof themeOrVar === "object" ? (themeOrVar?.cssVar || themeOrVar?.dotVar) : themeOrVar;
+  if (!val) return "var(--cat-general-dot)";
+  return val.startsWith("var(") ? val : `var(${val})`;
+}
+
+/**
  * Returns complete category theme metadata.
  * Unknown or empty categories fall back to "General".
  */
 export function getCategoryTheme(category) {
   const cat = (category || "").toLowerCase();
   if (cat.includes("tech")) {
-    return { name: "Technical", chipClass: "chip-technical", dotVar: "var(--cat-tech-dot)" };
+    return { name: "Technical", chipClass: "chip-technical", dotVar: "--cat-tech-dot", cssVar: "var(--cat-tech-dot)" };
   }
   if (cat.includes("work")) {
-    return { name: "Workshop", chipClass: "chip-workshop", dotVar: "var(--cat-workshop-dot)" };
+    return { name: "Workshop", chipClass: "chip-workshop", dotVar: "--cat-workshop-dot", cssVar: "var(--cat-workshop-dot)" };
   }
   if (cat.includes("hack")) {
-    return { name: "Hackathon", chipClass: "chip-hackathon", dotVar: "var(--cat-hackathon-dot)" };
+    return { name: "Hackathon", chipClass: "chip-hackathon", dotVar: "--cat-hackathon-dot", cssVar: "var(--cat-hackathon-dot)" };
   }
   if (cat.includes("cult")) {
-    return { name: "Cultural", chipClass: "chip-cultural", dotVar: "var(--cat-cultural-dot)" };
+    return { name: "Cultural", chipClass: "chip-cultural", dotVar: "--cat-cultural-dot", cssVar: "var(--cat-cultural-dot)" };
   }
   if (cat.includes("sport")) {
-    return { name: "Sports", chipClass: "chip-sports", dotVar: "var(--cat-sports-dot)" };
+    return { name: "Sports", chipClass: "chip-sports", dotVar: "--cat-sports-dot", cssVar: "var(--cat-sports-dot)" };
   }
   if (cat.includes("soc")) {
-    return { name: "Social", chipClass: "chip-social", dotVar: "var(--cat-social-dot)" };
+    return { name: "Social", chipClass: "chip-social", dotVar: "--cat-social-dot", cssVar: "var(--cat-social-dot)" };
   }
-  return { name: "General", chipClass: "chip-general", dotVar: "var(--cat-general-dot)" };
+  return { name: "General", chipClass: "chip-general", dotVar: "--cat-general-dot", cssVar: "var(--cat-general-dot)" };
 }
 
 /**

@@ -230,7 +230,7 @@ export function countUniqueEventsInMonth(events = [], year, monthNum) {
   for (const [dateStr, evList] of Object.entries(buckets)) {
     if (dateStr.startsWith(monthPrefix)) {
       for (const ev of evList) {
-        const id = (ev.id || ev._id)?.toString();
+        const id = (ev.id || ev._id || `${ev.title}-${ev.startTime}`)?.toString();
         if (id) uniqueIds.add(id);
       }
     }
@@ -251,8 +251,9 @@ export function countUniqueRegisteredInMonth(events = [], year, monthNum, regist
   for (const [dateStr, evList] of Object.entries(buckets)) {
     if (dateStr.startsWith(monthPrefix)) {
       for (const ev of evList) {
-        const id = (ev.id || ev._id)?.toString();
-        if (id && registeredIds.has(id)) {
+        const rawId = (ev.id || ev._id)?.toString();
+        const id = (rawId || `${ev.title}-${ev.startTime}`)?.toString();
+        if (id && rawId && registeredIds.has(rawId)) {
           uniqueIds.add(id);
         }
       }
@@ -276,6 +277,27 @@ export function formatIstTime(isoString) {
     minute: "2-digit",
     hour12: true,
   }).format(d).toUpperCase();
+}
+
+/**
+ * Formats time range strictly in Asia/Kolkata with IST designation
+ * (e.g. "10:30 AM IST" or "10:30 AM - 12:30 PM IST").
+ */
+export function formatIstChipTime(startTime, endTime) {
+  if (!startTime) return "";
+  const startStr = formatIstTime(startTime);
+  if (!startStr) return "";
+
+  if (!endTime) {
+    return `${startStr} IST`;
+  }
+
+  const endStr = formatIstTime(endTime);
+  if (!endStr || endStr === startStr) {
+    return `${startStr} IST`;
+  }
+
+  return `${startStr} - ${endStr} IST`;
 }
 
 /**

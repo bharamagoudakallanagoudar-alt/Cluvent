@@ -67,27 +67,29 @@ export function useCalendarMonth(initialMonth) {
     return isMonthInAllowedWindow(ny, nm) ? `${ny}-${String(nm).padStart(2, "0")}` : null;
   }, [year, mNum]);
 
-  // Silent background prefetch of adjacent months (never blocks main render)
+  // Silent background prefetch of adjacent months in parallel (never blocks main render)
   const prefetchAdjacent = useCallback(async (pKey, nKey) => {
     const targets = [pKey, nKey].filter(Boolean);
     const results = [];
 
-    for (const target of targets) {
-      if (cacheRef.current.has(target)) {
-        results.push(...cacheRef.current.get(target).events);
-        continue;
-      }
+    await Promise.allSettled(
+      targets.map(async (target) => {
+        if (cacheRef.current.has(target)) {
+          results.push(...cacheRef.current.get(target).events);
+          return;
+        }
 
-      try {
-        const res = await api.get(`/public/calendar?month=${target}`, { skipAuth: true });
-        const fetched = Array.isArray(res?.data?.events) ? res.data.events : [];
-        const isTrunc = Boolean(res?.data?.truncated);
-        cacheRef.current.set(target, { events: fetched, truncated: isTrunc });
-        results.push(...fetched);
-      } catch {
-        // Silently ignore prefetch failures (e.g. out-of-window or offline)
-      }
-    }
+        try {
+          const res = await api.get(`/public/calendar?month=${target}`, { skipAuth: true });
+          const fetched = Array.isArray(res?.data?.events) ? res.data.events : [];
+          const isTrunc = Boolean(res?.data?.truncated);
+          cacheRef.current.set(target, { events: fetched, truncated: isTrunc });
+          results.push(...fetched);
+        } catch {
+          // Silently ignore prefetch failures (e.g. out-of-window or offline)
+        }
+      })
+    );
 
     setPrefetchedEvents(results);
   }, []);
@@ -233,7 +235,7 @@ export function useCalendarMonth(initialMonth) {
     const combined = [...events, ...prefetchedEvents];
     const seen = new Set();
     return combined.filter((ev) => {
-      const id = (ev.id || ev._id)?.toString();
+      const id = (ev.id || ev._id || `${ev.title}-${ev.startTime}`)?.toString();
       if (!id || seen.has(id)) return false;
       seen.add(id);
       return true;
