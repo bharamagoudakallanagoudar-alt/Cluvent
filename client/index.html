@@ -8,19 +8,26 @@
     <!-- Pre-paint Theme Flash Prevention & Intro Check -->
     <script>
       (function() {
+        var theme = 'dark';
         try {
           var stored = localStorage.getItem('cluvent_theme');
-          var theme = stored === 'dark' || stored === 'light' 
-            ? stored 
-            : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-          document.documentElement.setAttribute('data-theme', theme);
-          if (theme === 'dark') {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
+          if (stored === 'dark' || stored === 'light') {
+            theme = stored;
+          } else if (window.matchMedia && typeof window.matchMedia === 'function') {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           }
         } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'light');
+          try {
+            if (window.matchMedia && typeof window.matchMedia === 'function') {
+              theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+          } catch (_) {}
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+        if (theme === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
         }
 
         try {

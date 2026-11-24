@@ -1,34 +1,24 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import { resolveTheme, applyTheme, THEME_STORAGE_KEY } from "../utils/themeHelpers.js";
 
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
-    try {
-      const stored = localStorage.getItem("cluvent_theme");
-      if (stored === "dark" || stored === "light") {
-        return stored;
-      }
-    } catch {
-      // localStorage unavailable or restricted
-    }
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      return "dark";
-    }
-    return "light";
+    const storage = typeof window !== "undefined" ? window.localStorage : null;
+    const matchMedia = typeof window !== "undefined" ? window.matchMedia?.bind(window) : null;
+    return resolveTheme(storage, matchMedia);
   });
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute("data-theme", theme);
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
+    if (typeof document !== "undefined") {
+      applyTheme(document, theme);
     }
 
     try {
-      localStorage.setItem("cluvent_theme", theme);
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+      }
     } catch {
       // ignore storage error
     }
@@ -39,7 +29,7 @@ export function ThemeProvider({ children }) {
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, isDark: theme === "dark" }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, isDark: theme === "dark" }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -52,4 +42,3 @@ export function useTheme() {
   }
   return context;
 }
-

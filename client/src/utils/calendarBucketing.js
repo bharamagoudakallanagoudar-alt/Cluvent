@@ -215,3 +215,208 @@ export function bucketEventsByIstDay(events = []) {
 
   return buckets;
 }
+
+/**
+ * Counts the number of UNIQUE events (by _id / id) occurring within the specified month in IST.
+ */
+export function countUniqueEventsInMonth(events = [], year, monthNum) {
+  if (!Array.isArray(events)) return 0;
+  const monthPrefix = `${year}-${String(monthNum).padStart(2, "0")}`;
+  const uniqueIds = new Set();
+  const buckets = bucketEventsByIstDay(events);
+
+  for (const [dateStr, evList] of Object.entries(buckets)) {
+    if (dateStr.startsWith(monthPrefix)) {
+      for (const ev of evList) {
+        const id = (ev.id || ev._id)?.toString();
+        if (id) uniqueIds.add(id);
+      }
+    }
+  }
+
+  return uniqueIds.size;
+}
+
+/**
+ * Counts unique registered events in the specified month in IST.
+ */
+export function countUniqueRegisteredInMonth(events = [], year, monthNum, registeredIds) {
+  if (!Array.isArray(events) || !registeredIds) return 0;
+  const monthPrefix = `${year}-${String(monthNum).padStart(2, "0")}`;
+  const uniqueIds = new Set();
+  const buckets = bucketEventsByIstDay(events);
+
+  for (const [dateStr, evList] of Object.entries(buckets)) {
+    if (dateStr.startsWith(monthPrefix)) {
+      for (const ev of evList) {
+        const id = (ev.id || ev._id)?.toString();
+        if (id && registeredIds.has(id)) {
+          uniqueIds.add(id);
+        }
+      }
+    }
+  }
+
+  return uniqueIds.size;
+}
+
+/**
+ * Formats time strictly in Asia/Kolkata (e.g. "10:30 AM").
+ */
+export function formatIstTime(isoString) {
+  if (!isoString) return "";
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: IST_TIMEZONE,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(d).toUpperCase();
+}
+
+/**
+ * Returns hour + minute/60 in IST decimal (0.0 to 24.0).
+ */
+export function getIstTimeDecimal(isoString) {
+  if (!isoString) return NaN;
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return NaN;
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: IST_TIMEZONE,
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(d);
+
+  const hour = Number(parts.find((p) => p.type === "hour")?.value);
+  const minute = Number(parts.find((p) => p.type === "minute")?.value);
+  return hour + minute / 60;
+}
+
+/**
+ * Computes relative day pill in IST (TODAY, TOMORROW, IN N DAYS, or short date).
+ */
+export function getIstRelativeDayLabel(targetDateStr, now = new Date()) {
+  if (!targetDateStr) return "";
+  const todayStr = getIstDateKey(now);
+  if (targetDateStr === todayStr) return "TODAY";
+
+  const [tY, tM, tD] = targetDateStr.split("-").map(Number);
+  const [cY, cM, cD] = todayStr.split("-").map(Number);
+  const targetUtc = Date.UTC(tY, tM - 1, tD);
+  const currentUtc = Date.UTC(cY, cM - 1, cD);
+  const diffDays = Math.round((targetUtc - currentUtc) / 86400000);
+
+  if (diffDays === 1) return "TOMORROW";
+  if (diffDays > 1 && diffDays <= 14) return `IN ${diffDays} DAYS`;
+  if (diffDays < 0) return "PAST";
+
+  const d = new Date(Date.UTC(tY, tM - 1, tD, 12, 0, 0));
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: IST_TIMEZONE,
+    day: "numeric",
+    month: "short",
+  }).format(d).toUpperCase();
+}
+
+/**
+ * Dynamically computes visible hour range for timeline from day's events.
+ * Minimum 8:00 to 18:00, padded with 1 hour before and after.
+ */
+export function computeTimelineRange(dayEvents = []) {
+  let minH = 8;
+  let maxH = 18;
+
+  for (const ev of dayEvents) {
+    if (!ev) continue;
+    const startDec = typeof ev.displayStartDecimal === "number"
+      ? ev.displayStartDecimal
+      : (ev.startTime ? getIstTimeDecimal(ev.startTime) : NaN);
+    const endDec = typeof ev.displayEndDecimal === "number"
+      ? ev.displayEndDecimal
+      : (ev.endTime ? getIstTimeDecimal(ev.endTime) : (isNaN(startDec) ? NaN : startDec + 2));
+
+    if (!isNaN(startDec)) {
+      minH = Math.min(minH, Math.floor(startDec) - 1);
+    }
+    if (!isNaN(endDec)) {
+      maxH = Math.max(maxH, Math.ceil(endDec) + 1);
+    }
+  }
+
+  const startHour = Math.max(0, Math.min(minH, 8));
+  const endHour = Math.min(24, Math.max(maxH, 18));
+  return { startHour, endHour };
+}
+
+/**
+ * Processes events for the day timeline, clipping events crossing midnight.
+ */
+export function processDayTimelineEvents(dayEvents = [], dateStr) {
+  if (!Array.isArray(dayEvents)) return [];
+
+  return dayEvents.map((event) => {
+    const startParts = getIstDateParts(event.startTime);
+    const endParts = event.endTime ? getIstDateParts(event.endTime) : startParts;
+
+    const startedPreviousDay = Boolean(startParts.dateStr && startParts.dateStr < dateStr);
+    const continuesNextDay = Boolean(endParts.dateStr && endParts.dateStr > dateStr);
+
+    let displayStartDecimal = startedPreviousDay ? 0 : getIstTimeDecimal(event.startTime);
+    let displayEndDecimal = continuesNextDay ? 24 : (event.endTime ? getIstTimeDecimal(event.endTime) : displayStartDecimal + 1.5);
+
+    if (isNaN(displayStartDecimal)) displayStartDecimal = 8;
+    if (isNaN(displayEndDecimal) || displayEndDecimal <= displayStartDecimal) {
+      displayEndDecimal = Math.min(24, displayStartDecimal + 1.5);
+    }
+
+    return {
+      ...event,
+      displayStartDecimal,
+      displayEndDecimal,
+      durationHours: Math.max(0.5, displayEndDecimal - displayStartDecimal),
+      startedPreviousDay,
+      continuesNextDay,
+    };
+  });
+}
+
+/**
+ * Returns nearby events +/- 3 days from the target dateStr in IST.
+ */
+export function getNearbyEvents(allEvents = [], dateStr, dayRange = 3) {
+  if (!Array.isArray(allEvents) || !dateStr) return [];
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const targetUtc = Date.UTC(y, m - 1, d);
+
+  const buckets = bucketEventsByIstDay(allEvents);
+  const nearby = [];
+
+  for (const [dayKey, evList] of Object.entries(buckets)) {
+    if (dayKey === dateStr) continue; // Exclude current day
+
+    const [dy, dm, dd] = dayKey.split("-").map(Number);
+    const dayUtc = Date.UTC(dy, dm - 1, dd);
+    const diffDays = Math.round((dayUtc - targetUtc) / 86400000);
+
+    if (Math.abs(diffDays) <= dayRange) {
+      for (const ev of evList) {
+        nearby.push({ ...ev, nearbyDayKey: dayKey, diffDays });
+      }
+    }
+  }
+
+  // Deduplicate and sort by startTime
+  const seen = new Set();
+  const deduped = nearby.filter((ev) => {
+    const id = (ev.id || ev._id)?.toString();
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+
+  return deduped.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+}

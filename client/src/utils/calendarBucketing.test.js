@@ -8,6 +8,12 @@ import {
   isMonthInAllowedWindow,
   formatIstMonthTitle,
   WEEKDAYS,
+  countUniqueEventsInMonth,
+  countUniqueRegisteredInMonth,
+  getIstRelativeDayLabel,
+  computeTimelineRange,
+  processDayTimelineEvents,
+  getNearbyEvents,
 } from "./calendarBucketing.js";
 
 test("WEEKDAYS - starts on Sunday", () => {
@@ -127,4 +133,92 @@ test("isMonthInAllowedWindow - handles window boundaries (-24 to +12 months)", (
 test("formatIstMonthTitle - returns friendly month title", () => {
   const title = formatIstMonthTitle(2026, 11);
   assert.ok(title.includes("November") && title.includes("2026"));
+});
+
+test("countUniqueEventsInMonth & countUniqueRegisteredInMonth - deduplicates multi-day events", () => {
+  const events = [
+    {
+      id: "ev-multi",
+      title: "2-Day Hackathon",
+      startTime: "2026-11-15T03:30:00.000Z", // Nov 15 09:00 IST
+      endTime: "2026-11-16T12:30:00.000Z",   // Nov 16 18:00 IST
+    },
+    {
+      id: "ev-single",
+      title: "Workshop",
+      startTime: "2026-11-20T04:30:00.000Z",
+      endTime: "2026-11-20T07:30:00.000Z",
+    },
+    {
+      id: "ev-dec",
+      title: "December Event",
+      startTime: "2026-12-05T04:30:00.000Z",
+    },
+  ];
+
+  // ev-multi spans Nov 15 and Nov 16 (2 days), but must count as 1 unique event
+  const count = countUniqueEventsInMonth(events, 2026, 11);
+  assert.equal(count, 2, "Must count exactly 2 unique November events");
+
+  const regSet = new Set(["ev-multi"]);
+  const regCount = countUniqueRegisteredInMonth(events, 2026, 11, regSet);
+  assert.equal(regCount, 1, "Must count exactly 1 unique registered event");
+});
+
+test("getIstRelativeDayLabel - strictly evaluates in Asia/Kolkata near midnight", () => {
+  // Nov 20, 2026 at 23:55:00 IST = 18:25:00 UTC
+  const lateNightNov20 = new Date("2026-11-20T18:25:00.000Z");
+  assert.equal(getIstRelativeDayLabel("2026-11-20", lateNightNov20), "TODAY");
+  assert.equal(getIstRelativeDayLabel("2026-11-21", lateNightNov20), "TOMORROW");
+  assert.equal(getIstRelativeDayLabel("2026-11-23", lateNightNov20), "IN 3 DAYS");
+
+  // 15 minutes later: Nov 21, 2026 at 00:10:00 IST = 18:40:00 UTC
+  const earlyMorningNov21 = new Date("2026-11-20T18:40:00.000Z");
+  assert.equal(getIstRelativeDayLabel("2026-11-20", earlyMorningNov21), "PAST");
+  assert.equal(getIstRelativeDayLabel("2026-11-21", earlyMorningNov21), "TODAY");
+  assert.equal(getIstRelativeDayLabel("2026-11-22", earlyMorningNov21), "TOMORROW");
+});
+
+test("computeTimelineRange & processDayTimelineEvents - dynamic range and midnight crossing", () => {
+  const overnightEvent = {
+    id: "overnight-1",
+    title: "All Night Code Sprint",
+    startTime: "2026-11-20T09:00:00.000Z", // 14:30 IST
+    endTime: "2026-11-20T21:00:00.000Z",   // 02:30 IST next day (Nov 21)
+  };
+
+  // On day 1 (Nov 20): clips at 24:00 with continuesNextDay: true
+  const day1Events = processDayTimelineEvents([overnightEvent], "2026-11-20");
+  assert.equal(day1Events[0].displayStartDecimal, 14.5);
+  assert.equal(day1Events[0].displayEndDecimal, 24);
+  assert.equal(day1Events[0].continuesNextDay, true);
+  assert.equal(day1Events[0].startedPreviousDay, false);
+
+  // On day 2 (Nov 21): starts at 00:00 with startedPreviousDay: true
+  const day2Events = processDayTimelineEvents([overnightEvent], "2026-11-21");
+  assert.equal(day2Events[0].displayStartDecimal, 0);
+  assert.equal(day2Events[0].displayEndDecimal, 2.5);
+  assert.equal(day2Events[0].continuesNextDay, false);
+  assert.equal(day2Events[0].startedPreviousDay, true);
+
+  // Range computation expands to accommodate
+  const range = computeTimelineRange(day1Events);
+  assert.ok(range.startHour <= 8);
+  assert.ok(range.endHour >= 24);
+});
+
+test("getNearbyEvents - filters events within +/- 3 days excluding target date", () => {
+  const events = [
+    { id: "e1", startTime: "2026-11-18T05:00:00.000Z" }, // Nov 18 (-2 days)
+    { id: "e2", startTime: "2026-11-20T05:00:00.000Z" }, // Nov 20 (target)
+    { id: "e3", startTime: "2026-11-22T05:00:00.000Z" }, // Nov 22 (+2 days)
+    { id: "e4", startTime: "2026-11-26T05:00:00.000Z" }, // Nov 26 (+6 days)
+  ];
+
+  const nearby = getNearbyEvents(events, "2026-11-20", 3);
+  const ids = nearby.map((e) => e.id);
+  assert.ok(ids.includes("e1"));
+  assert.ok(ids.includes("e3"));
+  assert.ok(!ids.includes("e2"), "Target day event should be excluded");
+  assert.ok(!ids.includes("e4"), "Out of range event should be excluded");
 });

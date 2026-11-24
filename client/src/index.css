@@ -87,19 +87,29 @@
   --bg-radial-violet: rgba(99, 102, 241, 0.06);
   --bg-radial-teal: rgba(13, 148, 136, 0.04);
   --bg-grid: rgba(15, 27, 45, 0.025);
+
+  /* Aurora Header & Glass Variables (Light Mode) */
+  --aurora-blue: rgba(45, 91, 255, 0.12);
+  --aurora-violet: rgba(124, 58, 237, 0.08);
+  --aurora-teal: rgba(13, 148, 136, 0.08);
+  --tile-tint-opacity: 0.07;
+  --glass-card-bg: rgba(255, 255, 255, 0.68);
+  --glass-card-border: rgba(30, 40, 110, 0.12);
+  --glass-card-border-top: rgba(255, 255, 255, 0.95);
+  --glass-popover-bg: rgba(255, 255, 255, 0.92);
 }
 
 [data-theme="dark"] {
-  /* Surface hierarchy: 3 clear levels (lifting from dark background) */
-  --bg: #0A0E15;                      /* Level 1: Deep canvas */
-  --card-bg: #121824;                 /* Level 2: Lifted surface card */
-  --card-border: #232C3B;
-  --raised-bg: #171E2E;               /* Level 3: Raised modal / floating popover */
+  /* AMOLED Surface hierarchy: true black canvas with elevated dark layers */
+  --bg: #000000;                      /* Level 1: True AMOLED pure black */
+  --card-bg: #090910;                 /* Level 2: Surface card just above black */
+  --card-border: rgba(255, 255, 255, 0.09);
+  --raised-bg: #10101A;               /* Level 3: Raised modal / floating popover */
 
-  /* Brand Typography & Lines */
-  --ink: #EEF1F6;
-  --muted: #93A0B3;
-  --line: #232C3B;
+  /* Brand Typography & Lines - Crisp text >= 4.5:1 on black */
+  --ink: #F5F7FF;
+  --muted: #9BA5B7;
+  --line: rgba(255, 255, 255, 0.10);
 
   /* Accent & Secondary Supporting Tints */
   --accent: #6C8CFF;
@@ -110,16 +120,26 @@
   --tint-teal-subtle: rgba(45, 212, 191, 0.14);
   --tint-teal-border: rgba(45, 212, 191, 0.28);
 
-  /* Glass tokens */
-  --glass-bg: rgba(10, 14, 21, 0.40);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-sheen: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  /* Glass tokens (AMOLED) */
+  --glass-bg: rgba(10, 10, 16, 0.65);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-sheen: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
 
   /* Hero Panel Edge & Sheen */
-  --hero-glass-bg: rgba(18, 24, 36, 0.60);
-  --hero-border: rgba(35, 44, 59, 0.85);
-  --hero-border-top: rgba(255, 255, 255, 0.24);
-  --hero-sheen: inset 0 1px 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 0 rgba(255, 255, 255, 0.04);
+  --hero-glass-bg: rgba(12, 12, 20, 0.70);
+  --hero-border: rgba(255, 255, 255, 0.10);
+  --hero-border-top: rgba(255, 255, 255, 0.22);
+  --hero-sheen: inset 0 1px 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 0 rgba(0, 0, 0, 0.50);
+
+  /* Aurora Header & Glass Variables (Dark Mode) */
+  --aurora-blue: rgba(59, 130, 246, 0.24);
+  --aurora-violet: rgba(139, 92, 246, 0.20);
+  --aurora-teal: rgba(20, 184, 166, 0.18);
+  --tile-tint-opacity: 0.16;
+  --glass-card-bg: rgba(10, 10, 16, 0.72);
+  --glass-card-border: rgba(255, 255, 255, 0.09);
+  --glass-card-border-top: rgba(255, 255, 255, 0.20);
+  --glass-popover-bg: rgba(14, 14, 22, 0.94);
 
   /* Category Chip Tint Pairs (Dark Mode) */
   --cat-tech-bg: rgba(96, 165, 250, 0.16);
@@ -340,21 +360,80 @@ body,
   border: 1px solid var(--cat-other-border);
 }
 
-/* Calendar animations & showcase styling */
-.calendar-glass-card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.08), 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+/* Solid Category Chips with WCAG AA >= 4.5:1 text contrast on #FFFFFF */
+.chip-solid-technical {
+  background-color: #2563EB;
+  color: #FFFFFF;
 }
 
-[data-theme="dark"] .calendar-glass-card {
-  background: linear-gradient(135deg, rgba(22, 30, 46, 0.82) 0%, rgba(16, 22, 34, 0.92) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.1), 0 0 40px -10px rgba(108, 140, 255, 0.12);
+.chip-solid-workshop {
+  background-color: #0D9488;
+  color: #FFFFFF;
+}
+
+.chip-solid-hackathon {
+  background-color: #7C3AED;
+  color: #FFFFFF;
+}
+
+.chip-solid-cultural {
+  background-color: #E11D48;
+  color: #FFFFFF;
+}
+
+.chip-solid-sports {
+  background-color: #C2410C;
+  color: #FFFFFF;
+}
+
+.chip-solid-social {
+  background-color: #15803D;
+  color: #FFFFFF;
+}
+
+.chip-solid-general {
+  background-color: #475569;
+  color: #FFFFFF;
+}
+
+/* Glassmorphism System for Calendar & Timeline */
+.calendar-glass-card {
+  background-color: var(--glass-card-bg);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid var(--glass-card-border);
+  border-top: 1px solid var(--glass-card-border-top);
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.4), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+.calendar-popover-glass {
+  background-color: var(--glass-popover-bg);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--glass-card-border);
+  border-top: 1px solid var(--glass-card-border-top);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 640px) {
+  .calendar-glass-card,
+  .calendar-popover-glass {
+    backdrop-filter: blur(10px) saturate(130%);
+    -webkit-backdrop-filter: blur(10px) saturate(130%);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .calendar-glass-card,
+  .calendar-popover-glass {
+    background-color: var(--card-bg);
+    border: 1px solid var(--line);
+  }
 }
 
 .calendar-cell {
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+  animation-fill-mode: backwards;
 }
 
 .calendar-cell:hover {
@@ -365,52 +444,112 @@ body,
   transform: translateY(0);
 }
 
-@keyframes today-pulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(45, 91, 255, 0.5);
+/* Today Ripple Pulse Keyframe */
+@keyframes today-ripple {
+  0% {
+    box-shadow: 0 0 0 0 rgba(45, 91, 255, 0.7);
   }
-  50% {
-    box-shadow: 0 0 0 5px rgba(45, 91, 255, 0);
+  70% {
+    box-shadow: 0 0 0 8px rgba(45, 91, 255, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(45, 91, 255, 0);
   }
 }
 
-@keyframes today-pulse-dark {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(108, 140, 255, 0.6);
+@keyframes today-ripple-dark {
+  0% {
+    box-shadow: 0 0 0 0 rgba(108, 140, 255, 0.85);
   }
-  50% {
-    box-shadow: 0 0 0 6px rgba(108, 140, 255, 0);
+  70% {
+    box-shadow: 0 0 0 9px rgba(108, 140, 255, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(108, 140, 255, 0);
   }
 }
 
 .calendar-today-badge {
-  animation: today-pulse 2.2s infinite ease-in-out;
+  animation: today-ripple 2.4s infinite ease-out;
 }
 
 [data-theme="dark"] .calendar-today-badge {
-  animation: today-pulse-dark 2.2s infinite ease-in-out;
+  animation: today-ripple-dark 2.4s infinite ease-out;
 }
 
-@keyframes cell-fade-in {
+/* Directional Month Slide Animations */
+@keyframes slide-from-right {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translate3d(24px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.calendar-cell-stagger {
-  animation: cell-fade-in 200ms ease-out both;
-  animation-delay: calc(var(--cell-idx, 0) * 4ms);
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.calendar-slide-left {
+  animation: slide-from-right 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.calendar-slide-right {
+  animation: slide-from-left 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Staggered entrance wave for cells with backwards fill */
+@keyframes cell-wave-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.calendar-cell-wave {
+  animation: cell-wave-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-fill-mode: backwards;
+  animation-delay: calc(var(--cell-idx, 0) * 6ms);
+}
+
+/* Ambient Aurora Glow Slow Drift */
+@keyframes aurora-drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(18px, -12px) scale(1.06);
+  }
+  100% {
+    transform: translate(-12px, 14px) scale(0.96);
+  }
+}
+
+.aurora-drift-slow {
+  animation: aurora-drift 14s ease-in-out infinite alternate;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .calendar-cell,
   .calendar-today-badge,
-  .calendar-cell-stagger {
+  .calendar-cell-wave,
+  .calendar-slide-left,
+  .calendar-slide-right,
+  .aurora-drift-slow {
     animation: none !important;
     transition: none !important;
     transform: none !important;

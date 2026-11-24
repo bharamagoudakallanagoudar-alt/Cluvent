@@ -23,8 +23,8 @@ import {
   mergeYourTrail,
 } from "../../utils/dashboardLogic.js";
 import { isValidMonthParam } from "../../utils/calendarNavigation.js";
-
-// Modular Student Dashboard Sections
+import { DASHBOARD_SECTION_ORDER } from "../../utils/dashboardConstants.js";
+export { DASHBOARD_SECTION_ORDER };
 import NextUpSection from "../../components/student/NextUpSection.jsx";
 import JoinedSummarySection from "../../components/student/JoinedSummarySection.jsx";
 import PointsProgressSection from "../../components/student/PointsProgressSection.jsx";
@@ -36,6 +36,8 @@ import CertificatesSection from "../../components/student/CertificatesSection.js
 import TicketModal from "../../components/student/TicketModal.jsx";
 import EventDetailsModal from "../../components/home/EventDetailsModal.jsx";
 import { useCalendarMonth } from "../../hooks/useCalendarMonth.js";
+
+// Modular Student Dashboard Sections
 
 export default function StudentDashboard() {
   const { user } = useAuth();
@@ -74,6 +76,9 @@ export default function StudentDashboard() {
     year: calYear,
     monthNum: calMonthNum,
     events: calEvents,
+    allVisibleEvents: calAllVisibleEvents,
+    animKey: calAnimKey,
+    replayAnimation: replayCalAnim,
     truncated: calTruncated,
     loading: calLoading,
     error: calError,
@@ -208,6 +213,9 @@ export default function StudentDashboard() {
         year={calYear}
         monthNum={calMonthNum}
         events={calEvents}
+        allVisibleEvents={calAllVisibleEvents}
+        animKey={calAnimKey}
+        onReplayAnimation={replayCalAnim}
         truncated={calTruncated}
         loading={calLoading}
         error={calError}
@@ -223,19 +231,17 @@ export default function StudentDashboard() {
         onViewTicket={(ev) => setTicketEvent(ev)}
       />
 
-      {/* 3. Main Dashboard Responsive Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        {/* Main Column (Desktop 7 cols, Mobile single column) */}
-        <div className="lg:col-span-7 space-y-6">
-          
-          {/* Section: Next Up (Nearest upcoming or active event) */}
-          <NextUpSection
-            activeItem={activeNextUp}
-            onOpenTicket={(ev) => setTicketEvent(ev)}
-          />
+      {/* 3. Section: Next Up (Nearest upcoming or active event) */}
+      <div data-testid="section-next-up">
+        <NextUpSection
+          activeItem={activeNextUp}
+          onOpenTicket={(ev) => setTicketEvent(ev)}
+        />
+      </div>
 
-          {/* Section: Joined Summary (Real metrics) */}
+      {/* 4 & 5. Row: Joined Summary & Points Progress */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div data-testid="section-joined-summary">
           <JoinedSummarySection
             registeredCount={registeredCount}
             attendedCount={attendedCount}
@@ -243,50 +249,51 @@ export default function StudentDashboard() {
             error={regsError}
             onRetry={refreshRegs}
           />
-
-          {/* Section: My Registrations (Upcoming & Past tabs) */}
-          <RegistrationsList
-            upcoming={upcoming}
-            happeningNow={happeningNow}
-            past={past}
-            loading={regsLoading}
-            error={regsError}
-            onRetry={refreshRegs}
-            onOpenTicket={(ev) => setTicketEvent(ev)}
-          />
-
-          {/* Section: Your Trail (Timeline of attended events & skills; hidden if empty) */}
-          <YourTrailSection trail={yourTrail} />
-
         </div>
-
-        {/* Sidebar Column (Desktop 5 cols, Mobile single column) */}
-        <div className="lg:col-span-5 space-y-6">
-          
-          {/* Section: Points Progress (Target, Groups 60/40, Category Caps) */}
+        <div data-testid="section-points-progress">
           <PointsProgressSection
             pointsData={pointsData}
             loading={pointsLoading}
             error={pointsError}
             onRetry={fetchPoints}
           />
+        </div>
+      </div>
 
-          {/* Section: Certificates (Hidden if 0) */}
+      {/* 6. Section: My Registrations (Upcoming & Past tabs) */}
+      <div data-testid="section-my-registrations">
+        <RegistrationsList
+          upcoming={upcoming}
+          happeningNow={happeningNow}
+          past={past}
+          loading={regsLoading}
+          error={regsError}
+          onRetry={refreshRegs}
+          onOpenTicket={(ev) => setTicketEvent(ev)}
+        />
+      </div>
+
+      {/* 7. Section: Your Trail (Timeline of attended events & skills; hidden inner if empty) */}
+      <div data-testid="section-your-trail">
+        <YourTrailSection trail={yourTrail} />
+      </div>
+
+      {/* 8 & 9. Row: Suggested Events & Certificates */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div data-testid="section-suggested-events">
+          <SuggestedEventsSection
+            suggestedEvents={suggestedEvents}
+            onSelectEvent={(ev) => setSelectedEventModal(ev)}
+          />
+        </div>
+        <div data-testid="section-certificates">
           <CertificatesSection
             certificates={certificates}
             loading={certsLoading}
             error={certsError}
             onRetry={fetchCertificates}
           />
-
-          {/* Section: What's Next For You (Smart recommendations) */}
-          <SuggestedEventsSection
-            suggestedEvents={suggestedEvents}
-            onSelectEvent={(ev) => setSelectedEventModal(ev)}
-          />
-
         </div>
-
       </div>
 
       {/* Ticket Modal */}

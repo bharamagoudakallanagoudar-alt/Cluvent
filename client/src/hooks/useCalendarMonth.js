@@ -4,13 +4,14 @@
  * Custom hook to manage public calendar month state and data fetching.
  * Features:
  * - In-memory Map cache keyed by "YYYY-MM" for instant navigation.
- * - AbortController on month change to abort in-flight requests.
- * - HTTP 429 countdown handling.
- * - Optimistic seatsLeft update method for registered events.
- * - Boundary checking for allowed month window (-24 to +12 months).
+ * - Stale response guard (monotonic request ID) + AbortController.
+ * - Silent background prefetch of adjacent months for padding day events and Coming Up rail.
+ * - Optimistic seatsLeft updates.
+ * - Direction-aware navigation ("left" | "right").
+ * - Replay animation trigger.
  */
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { api } from "../api/client.js";
 import {
   getIstDateParts,
@@ -32,10 +33,13 @@ export function useCalendarMonth(initialMonth) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [slideDirection, setSlideDirection] = useState("none"); // "left" | "right" | "none"
+  const [animKey, setAnimKey] = useState(0);
+  const [prefetchedEvents, setPrefetchedEvents] = useState([]);
 
   // In-memory cache: Map<"YYYY-MM", { events: Array, truncated: boolean }>
   const cacheRef = useRef(new Map());
   const abortControllerRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     if (initialMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(initialMonth)) {
@@ -50,14 +54,55 @@ export function useCalendarMonth(initialMonth) {
   const canPrev = isMonthInAllowedWindow(mNum === 1 ? year - 1 : year, mNum === 1 ? 12 : mNum - 1);
   const canNext = isMonthInAllowedWindow(mNum === 12 ? year + 1 : year, mNum === 12 ? 1 : mNum + 1);
 
-  const fetchMonth = useCallback(async (targetMonth) => {
-    // 1. Check in-memory cache
+  // Compute adjacent month keys
+  const prevMonthKey = useMemo(() => {
+    const py = mNum === 1 ? year - 1 : year;
+    const pm = mNum === 1 ? 12 : mNum - 1;
+    return isMonthInAllowedWindow(py, pm) ? `${py}-${String(pm).padStart(2, "0")}` : null;
+  }, [year, mNum]);
+
+  const nextMonthKey = useMemo(() => {
+    const ny = mNum === 12 ? year + 1 : year;
+    const nm = mNum === 12 ? 1 : mNum + 1;
+    return isMonthInAllowedWindow(ny, nm) ? `${ny}-${String(nm).padStart(2, "0")}` : null;
+  }, [year, mNum]);
+
+  // Silent background prefetch of adjacent months (never blocks main render)
+  const prefetchAdjacent = useCallback(async (pKey, nKey) => {
+    const targets = [pKey, nKey].filter(Boolean);
+    const results = [];
+
+    for (const target of targets) {
+      if (cacheRef.current.has(target)) {
+        results.push(...cacheRef.current.get(target).events);
+        continue;
+      }
+
+      try {
+        const res = await api.get(`/public/calendar?month=${target}`, { skipAuth: true });
+        const fetched = Array.isArray(res?.data?.events) ? res.data.events : [];
+        const isTrunc = Boolean(res?.data?.truncated);
+        cacheRef.current.set(target, { events: fetched, truncated: isTrunc });
+        results.push(...fetched);
+      } catch {
+        // Silently ignore prefetch failures (e.g. out-of-window or offline)
+      }
+    }
+
+    setPrefetchedEvents(results);
+  }, []);
+
+  const fetchMonth = useCallback(async (targetMonth, pKey, nKey) => {
+    const currentRequestId = ++requestIdRef.current;
+
+    // 1. Check in-memory cache for instant render
     if (cacheRef.current.has(targetMonth)) {
       const cached = cacheRef.current.get(targetMonth);
       setEvents(cached.events);
       setTruncated(cached.truncated);
       setLoading(false);
       setError(null);
+      prefetchAdjacent(pKey, nKey);
       return;
     }
 
@@ -77,11 +122,15 @@ export function useCalendarMonth(initialMonth) {
         skipAuth: true,
       });
 
+      // Guard against stale responses from fast month switching
+      if (currentRequestId !== requestIdRef.current) {
+        return;
+      }
+
       const data = res?.data ?? {};
       const fetchedEvents = Array.isArray(data.events) ? data.events : [];
       const isTruncated = Boolean(data.truncated);
 
-      // Save to in-memory cache
       cacheRef.current.set(targetMonth, {
         events: fetchedEvents,
         truncated: isTruncated,
@@ -89,26 +138,32 @@ export function useCalendarMonth(initialMonth) {
 
       setEvents(fetchedEvents);
       setTruncated(isTruncated);
+      prefetchAdjacent(pKey, nKey);
     } catch (err) {
       if (err.name === "AbortError" || err.code === "ERR_CANCELED") {
         return; // Ignore aborted requests
+      }
+      if (currentRequestId !== requestIdRef.current) {
+        return;
       }
       setError(err?.message ?? "Failed to load events for this month. Please retry.");
       setEvents([]);
       setTruncated(false);
     } finally {
-      setLoading(false);
+      if (currentRequestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [prefetchAdjacent]);
 
   useEffect(() => {
-    fetchMonth(month);
+    fetchMonth(month, prevMonthKey, nextMonthKey);
     return () => {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
     };
-  }, [month, fetchMonth]);
+  }, [month, prevMonthKey, nextMonthKey, fetchMonth]);
 
   const changeMonth = useCallback((targetMonth, direction = "none") => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(targetMonth)) return;
@@ -139,6 +194,10 @@ export function useCalendarMonth(initialMonth) {
     changeMonth(todayMonth, dir);
   }, [month, changeMonth]);
 
+  const replayAnimation = useCallback(() => {
+    setAnimKey((prev) => prev + 1);
+  }, []);
+
   /**
    * Optimistically updates seatsLeft in memory and in the cache for an event
    */
@@ -160,7 +219,6 @@ export function useCalendarMonth(initialMonth) {
         return ev;
       });
 
-      // Update in-memory cache as well
       if (cacheRef.current.has(month)) {
         const cached = cacheRef.current.get(month);
         cacheRef.current.set(month, { ...cached, events: updated });
@@ -170,15 +228,28 @@ export function useCalendarMonth(initialMonth) {
     });
   }, [month]);
 
+  // Combined allVisibleEvents (current month + prefetched adjacent months deduplicated)
+  const allVisibleEvents = useMemo(() => {
+    const combined = [...events, ...prefetchedEvents];
+    const seen = new Set();
+    return combined.filter((ev) => {
+      const id = (ev.id || ev._id)?.toString();
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }, [events, prefetchedEvents]);
+
   return {
     month,
     year,
     monthNum: mNum,
     events,
+    allVisibleEvents,
     truncated,
     loading,
     error,
-    retry: () => fetchMonth(month),
+    retry: () => fetchMonth(month, prevMonthKey, nextMonthKey),
     nextMonth,
     prevMonth,
     goToToday,
@@ -187,6 +258,8 @@ export function useCalendarMonth(initialMonth) {
     changeMonth,
     slideDirection,
     setSlideDirection,
+    animKey,
+    replayAnimation,
     updateEventSeats,
   };
 }

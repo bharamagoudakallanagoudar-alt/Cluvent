@@ -4,14 +4,13 @@
  * Dedicated Day Agenda Page (/student/calendar/:date).
  *
  * Features:
- * - Validates :date parameter with format & Gregorian calendar checks.
- * - Prev / Next day navigation across month and year boundaries.
- * - "Back to calendar" returns to the specific month viewed (?month=YYYY-MM).
- * - Rich event cards with posters, IST time ranges, venue, club, category chips,
- *   seats left, activity points, Registered as Participant badge.
- * - Reuses EventDetailsModal, TicketModal, and AddToCalendar (zero duplicate registration logic).
- * - Empty day state with optional "Jump to next event" button.
- * - Reuses useCalendarMonth hook with shared in-memory caching.
+ * - Gradient date heading with weekday eyebrow in IST.
+ * - Dynamic Day Timeline (hour range computed from events, min 08:00-18:00).
+ * - Midnight crossing handling: clips at 24:00 with "continues next day", starts at 00:00 with "started previous day".
+ * - Nearby events list (+/- 3 days) with quick jump.
+ * - Event cards with category gradient banners, status pills, "Starts in N days" badge, and actions (View ticket, Add to calendar, View details).
+ * - Empty day state with nearest upcoming event jump.
+ * - Seamless theme consistency (inherits AMOLED black and glassmorphism from ThemeContext).
  */
 
 import { useState, useMemo } from "react";
@@ -23,9 +22,20 @@ import {
   getAdjacentDays,
   findNextEventDate,
 } from "../../utils/calendarNavigation.js";
-import { bucketEventsByIstDay, formatIstMonthTitle } from "../../utils/calendarBucketing.js";
+import {
+  bucketEventsByIstDay,
+  formatIstMonthTitle,
+  computeTimelineRange,
+  processDayTimelineEvents,
+  getNearbyEvents,
+  formatIstTime,
+  getIstRelativeDayLabel,
+} from "../../utils/calendarBucketing.js";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
-import { getCategoryChipClass } from "../../utils/categories.js";
+import {
+  getCategoryTheme,
+  getCategorySolidClass,
+} from "../../utils/categories.js";
 import AddToCalendar from "../../components/common/AddToCalendar.jsx";
 import TicketModal from "../../components/student/TicketModal.jsx";
 import EventDetailsModal from "../../components/home/EventDetailsModal.jsx";
@@ -36,7 +46,7 @@ import {
   Calendar as CalendarIcon,
   Clock,
   MapPin,
-  QrCode,
+  Ticket,
   ArrowRight,
   CheckCircle2,
   AlertCircle,
@@ -44,6 +54,8 @@ import {
   RefreshCw,
   Sparkles,
   Info,
+  Check,
+  CalendarDays,
 } from "lucide-react";
 
 export default function StudentDayPage() {
@@ -63,9 +75,10 @@ export default function StudentDayPage() {
     return isDateValid ? date.slice(0, 7) : null;
   }, [searchParams, date, isDateValid]);
 
-  // Calendar month data hook (reuses in-memory cache)
+  // Calendar month data hook (reuses in-memory cache and prefetched adjacent months)
   const {
     events,
+    allVisibleEvents,
     truncated,
     loading,
     error,
@@ -89,18 +102,45 @@ export default function StudentDayPage() {
     return isDateValid ? getAdjacentDays(date) : { prevDate: null, nextDate: null };
   }, [date, isDateValid]);
 
+  const eventsPool = useMemo(() => {
+    return allVisibleEvents.length > 0 ? allVisibleEvents : events;
+  }, [allVisibleEvents, events]);
+
   // Events bucketed for this day
   const dayEvents = useMemo(() => {
-    if (!isDateValid || !Array.isArray(events)) return [];
-    const buckets = bucketEventsByIstDay(events);
+    if (!isDateValid || !Array.isArray(eventsPool)) return [];
+    const buckets = bucketEventsByIstDay(eventsPool);
     return buckets[date] || [];
-  }, [isDateValid, events, date]);
+  }, [isDateValid, eventsPool, date]);
+
+  // Process timeline events (handles midnight crossing)
+  const timelineEvents = useMemo(() => {
+    return processDayTimelineEvents(dayEvents, date);
+  }, [dayEvents, date]);
+
+  // Dynamic timeline visible hour range (min 8..18)
+  const { startHour, endHour } = useMemo(() => {
+    return computeTimelineRange(timelineEvents);
+  }, [timelineEvents]);
+
+  // Nearby events (+/- 3 days)
+  const nearbyEvents = useMemo(() => {
+    return getNearbyEvents(eventsPool, date, 3);
+  }, [eventsPool, date]);
 
   // Next event date in loaded data for empty state
   const nextEventDate = useMemo(() => {
     if (!isDateValid || dayEvents.length > 0) return null;
-    return findNextEventDate(date, events);
-  }, [isDateValid, dayEvents.length, date, events]);
+    return findNextEventDate(date, eventsPool);
+  }, [isDateValid, dayEvents.length, date, eventsPool]);
+
+  // Count registered events on this day
+  const userDayRegistered = useMemo(() => {
+    return dayEvents.filter((ev) => {
+      const id = (ev.id || ev._id)?.toString();
+      return id && registeredIds?.has(id);
+    }).length;
+  }, [dayEvents, registeredIds]);
 
   // If date parameter is invalid, render clean 404 state
   if (!isDateValid) {
@@ -127,9 +167,13 @@ export default function StudentDayPage() {
   // Format full date in Asia/Kolkata
   const [y, m, d] = date.split("-").map(Number);
   const dateObj = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  const fullDateHeading = new Intl.DateTimeFormat("en-IN", {
+  const weekdayEyebrow = new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
     weekday: "long",
+  }).format(dateObj).toUpperCase();
+
+  const formattedDateTitle = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -150,25 +194,42 @@ export default function StudentDayPage() {
     navigate(`/student/calendar/${nextDate}?month=${nextMonth}`);
   };
 
+  const timelineHours = [];
+  for (let h = startHour; h <= endHour; h++) {
+    timelineHours.push(h);
+  }
+  const totalRangeHours = Math.max(1, endHour - startHour);
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-7 relative">
+      
+      {/* Aurora Ambient Background Blooms */}
+      <div
+        aria-hidden="true"
+        className="aurora-blob aurora-drift-slow -top-20 -left-16 w-80 h-80 rounded-full bg-[var(--aurora-blue)] blur-3xl pointer-events-none absolute z-0"
+      />
+      <div
+        aria-hidden="true"
+        className="aurora-blob aurora-drift-slow top-20 -right-20 w-80 h-80 rounded-full bg-[var(--aurora-violet)] blur-3xl pointer-events-none absolute z-0"
+      />
+
       {/* Top Navigation Row */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="relative z-10 flex items-center justify-between gap-4">
         <Link
           to={backToCalendarUrl}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-line bg-card hover:border-accent/40 text-ink text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-line/80 bg-card/80 hover:border-accent/40 text-ink text-xs font-bold transition-all focus-visible:outline-2 focus-visible:outline-accent shadow-xs"
         >
           <ArrowLeft className="w-4 h-4 text-accent" />
           <span>Back to Calendar ({monthTitle})</span>
         </Link>
 
-        {/* Day navigation arrows */}
+        {/* Day navigation buttons */}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handlePrevDay}
             aria-label="Previous day"
-            className="p-2 rounded-xl border border-line bg-card hover:border-accent/40 text-ink text-xs transition-colors focus-visible:outline-2 focus-visible:outline-accent flex items-center gap-1 font-semibold"
+            className="p-2 rounded-xl border border-line/80 bg-card/80 hover:border-accent/40 text-ink text-xs transition-all focus-visible:outline-2 focus-visible:outline-accent flex items-center gap-1 font-bold shadow-xs"
           >
             <ChevronLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Prev Day</span>
@@ -177,7 +238,7 @@ export default function StudentDayPage() {
             type="button"
             onClick={handleNextDay}
             aria-label="Next day"
-            className="p-2 rounded-xl border border-line bg-card hover:border-accent/40 text-ink text-xs transition-colors focus-visible:outline-2 focus-visible:outline-accent flex items-center gap-1 font-semibold"
+            className="p-2 rounded-xl border border-line/80 bg-card/80 hover:border-accent/40 text-ink text-xs transition-all focus-visible:outline-2 focus-visible:outline-accent flex items-center gap-1 font-bold shadow-xs"
           >
             <span className="hidden sm:inline">Next Day</span>
             <ChevronRight className="w-4 h-4" />
@@ -185,27 +246,36 @@ export default function StudentDayPage() {
         </div>
       </div>
 
-      {/* Day Header Card */}
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-line bg-card/75 relative overflow-hidden shadow-lg">
+      {/* Day Header Glass Card */}
+      <div className="relative z-10 calendar-glass-card rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-accent flex items-center gap-1.5">
+            <span className="text-[11px] font-black uppercase tracking-widest text-accent flex items-center gap-1.5">
               <CalendarIcon className="w-3.5 h-3.5" />
-              <span>Day Agenda</span>
+              <span>{weekdayEyebrow} • DAY AGENDA</span>
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-ink leading-tight">
-              {fullDateHeading}
+            <h1 className="text-2xl sm:text-4xl font-black text-ink leading-tight tracking-tight">
+              {formattedDateTitle}
             </h1>
           </div>
-          <span className="self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-line/60 text-ink tabular-nums">
-            {dayEvents.length} {dayEvents.length === 1 ? "event" : "events"} scheduled
-          </span>
+
+          <div className="flex items-center gap-2 self-start sm:self-center">
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-line/60 text-ink tabular-nums border border-line/60">
+              {dayEvents.length} {dayEvents.length === 1 ? "event" : "events"} on this day
+            </span>
+            {userDayRegistered > 0 && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-accent/15 text-accent border border-accent/30 flex items-center gap-1">
+                <Check className="w-3 h-3 stroke-[3]" />
+                <span>{userDayRegistered} registered by you</span>
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Truncated notice if month had > 100 events */}
+      {/* Truncated notice banner */}
       {truncated && (
-        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex items-center gap-2">
+        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex items-center gap-2 relative z-10">
           <Info className="w-4 h-4 shrink-0" />
           <span>Note: Monthly view is displaying the first 100 events scheduled.</span>
         </div>
@@ -213,15 +283,15 @@ export default function StudentDayPage() {
 
       {/* Loading State */}
       {loading && (
-        <div className="py-16 text-center space-y-3">
+        <div className="py-16 text-center space-y-3 relative z-10">
           <Loader2 className="w-8 h-8 text-accent animate-spin mx-auto" />
-          <p className="text-xs text-muted">Loading schedule for {date}…</p>
+          <p className="text-xs text-muted font-medium">Loading schedule for {date}…</p>
         </div>
       )}
 
       {/* Error State */}
       {!loading && error && (
-        <div className="p-8 rounded-3xl bg-rose-500/10 border border-rose-500/20 text-center space-y-3">
+        <div className="p-8 rounded-3xl bg-rose-500/10 border border-rose-500/20 text-center space-y-3 relative z-10">
           <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
           <p className="text-sm font-semibold text-rose-700 dark:text-rose-400">{error}</p>
           <button
@@ -235,12 +305,13 @@ export default function StudentDayPage() {
         </div>
       )}
 
-      {/* Day's Event Cards or Empty State */}
+      {/* Day Events Section */}
       {!loading && !error && (
         <>
           {dayEvents.length === 0 ? (
-            <div className="glass-panel rounded-3xl p-8 sm:p-12 border border-dashed border-line text-center space-y-4 bg-card/40">
-              <div className="w-14 h-14 rounded-2xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center mx-auto">
+            /* Empty Day State */
+            <div className="calendar-glass-card rounded-3xl p-8 sm:p-12 border border-dashed border-line text-center space-y-4 bg-card/40 relative z-10">
+              <div className="w-14 h-14 rounded-2xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center mx-auto shadow-xs">
                 <Sparkles className="w-7 h-7 stroke-[1.5]" />
               </div>
               <div className="space-y-1">
@@ -252,7 +323,6 @@ export default function StudentDayPage() {
                 </p>
               </div>
 
-              {/* Requirement 5: "Jump to next event" only if a next event exists */}
               {nextEventDate && (
                 <div className="pt-2">
                   <button
@@ -270,144 +340,268 @@ export default function StudentDayPage() {
               )}
             </div>
           ) : (
-            <div className="space-y-4">
-              {dayEvents.map((event) => {
-                const eventId = (event.id || event._id)?.toString();
-                const isRegistered = Boolean(eventId && registeredIds?.has(eventId));
-                const schedule = formatEventSchedule(event);
-                const venueName = event.venueName || event.venueId?.name || "Campus Venue";
-                const clubName = event.clubName || event.clubId?.name || "BMSCE Club";
-                const categoryClass = getCategoryChipClass(event.category);
+            <div className="space-y-8 relative z-10">
+              
+              {/* Event Cards */}
+              <div className="space-y-5">
+                {dayEvents.map((event) => {
+                  const eventId = (event.id || event._id)?.toString();
+                  const isRegistered = Boolean(eventId && registeredIds?.has(eventId));
+                  const schedule = formatEventSchedule(event);
+                  const venueName = event.venueName || event.venueId?.name || "Campus Venue";
+                  const clubName = event.clubName || event.clubId?.name || "BMSCE Club";
+                  const categoryClass = getCategorySolidClass(event.category);
+                  const theme = getCategoryTheme(event.category);
 
-                const hasSeats = typeof event.seatsLeft === "number";
-                const isFull = hasSeats && event.seatsLeft <= 0;
+                  const hasSeats = typeof event.seatsLeft === "number";
+                  const isFull = hasSeats && event.seatsLeft <= 0;
+                  const relCountdown = getIstRelativeDayLabel(date, new Date());
 
-                const hasValidPoster =
-                  Boolean(event.posterUrl) &&
-                  typeof event.posterUrl === "string" &&
-                  /^https:\/\//i.test(event.posterUrl.trim());
+                  const hasValidPoster =
+                    Boolean(event.posterUrl) &&
+                    typeof event.posterUrl === "string" &&
+                    /^https:\/\//i.test(event.posterUrl.trim());
 
-                return (
-                  <div
-                    key={eventId}
-                    className="glass-panel rounded-3xl p-5 sm:p-6 border border-line bg-card/85 flex flex-col md:flex-row gap-5 hover:border-accent/40 transition-all shadow-md"
-                  >
-                    {/* Poster thumbnail if present */}
-                    {hasValidPoster && (
-                      <div className="w-full md:w-36 h-36 rounded-2xl overflow-hidden shrink-0 border border-line bg-black/5 dark:bg-white/5">
-                        <img
-                          src={event.posterUrl}
-                          alt={event.title}
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                      </div>
-                    )}
+                  return (
+                    <article
+                      key={eventId}
+                      className="calendar-glass-card rounded-3xl p-6 sm:p-7 border border-line bg-card/85 flex flex-col md:flex-row gap-6 hover:border-accent/40 transition-all shadow-md relative overflow-hidden"
+                    >
+                      {/* Category Gradient Top Accent Banner */}
+                      <div
+                        aria-hidden="true"
+                        style={{ backgroundColor: `var(${theme.dotVar})` }}
+                        className="absolute inset-x-0 top-0 h-1.5 opacity-80"
+                      />
 
-                    {/* Event Info */}
-                    <div className="flex-1 space-y-3 min-w-0">
-                      {/* Meta badges */}
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold text-accent">{clubName}</span>
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${categoryClass}`}
-                          >
-                            {event.category || "General"}
-                          </span>
-                          {isRegistered && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Registered as Participant</span>
-                            </span>
-                          )}
+                      {/* Poster Thumbnail */}
+                      {hasValidPoster && (
+                        <div className="w-full md:w-44 h-44 rounded-2xl overflow-hidden shrink-0 border border-line/80 bg-black/5 dark:bg-white/5">
+                          <img
+                            src={event.posterUrl}
+                            alt={event.title}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
                         </div>
-
-                        {/* Seats and points */}
-                        <div className="flex items-center gap-3 text-xs text-muted tabular-nums ml-auto">
-                          {hasSeats && (
-                            <span className={isFull ? "text-rose-500 font-semibold" : ""}>
-                              {isFull ? "Event full" : `${event.seatsLeft} seats left`}
-                            </span>
-                          )}
-                          {event.activityPoints > 0 && (
-                            <span className="font-bold text-accent">
-                              +{event.activityPoints} pts
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Title */}
-                      <h2 className="text-lg sm:text-xl font-black text-ink leading-snug">
-                        {event.title}
-                      </h2>
-
-                      {/* Description snippet */}
-                      {event.shortDescription && (
-                        <p className="text-xs text-muted line-clamp-2 leading-relaxed">
-                          {event.shortDescription}
-                        </p>
                       )}
 
-                      {/* Time and Venue */}
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted tabular-nums pt-1">
-                        <span className="flex items-center gap-1.5 font-medium text-ink">
-                          <Clock className="w-4 h-4 text-accent shrink-0" />
-                          <span>{schedule.secondary}</span>
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="w-4 h-4 text-emerald-500 shrink-0" />
-                          <span className="truncate max-w-[24ch]">{venueName}</span>
-                        </span>
-                      </div>
+                      {/* Event Details */}
+                      <div className="flex-1 space-y-4 min-w-0">
+                        {/* Meta Tags & Relative Countdown */}
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-accent">{clubName}</span>
+                            <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-md shadow-xs ${categoryClass}`}>
+                              {theme.name}
+                            </span>
+                            {isRegistered && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Registered as Participant</span>
+                              </span>
+                            )}
+                          </div>
 
-                      {/* Actions row (reuses existing modals and AddToCalendar) */}
-                      <div className="pt-3 border-t border-line/60 flex items-center justify-between gap-3 flex-wrap">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedModalEvent(event)}
-                            className="px-4 py-2 rounded-xl border border-line bg-card hover:border-accent/40 text-ink text-xs font-semibold flex items-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-accent"
-                          >
-                            <span>View details</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-line/60 text-ink border border-line/60">
+                              {relCountdown}
+                            </span>
+                            {event.activityPoints > 0 && (
+                              <span className="font-extrabold text-xs text-accent">
+                                +{event.activityPoints} pts
+                              </span>
+                            )}
+                          </div>
+                        </div>
 
-                          {isRegistered ? (
+                        {/* Title */}
+                        <h2 className="text-xl sm:text-2xl font-black text-ink leading-snug tracking-tight">
+                          {event.title}
+                        </h2>
+
+                        {/* Info Grid: Time IST, Venue, Date, Status */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-muted pt-1">
+                          <div className="flex items-center gap-2">
+                            <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                            <span className="font-medium text-ink/90">{schedule}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <MapPin className="w-3.5 h-3.5 text-accent shrink-0" />
+                            <span className="font-medium text-ink/90">{venueName}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <CalendarDays className="w-3.5 h-3.5 text-accent shrink-0" />
+                            <span className="font-medium text-ink/90">{formattedDateTitle}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-ink/80">
+                              {hasSeats ? (isFull ? "Event full (0 seats left)" : `${event.seatsLeft} seats left`) : "Open enrollment"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="pt-3 border-t border-line/60 flex items-center gap-3 flex-wrap">
+                          {isRegistered && (
                             <button
                               type="button"
                               onClick={() => setTicketEvent(event)}
-                              className="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold flex items-center gap-1.5 hover:opacity-95 shadow-sm transition-opacity focus-visible:outline-2 focus-visible:outline-accent"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-white font-bold text-xs shadow hover:opacity-95 transition-all focus-visible:outline-2 focus-visible:outline-accent"
                             >
-                              <QrCode className="w-3.5 h-3.5" />
-                              <span>View ticket</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedModalEvent(event)}
-                              disabled={isFull}
-                              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all focus-visible:outline-2 focus-visible:outline-accent ${
-                                isFull
-                                  ? "bg-line text-muted cursor-not-allowed"
-                                  : "bg-accent text-white hover:opacity-95 shadow-sm"
-                              }`}
-                            >
-                              <span>{isFull ? "Event full" : "Register as Participant"}</span>
+                              <Ticket className="w-3.5 h-3.5" />
+                              <span>View Ticket</span>
                             </button>
                           )}
-                        </div>
 
-                        <AddToCalendar
-                          event={event}
-                          isRegistered={isRegistered}
-                        />
+                          <button
+                            type="button"
+                            onClick={() => setSelectedModalEvent(event)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-line/80 bg-card hover:border-accent/40 text-ink font-bold text-xs transition-all focus-visible:outline-2 focus-visible:outline-accent shadow-xs"
+                          >
+                            <span>View Details</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-accent" />
+                          </button>
+
+                          {/* Add to Calendar Control */}
+                          {isRegistered && (
+                            <AddToCalendar event={event} isRegistered={true} className="ml-auto" />
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* Day Timeline Section */}
+              <div className="calendar-glass-card rounded-3xl p-6 sm:p-7 border border-line bg-card/75 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-line/60">
+                  <h3 className="text-sm font-black text-ink uppercase tracking-wider flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-accent" />
+                    <span>Day Timeline ({String(startHour).padStart(2, "0")}:00 – {String(endHour).padStart(2, "0")}:00 IST)</span>
+                  </h3>
+                  <span className="text-[11px] font-bold text-muted">
+                    {timelineEvents.length} scheduled {timelineEvents.length === 1 ? "block" : "blocks"}
+                  </span>
+                </div>
+
+                {/* Timeline Axis & Event Blocks */}
+                <div className="pt-2">
+                  {/* Hour markers row */}
+                  <div className="relative flex justify-between text-[10px] font-black text-muted pb-2 border-b border-line/50">
+                    {timelineHours.map((hour) => (
+                      <span key={hour} className="tabular-nums">
+                        {String(hour).padStart(2, "0")}:00
+                      </span>
+                    ))}
                   </div>
-                );
-              })}
+
+                  {/* Visual Event Blocks */}
+                  <div className="relative mt-4 space-y-3 min-h-[80px]">
+                    {timelineEvents.map((ev) => {
+                      const id = (ev.id || ev._id)?.toString();
+                      const leftPercent = Math.max(0, ((ev.displayStartDecimal - startHour) / totalRangeHours) * 100);
+                      const widthPercent = Math.min(100 - leftPercent, Math.max(8, (ev.durationHours / totalRangeHours) * 100));
+                      const solidClass = getCategorySolidClass(ev.category);
+
+                      return (
+                        <div key={id || ev.title} className="relative w-full h-11 bg-card/30 rounded-xl overflow-hidden border border-line/40">
+                          <div
+                            style={{
+                              left: `${leftPercent}%`,
+                              width: `${widthPercent}%`,
+                            }}
+                            className={`absolute top-0 bottom-0 rounded-xl p-2 shadow-xs border border-white/15 flex items-center justify-between gap-2 overflow-hidden ${solidClass}`}
+                            title={`${ev.title} (${formatIstTime(ev.startTime)} - ${formatIstTime(ev.endTime)})`}
+                          >
+                            <div className="flex items-center gap-1.5 truncate">
+                              {ev.startedPreviousDay && (
+                                <span className="text-[9px] font-black bg-black/30 px-1 py-0.5 rounded shrink-0">
+                                  ← Started Yesterday
+                                </span>
+                              )}
+                              <span className="text-[11px] font-bold truncate leading-none">
+                                {ev.title}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1 text-[10px] font-bold shrink-0 opacity-95">
+                              <span>{formatIstTime(ev.startTime)}</span>
+                              {ev.continuesNextDay && (
+                                <span className="text-[9px] font-black bg-black/30 px-1 py-0.5 rounded ml-1">
+                                  Continues Tomorrow →
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Nearby Events Section (+/- 3 days) */}
+              {nearbyEvents.length > 0 && (
+                <div className="calendar-glass-card rounded-3xl p-6 sm:p-7 border border-line bg-card/75 space-y-4">
+                  <div className="flex items-center justify-between pb-2 border-b border-line/60">
+                    <h3 className="text-sm font-black text-ink uppercase tracking-wider flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-accent" />
+                      <span>Nearby Campus Events (±3 Days)</span>
+                    </h3>
+                    <span className="text-xs text-muted font-bold">
+                      {nearbyEvents.length} nearby
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                    {nearbyEvents.slice(0, 6).map((ev) => {
+                      const id = (ev.id || ev._id)?.toString();
+                      const isReg = id && registeredIds?.has(id);
+                      const catTheme = getCategoryTheme(ev.category);
+                      const relLabel = ev.diffDays === 1
+                        ? "TOMORROW"
+                        : ev.diffDays === -1
+                        ? "YESTERDAY"
+                        : ev.diffDays > 0
+                        ? `IN ${ev.diffDays} DAYS`
+                        : `${Math.abs(ev.diffDays)} DAYS AGO`;
+
+                      return (
+                        <div
+                          key={id || ev.title}
+                          onClick={() => {
+                            const targetM = ev.nearbyDayKey.slice(0, 7);
+                            navigate(`/student/calendar/${ev.nearbyDayKey}?month=${targetM}`);
+                          }}
+                          className="p-3.5 rounded-2xl border border-line/80 bg-card/60 hover:border-accent/40 hover:bg-card transition-all cursor-pointer shadow-xs space-y-2 group"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/25">
+                              {relLabel}
+                            </span>
+                            <span
+                              style={{ backgroundColor: `var(${catTheme.dotVar})` }}
+                              className="w-2 h-2 rounded-full inline-block shrink-0"
+                            />
+                          </div>
+
+                          <h4 className="text-xs font-bold text-ink truncate group-hover:text-accent transition-colors">
+                            {ev.title}
+                          </h4>
+
+                          <div className="flex items-center justify-between text-[10px] text-muted">
+                            <span>{formatIstTime(ev.startTime)}</span>
+                            {isReg && <span className="font-bold text-emerald-500">Registered</span>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
             </div>
           )}
         </>
@@ -418,7 +612,7 @@ export default function StudentDayPage() {
         <TicketModal event={ticketEvent} onClose={() => setTicketEvent(null)} />
       )}
 
-      {/* Event Details Modal (handles registration atomically via existing controller) */}
+      {/* Event Details Modal */}
       {selectedModalEvent && (
         <EventDetailsModal
           event={selectedModalEvent}
@@ -430,6 +624,7 @@ export default function StudentDayPage() {
           }}
         />
       )}
+
     </div>
   );
 }
