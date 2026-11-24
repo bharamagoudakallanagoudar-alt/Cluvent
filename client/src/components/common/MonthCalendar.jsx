@@ -662,11 +662,8 @@ export default function MonthCalendar({
       {activePopover && (
         <div
           role="tooltip"
-          onMouseEnter={() => {
-            if (popoverTimeoutRef.current) clearTimeout(popoverTimeoutRef.current);
-          }}
-          onMouseLeave={handleCellMouseLeave}
-          className="calendar-popover-glass fixed z-50 p-4 rounded-2xl w-72 text-left pointer-events-auto transform -translate-x-1/2 -translate-y-full -mt-2 animate-in fade-in zoom-in-95 duration-150"
+          aria-hidden="true"
+          className="calendar-popover-glass fixed z-50 p-4 rounded-2xl w-72 text-left pointer-events-none transform -translate-x-1/2 -translate-y-full -mt-2 animate-in fade-in zoom-in-95 duration-150 select-none"
           style={{ top: activePopover.top, left: activePopover.left }}
         >
           <div className="flex items-center justify-between pb-2 border-b border-line/60">

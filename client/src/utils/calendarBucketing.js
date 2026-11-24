@@ -14,6 +14,8 @@
 export const IST_TIMEZONE = "Asia/Kolkata";
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+import { formatEventSchedule } from "./dateFormatter.js";
+
 /**
  * Returns year, month (1-12), and day (1-31) in Asia/Kolkata.
  * @param {Date|string|number} dateInput
@@ -419,4 +421,64 @@ export function getNearbyEvents(allEvents = [], dateStr, dayRange = 3) {
   });
 
   return deduped.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+}
+
+/**
+ * Returns formatted event schedule as a safe string (never a bare object).
+ * Safe for direct rendering in JSX.
+ */
+export function formatEventScheduleText(event) {
+  const schedule = formatEventSchedule(event);
+  if (!schedule) return "Schedule TBA";
+  if (schedule.secondary) {
+    return `${schedule.primary} • ${schedule.secondary}`;
+  }
+  return schedule.primary || "Schedule TBA";
+}
+
+/**
+ * Resolves event metadata with comprehensive null/undefined fallback guards.
+ * Handles venue (string, object with name, or null), club (string, object with name, or null),
+ * seatsLeft, activityPoints, and scheduleText.
+ */
+export function resolveEventMeta(event) {
+  if (!event || typeof event !== "object") {
+    return {
+      venueName: "Campus Venue",
+      clubName: "BMSCE Club",
+      scheduleText: "Schedule TBA",
+      hasSeats: false,
+      seatsLeft: null,
+      isFull: false,
+      activityPoints: 0,
+    };
+  }
+
+  const venueName =
+    event.venueName ||
+    event.venue ||
+    (typeof event.venueId === "object" && event.venueId ? event.venueId.name : null) ||
+    "Campus Venue";
+
+  const clubName =
+    event.clubName ||
+    event.club ||
+    (typeof event.clubId === "object" && event.clubId ? event.clubId.name : null) ||
+    "BMSCE Club";
+
+  const scheduleText = formatEventScheduleText(event);
+
+  const hasSeats = typeof event.seatsLeft === "number";
+  const isFull = hasSeats && event.seatsLeft <= 0;
+  const activityPoints = typeof event.activityPoints === "number" ? event.activityPoints : 0;
+
+  return {
+    venueName,
+    clubName,
+    scheduleText,
+    hasSeats,
+    seatsLeft: event.seatsLeft,
+    isFull,
+    activityPoints,
+  };
 }

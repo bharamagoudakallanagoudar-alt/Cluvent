@@ -21,6 +21,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 
 // Route Guard
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
+import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 
 export default function App() {
   return (
@@ -66,7 +67,9 @@ export default function App() {
                   path="/student"
                   element={
                     <ProtectedRoute allowedRoles={["student"]}>
-                      <StudentDashboard />
+                      <ErrorBoundary>
+                        <StudentDashboard />
+                      </ErrorBoundary>
                     </ProtectedRoute>
                   }
                 />
@@ -74,7 +77,9 @@ export default function App() {
                   path="/student/calendar/:date"
                   element={
                     <ProtectedRoute allowedRoles={["student"]}>
-                      <StudentDayPage />
+                      <ErrorBoundary>
+                        <StudentDayPage />
+                      </ErrorBoundary>
                     </ProtectedRoute>
                   }
                 />

@@ -14,6 +14,8 @@ import {
   computeTimelineRange,
   processDayTimelineEvents,
   getNearbyEvents,
+  resolveEventMeta,
+  formatEventScheduleText,
 } from "./calendarBucketing.js";
 
 test("WEEKDAYS - starts on Sunday", () => {
@@ -221,4 +223,97 @@ test("getNearbyEvents - filters events within +/- 3 days excluding target date",
   assert.ok(ids.includes("e3"));
   assert.ok(!ids.includes("e2"), "Target day event should be excluded");
   assert.ok(!ids.includes("e4"), "Out of range event should be excluded");
+});
+
+test("formatEventScheduleText - formats schedule as a safe string without bare objects", () => {
+  // Same day event
+  const sameDay = {
+    startTime: "2026-11-12T04:30:00.000Z", // 10:00 AM IST
+    endTime: "2026-11-12T07:30:00.000Z",   // 01:00 PM IST
+  };
+  const textSameDay = formatEventScheduleText(sameDay);
+  assert.equal(typeof textSameDay, "string");
+  assert.ok(textSameDay.includes("12 Nov"));
+  assert.ok(textSameDay.includes("10:00 am - 01:00 pm"));
+
+  // Overnight / multi-day event
+  const multiDay = {
+    startTime: "2026-11-15T03:30:00.000Z", // Nov 15 09:00 AM IST
+    endTime: "2026-11-16T03:30:00.000Z",   // Nov 16 09:00 AM IST
+  };
+  const textMultiDay = formatEventScheduleText(multiDay);
+  assert.equal(typeof textMultiDay, "string");
+  assert.ok(textMultiDay.includes("ends"));
+
+  // Missing endTime
+  const noEnd = {
+    startTime: "2026-11-20T04:30:00.000Z",
+  };
+  const textNoEnd = formatEventScheduleText(noEnd);
+  assert.equal(typeof textNoEnd, "string");
+  assert.ok(textNoEnd.includes("10:00 am"));
+
+  // Null / undefined / invalid
+  assert.equal(formatEventScheduleText(null), "Date TBA • Time TBA");
+  assert.equal(formatEventScheduleText({}), "Upcoming • Time TBA");
+});
+
+test("resolveEventMeta - null-safe handling of venue, club, endTime, seats, points", () => {
+  // 1. Populated venueId and clubId objects
+  const eventWithObjects = {
+    title: "AI Workshop",
+    venueId: { name: "Audi 2 Ground Floor" },
+    clubId: { name: "Developer Club" },
+    startTime: "2026-11-12T04:30:00.000Z",
+    endTime: "2026-11-12T07:30:00.000Z",
+    seatsLeft: 10,
+    activityPoints: 5,
+  };
+  const meta1 = resolveEventMeta(eventWithObjects);
+  assert.equal(meta1.venueName, "Audi 2 Ground Floor");
+  assert.equal(meta1.clubName, "Developer Club");
+  assert.equal(meta1.hasSeats, true);
+  assert.equal(meta1.isFull, false);
+  assert.equal(meta1.activityPoints, 5);
+  assert.equal(typeof meta1.scheduleText, "string");
+
+  // 2. String venue, string club, full event (0 seats)
+  const eventWithStrings = {
+    title: "Badminton Open",
+    venue: "Indoor Stadium",
+    club: "Sports Club",
+    startTime: "2026-11-12T04:30:00.000Z",
+    seatsLeft: 0,
+    activityPoints: "not-a-number",
+  };
+  const meta2 = resolveEventMeta(eventWithStrings);
+  assert.equal(meta2.venueName, "Indoor Stadium");
+  assert.equal(meta2.clubName, "Sports Club");
+  assert.equal(meta2.hasSeats, true);
+  assert.equal(meta2.isFull, true);
+  assert.equal(meta2.activityPoints, 0, "Non-number activity points should fall back to 0");
+
+  // 3. Null venue, null club, missing endTime, open enrollment
+  const eventNulls = {
+    title: "Open Hack Space",
+    venueId: null,
+    venueName: null,
+    clubId: null,
+    clubName: null,
+    startTime: "2026-11-12T04:30:00.000Z",
+    endTime: null,
+    seatsLeft: undefined,
+  };
+  const meta3 = resolveEventMeta(eventNulls);
+  assert.equal(meta3.venueName, "Campus Venue", "Should fall back to Campus Venue");
+  assert.equal(meta3.clubName, "BMSCE Club", "Should fall back to BMSCE Club");
+  assert.equal(meta3.hasSeats, false);
+  assert.equal(meta3.isFull, false);
+
+  // 4. Null / undefined event
+  const metaNull = resolveEventMeta(null);
+  assert.equal(metaNull.venueName, "Campus Venue");
+  assert.equal(metaNull.clubName, "BMSCE Club");
+  assert.equal(metaNull.scheduleText, "Schedule TBA");
+  assert.equal(metaNull.hasSeats, false);
 });

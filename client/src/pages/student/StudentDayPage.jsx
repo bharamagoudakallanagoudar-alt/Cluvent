@@ -30,8 +30,8 @@ import {
   getNearbyEvents,
   formatIstTime,
   getIstRelativeDayLabel,
+  resolveEventMeta,
 } from "../../utils/calendarBucketing.js";
-import { formatEventSchedule } from "../../utils/dateFormatter.js";
 import {
   getCategoryTheme,
   getCategorySolidClass,
@@ -347,14 +347,16 @@ export default function StudentDayPage() {
                 {dayEvents.map((event) => {
                   const eventId = (event.id || event._id)?.toString();
                   const isRegistered = Boolean(eventId && registeredIds?.has(eventId));
-                  const schedule = formatEventSchedule(event);
-                  const venueName = event.venueName || event.venueId?.name || "Campus Venue";
-                  const clubName = event.clubName || event.clubId?.name || "BMSCE Club";
+                  const {
+                    venueName,
+                    clubName,
+                    scheduleText,
+                    hasSeats,
+                    isFull,
+                    activityPoints,
+                  } = resolveEventMeta(event);
                   const categoryClass = getCategorySolidClass(event.category);
                   const theme = getCategoryTheme(event.category);
-
-                  const hasSeats = typeof event.seatsLeft === "number";
-                  const isFull = hasSeats && event.seatsLeft <= 0;
                   const relCountdown = getIstRelativeDayLabel(date, new Date());
 
                   const hasValidPoster =
@@ -364,13 +366,17 @@ export default function StudentDayPage() {
 
                   return (
                     <article
-                      key={eventId}
+                      key={eventId || event.title}
                       className="calendar-glass-card rounded-3xl p-6 sm:p-7 border border-line bg-card/85 flex flex-col md:flex-row gap-6 hover:border-accent/40 transition-all shadow-md relative overflow-hidden"
                     >
                       {/* Category Gradient Top Accent Banner */}
                       <div
                         aria-hidden="true"
-                        style={{ backgroundColor: `var(${theme.dotVar})` }}
+                        style={{
+                          backgroundColor: theme.dotVar?.startsWith("var(")
+                            ? theme.dotVar
+                            : `var(${theme.dotVar})`,
+                        }}
                         className="absolute inset-x-0 top-0 h-1.5 opacity-80"
                       />
 
@@ -379,7 +385,7 @@ export default function StudentDayPage() {
                         <div className="w-full md:w-44 h-44 rounded-2xl overflow-hidden shrink-0 border border-line/80 bg-black/5 dark:bg-white/5">
                           <img
                             src={event.posterUrl}
-                            alt={event.title}
+                            alt={event.title || "Event poster"}
                             className="w-full h-full object-cover"
                             loading="lazy"
                           />
@@ -407,9 +413,9 @@ export default function StudentDayPage() {
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-line/60 text-ink border border-line/60">
                               {relCountdown}
                             </span>
-                            {event.activityPoints > 0 && (
+                            {activityPoints > 0 && (
                               <span className="font-extrabold text-xs text-accent">
-                                +{event.activityPoints} pts
+                                +{activityPoints} pts
                               </span>
                             )}
                           </div>
@@ -417,14 +423,14 @@ export default function StudentDayPage() {
 
                         {/* Title */}
                         <h2 className="text-xl sm:text-2xl font-black text-ink leading-snug tracking-tight">
-                          {event.title}
+                          {event.title || "Untitled Event"}
                         </h2>
 
                         {/* Info Grid: Time IST, Venue, Date, Status */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-muted pt-1">
                           <div className="flex items-center gap-2">
                             <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
-                            <span className="font-medium text-ink/90">{schedule}</span>
+                            <span className="font-medium text-ink/90">{scheduleText}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <MapPin className="w-3.5 h-3.5 text-accent shrink-0" />
@@ -582,7 +588,11 @@ export default function StudentDayPage() {
                               {relLabel}
                             </span>
                             <span
-                              style={{ backgroundColor: `var(${catTheme.dotVar})` }}
+                              style={{
+                                backgroundColor: catTheme.dotVar?.startsWith("var(")
+                                  ? catTheme.dotVar
+                                  : `var(${catTheme.dotVar})`,
+                              }}
                               className="w-2 h-2 rounded-full inline-block shrink-0"
                             />
                           </div>
