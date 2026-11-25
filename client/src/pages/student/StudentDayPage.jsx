@@ -252,14 +252,26 @@ export default function StudentDayPage() {
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-center">
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-line/60 text-ink tabular-nums border border-line/60">
-              {dayEvents.length} {dayEvents.length === 1 ? "event" : "events"} on this day
-            </span>
-            {userDayRegistered > 0 && (
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-accent/15 text-accent border border-accent/30 flex items-center gap-1">
-                <Check className="w-3 h-3 stroke-[3]" />
-                <span>{userDayRegistered} registered by you</span>
+            {loading && dayEvents.length === 0 ? (
+              <span
+                data-testid="day-badge-loading"
+                className="px-3 py-1 rounded-full text-xs font-semibold bg-line/40 text-muted animate-pulse flex items-center gap-1.5 border border-line/50"
+              >
+                <Loader2 className="w-3 h-3 animate-spin text-accent" />
+                <span>Loading schedule...</span>
               </span>
+            ) : (
+              <>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-line/60 text-ink tabular-nums border border-line/60">
+                  {dayEvents.length} {dayEvents.length === 1 ? "event" : "events"} on this day
+                </span>
+                {userDayRegistered > 0 && (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-accent/15 text-accent border border-accent/30 flex items-center gap-1">
+                    <Check className="w-3 h-3 stroke-[3]" />
+                    <span>{userDayRegistered} registered by you</span>
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -273,11 +285,23 @@ export default function StudentDayPage() {
         </div>
       )}
 
-      {/* Loading State */}
-      {loading && (
-        <div className="py-16 text-center space-y-3 relative z-10">
-          <Loader2 className="w-8 h-8 text-accent animate-spin mx-auto" />
-          <p className="text-xs text-muted font-medium">Loading schedule for {date}…</p>
+      {/* Loading State: Timeline Skeleton */}
+      {loading && dayEvents.length === 0 && (
+        <div
+          data-testid="day-loading-skeleton"
+          className="calendar-glass-card rounded-3xl p-6 sm:p-8 space-y-6 border border-line bg-card/60 relative z-10 animate-pulse"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-line/50 shrink-0" />
+            <div className="space-y-2 flex-1">
+              <div className="h-4 w-44 rounded bg-line/60" />
+              <div className="h-3 w-28 rounded bg-line/40" />
+            </div>
+          </div>
+          <div className="space-y-3 pt-2">
+            <div className="h-24 rounded-2xl bg-line/25 border border-line/40" />
+            <div className="h-24 rounded-2xl bg-line/25 border border-line/40" />
+          </div>
         </div>
       )}
 

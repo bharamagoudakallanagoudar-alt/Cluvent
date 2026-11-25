@@ -230,8 +230,17 @@ export default function MonthCalendar({
               </span>
               <span className="text-muted text-xs">•</span>
               <span className="text-xs text-muted font-semibold tabular-nums">
-                {uniqueTotal} {uniqueTotal === 1 ? "event" : "events"} this month
-                {uniqueRegistered > 0 && ` · ${uniqueRegistered} registered by you`}
+                {loading && uniqueTotal === 0 ? (
+                  <span className="inline-flex items-center gap-1.5 text-muted animate-pulse font-normal">
+                    <Loader2 className="w-3 h-3 animate-spin text-accent" />
+                    <span>Loading events...</span>
+                  </span>
+                ) : (
+                  <>
+                    {uniqueTotal} {uniqueTotal === 1 ? "event" : "events"} this month
+                    {uniqueRegistered > 0 && ` · ${uniqueRegistered} registered by you`}
+                  </>
+                )}
               </span>
             </div>
             <h2
@@ -314,11 +323,17 @@ export default function MonthCalendar({
 
       {/* Error state with retry */}
       {error && !loading && (
-        <div className="mt-4 p-6 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-center space-y-2">
+        <div
+          data-testid="calendar-error-card"
+          className="mt-4 p-6 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-center space-y-2"
+        >
           <AlertCircle className="w-6 h-6 text-rose-500 mx-auto" />
-          <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{error}</p>
+          <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+            {error.includes("Failed to load") ? "Couldn't load events. Please retry." : error}
+          </p>
           <button
             type="button"
+            data-testid="calendar-retry-btn"
             onClick={onRetry}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent text-white text-xs font-semibold hover:opacity-95 shadow transition-all focus-visible:outline-2 focus-visible:outline-accent"
           >
@@ -363,12 +378,6 @@ export default function MonthCalendar({
                 : ""
             }`}
           >
-            {loading && (
-              <div className="absolute inset-0 z-20 bg-card/90 rounded-2xl flex items-center justify-center">
-                <Loader2 className="w-8 h-8 text-accent animate-spin" />
-              </div>
-            )}
-
             {cells.map((cell, index) => {
               const isToday = cell.isToday;
               const isCurrentMonth = cell.isCurrentMonth;
@@ -451,6 +460,13 @@ export default function MonthCalendar({
                   {/* Event Chips / Dots */}
                   <div className="w-full mt-1">
                     
+                    {/* Loading Shimmer when month is fetching and day has no cached events */}
+                    {loading && dayEvents.length === 0 && (
+                      <div className="w-full mt-1.5 space-y-1">
+                        <div className="h-1.5 w-3/4 max-w-[48px] rounded-full bg-line/60 animate-pulse" />
+                      </div>
+                    )}
+
                     {/* Desktop View (>= lg): Solid Color Chips */}
                     <div className="hidden lg:flex flex-col gap-1 w-full overflow-hidden">
                       {dayEvents.length === 1 && (

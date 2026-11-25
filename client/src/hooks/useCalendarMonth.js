@@ -34,21 +34,26 @@ export function useCalendarMonth(initialMonth) {
   const [error, setError] = useState(null);
   const [slideDirection, setSlideDirection] = useState("none"); // "left" | "right" | "none"
   const [animKey, setAnimKey] = useState(0);
-  const [prefetchedEvents, setPrefetchedEvents] = useState([]);
+  const [cacheVersion, setCacheVersion] = useState(0);
 
-  // In-memory cache: Map<"YYYY-MM", { events: Array, truncated: boolean }>
+  // In-memory multi-month cache: Map<"YYYY-MM", { events: Array, truncated: boolean }>
   const cacheRef = useRef(new Map());
   const abortControllerRef = useRef(null);
   const requestIdRef = useRef(0);
+  const prevInitialMonthRef = useRef(initialMonth);
 
   useEffect(() => {
-    if (initialMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(initialMonth)) {
-      const [y, m] = initialMonth.split("-").map(Number);
-      if (isMonthInAllowedWindow(y, m) && initialMonth !== month) {
-        setMonthState(initialMonth);
+    // Only synchronize if initialMonth changed externally (e.g. browser back/forward or prop change)
+    if (initialMonth && initialMonth !== prevInitialMonthRef.current) {
+      prevInitialMonthRef.current = initialMonth;
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(initialMonth)) {
+        const [y, m] = initialMonth.split("-").map(Number);
+        if (isMonthInAllowedWindow(y, m)) {
+          setMonthState(initialMonth);
+        }
       }
     }
-  }, [initialMonth, month]);
+  }, [initialMonth]);
 
   const [year, mNum] = month.split("-").map(Number);
   const canPrev = isMonthInAllowedWindow(mNum === 1 ? year - 1 : year, mNum === 1 ? 12 : mNum - 1);
@@ -67,15 +72,14 @@ export function useCalendarMonth(initialMonth) {
     return isMonthInAllowedWindow(ny, nm) ? `${ny}-${String(nm).padStart(2, "0")}` : null;
   }, [year, mNum]);
 
-  // Silent background prefetch of adjacent months in parallel (never blocks main render)
+  // Silent background prefetch of adjacent months (never bumps requestId, populates multi-month cache)
   const prefetchAdjacent = useCallback(async (pKey, nKey) => {
     const targets = [pKey, nKey].filter(Boolean);
-    const results = [];
+    let cacheUpdated = false;
 
     await Promise.allSettled(
       targets.map(async (target) => {
         if (cacheRef.current.has(target)) {
-          results.push(...cacheRef.current.get(target).events);
           return;
         }
 
@@ -84,21 +88,27 @@ export function useCalendarMonth(initialMonth) {
           const fetched = Array.isArray(res?.data?.events) ? res.data.events : [];
           const isTrunc = Boolean(res?.data?.truncated);
           cacheRef.current.set(target, { events: fetched, truncated: isTrunc });
-          results.push(...fetched);
+          cacheUpdated = true;
         } catch {
           // Silently ignore prefetch failures (e.g. out-of-window or offline)
         }
       })
     );
 
-    setPrefetchedEvents(results);
+    if (cacheUpdated) {
+      setCacheVersion((v) => v + 1);
+    }
   }, []);
 
   const fetchMonth = useCallback(async (targetMonth, pKey, nKey) => {
     const currentRequestId = ++requestIdRef.current;
 
-    // 1. Check in-memory cache for instant render
+    // 1. Check in-memory multi-month cache for instant render
     if (cacheRef.current.has(targetMonth)) {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
       const cached = cacheRef.current.get(targetMonth);
       setEvents(cached.events);
       setTruncated(cached.truncated);
@@ -137,6 +147,7 @@ export function useCalendarMonth(initialMonth) {
         events: fetchedEvents,
         truncated: isTruncated,
       });
+      setCacheVersion((v) => v + 1);
 
       setEvents(fetchedEvents);
       setTruncated(isTruncated);
@@ -228,11 +239,22 @@ export function useCalendarMonth(initialMonth) {
 
       return updated;
     });
+    setCacheVersion((v) => v + 1);
   }, [month]);
 
-  // Combined allVisibleEvents (current month + prefetched adjacent months deduplicated)
+  // Combined allVisibleEvents (all loaded/prefetched months across multi-month cache + current events)
   const allVisibleEvents = useMemo(() => {
-    const combined = [...events, ...prefetchedEvents];
+    // Reference cacheVersion to trigger recalculation on cache additions
+    if (cacheVersion < 0) return [];
+    const combined = [];
+    for (const entry of cacheRef.current.values()) {
+      if (Array.isArray(entry.events)) {
+        combined.push(...entry.events);
+      }
+    }
+    if (Array.isArray(events)) {
+      combined.push(...events);
+    }
     const seen = new Set();
     return combined.filter((ev) => {
       const id = (ev.id || ev._id || `${ev.title}-${ev.startTime}`)?.toString();
@@ -240,7 +262,7 @@ export function useCalendarMonth(initialMonth) {
       seen.add(id);
       return true;
     });
-  }, [events, prefetchedEvents]);
+  }, [events, cacheVersion]);
 
   return {
     month,
