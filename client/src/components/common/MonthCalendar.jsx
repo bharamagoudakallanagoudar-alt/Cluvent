@@ -373,16 +373,17 @@ export default function MonthCalendar({
               const isToday = cell.isToday;
               const isCurrentMonth = cell.isCurrentMonth;
               const dayEvents = dayBuckets[cell.dateStr] || [];
-              const isWeekend = index % 7 === 0 || index % 7 === 6;
 
               const registeredCount = dayEvents.filter((ev) => {
                 const id = (ev.id || ev._id)?.toString();
                 return id && registeredIds?.has(id);
               }).length;
 
-              const hasDensityTint = isCurrentMonth && dayEvents.length >= 3;
               const hasEvents = dayEvents.length > 0;
               const isFocused = index === activeCellIndex;
+              const primaryCategory = dayEvents[0]?.category;
+              const primaryTheme = getCategoryTheme(primaryCategory);
+              const cbVar = resolveCategoryDotVar(primaryTheme);
 
               const labelParts = [`${cell.dateStr}`];
               if (isToday) labelParts.push("Today");
@@ -393,6 +394,20 @@ export default function MonthCalendar({
                 if (registeredCount > 0) labelParts.push(`${registeredCount} registered`);
               }
               const ariaLabel = labelParts.join(", ");
+
+              let cellVariantClass = "";
+              if (!isCurrentMonth) {
+                cellVariantClass = hasEvents
+                  ? "calendar-tile-out calendar-tile-out-events"
+                  : "calendar-tile-out";
+              } else if (hasEvents) {
+                cellVariantClass = "calendar-tile-events shadow-xs";
+              } else {
+                cellVariantClass = "calendar-tile-empty";
+              }
+              if (isToday) {
+                cellVariantClass += " calendar-tile-today";
+              }
 
               return (
                 <button
@@ -408,41 +423,25 @@ export default function MonthCalendar({
                   onMouseLeave={handleCellMouseLeave}
                   onFocus={(e) => handleCellFocus(e, cell, dayEvents)}
                   onBlur={handleCellBlur}
-                  style={{ "--cell-idx": index }}
-                  className={`calendar-cell calendar-cell-wave min-h-[68px] sm:min-h-[86px] lg:min-h-[102px] p-1.5 sm:p-2 rounded-2xl flex flex-col justify-between border text-left relative focus-visible:outline-2 focus-visible:outline-accent ${
-                    isToday
-                      ? "border-accent ring-2 ring-accent/30 bg-card/90 shadow-sm"
-                      : hasDensityTint
-                      ? "border-accent/30 bg-accent/10 dark:bg-accent/15 hover:border-accent/40"
-                      : isCurrentMonth
-                      ? hasEvents
-                        ? "border-line/90 bg-white/95 dark:bg-card/85 hover:border-accent/40 text-ink shadow-xs"
-                        : isWeekend
-                        ? "border-line/60 bg-white/70 dark:bg-card/40 hover:border-accent/30 text-ink"
-                        : "border-line/75 bg-white/80 dark:bg-card/60 hover:border-accent/30 text-ink"
-                      : hasEvents
-                      ? "border-dashed border-accent/40 bg-line/25 dark:bg-white/[0.04] opacity-80 text-muted hover:opacity-100 hover:border-accent"
-                      : "border-dashed border-line/50 bg-line/15 dark:bg-transparent opacity-40 text-muted hover:opacity-70"
-                  }`}
+                  style={{ "--cell-idx": index, "--cb": cbVar }}
+                  className={`calendar-cell calendar-cell-wave min-h-[68px] sm:min-h-[86px] lg:min-h-[102px] p-1.5 sm:p-2 rounded-2xl flex flex-col justify-between text-left relative focus-visible:outline-2 focus-visible:outline-accent ${cellVariantClass}`}
                 >
                   {/* Cell Top Row: Day Number + Registered (✓) Badge */}
                   <div className="flex items-center justify-between w-full">
-                    <span
-                      className={`tabular-nums leading-none ${
-                        isToday
-                          ? "calendar-today-badge px-1.5 py-0.5 rounded-full bg-accent text-white font-black text-[11px] sm:text-xs shadow-xs"
-                          : isCurrentMonth
-                          ? "text-xs sm:text-sm font-bold text-ink"
-                          : "text-xs font-medium text-muted"
-                      }`}
-                    >
-                      {cell.dayNumber}
-                    </span>
+                    {isToday ? (
+                      <span className="today-day-circle tabular-nums leading-none">
+                        {cell.dayNumber}
+                      </span>
+                    ) : (
+                      <span className="tile-day-num text-xs sm:text-sm font-bold tabular-nums leading-none">
+                        {cell.dayNumber}
+                      </span>
+                    )}
 
                     {registeredCount > 0 && (
                       <span
                         title="Registered event on this day"
-                        className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-accent text-white font-black text-[9px] shadow-xs"
+                        className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-accent text-onaccent font-black text-[9px] shadow-xs shrink-0"
                       >
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </span>
@@ -536,12 +535,12 @@ export default function MonthCalendar({
           </div>
 
           {/* Legend: 7 Solid Categories + Registered Mark */}
-          <div className="flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-6 gap-y-2 pt-4 border-t border-line/60 text-[11px] text-muted mt-4">
+          <div className="flex flex-wrap items-center justify-start sm:justify-center gap-x-3 sm:gap-x-5 gap-y-2 pt-4 border-t border-line/60 text-[11px] text-muted mt-4">
             {ALL_CATEGORIES.map((cat) => {
               const theme = getCategoryTheme(cat);
               const dotBg = resolveCategoryDotVar(theme);
               return (
-                <div key={cat} className="flex items-center gap-1.5">
+                <div key={cat} className="flex items-center gap-1.5 shrink-0">
                   <span
                     style={{ backgroundColor: dotBg }}
                     className="w-3 h-3 rounded-full inline-block shrink-0 shadow-xs ring-1 ring-black/10 dark:ring-white/20"
@@ -550,8 +549,8 @@ export default function MonthCalendar({
                 </div>
               );
             })}
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-accent text-white font-black text-[9px] shadow-xs">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-accent text-onaccent font-black text-[9px] shadow-xs">
                 <Check className="w-2 h-2 stroke-[3]" />
               </span>
               <span className="font-bold text-accent">Registered</span>

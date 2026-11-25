@@ -435,6 +435,94 @@ body,
   transform: translateY(0);
 }
 
+/* 1. Empty in-month tile */
+.calendar-tile-empty {
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.calendar-tile-empty .tile-day-num {
+  color: var(--muted);
+}
+
+.calendar-tile-empty:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+
+/* 2. Tile with events */
+.calendar-tile-events {
+  background-color: color-mix(in srgb, var(--cb, var(--accent)) 12%, #FFFFFF);
+  border: 1px solid color-mix(in srgb, var(--cb, var(--accent)) 30%, transparent);
+}
+
+.calendar-tile-events .tile-day-num {
+  color: var(--ink);
+}
+
+.calendar-tile-events:hover {
+  border-color: color-mix(in srgb, var(--cb, var(--accent)) 55%, transparent);
+}
+
+[data-theme="dark"] .calendar-tile-events {
+  background-color: color-mix(in srgb, var(--cb, var(--accent)) 16%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--cb, var(--accent)) 35%, transparent);
+}
+
+[data-theme="dark"] .calendar-tile-events:hover {
+  border-color: color-mix(in srgb, var(--cb, var(--accent)) 65%, transparent);
+}
+
+/* 3. Out-of-month tile */
+.calendar-tile-out {
+  background-color: transparent !important;
+  border: 1px dashed var(--line);
+  opacity: 0.45;
+}
+
+.calendar-tile-out .tile-day-num {
+  color: var(--faint);
+}
+
+.calendar-tile-out.calendar-tile-out-events {
+  border-color: color-mix(in srgb, var(--cb, var(--accent)) 40%, transparent);
+  opacity: 0.75;
+}
+
+/* 4. Today tile: accent ring + ripple */
+.calendar-tile-today {
+  border: 1.5px solid var(--accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+  animation: today-tile-ripple 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes today-tile-ripple {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* Today number filled circle */
+.today-day-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background-color: var(--accent);
+  color: var(--onaccent);
+  font-weight: 800;
+  font-size: 0.75rem;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
 /* Today Ripple Pulse Keyframe */
 @keyframes today-ripple {
   0% {
