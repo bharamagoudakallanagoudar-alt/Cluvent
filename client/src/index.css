@@ -4,25 +4,31 @@
 @import "@fontsource/sora/700.css";
 @import "./styles/brand.css";
 
-@import "tailwindcss/base";
-@import "tailwindcss/components";
-@import "tailwindcss/utilities";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 :root,
 [data-theme="light"] {
   /* Surface hierarchy: 3 clear levels */
-  --bg: #F4F6F8;                      /* Level 1: Canvas base */
-  --card-bg: rgba(255, 255, 255, 0.78); /* Level 2: Surface card */
-  --card-border: #DCE1E8;
-  --raised-bg: rgba(255, 255, 255, 0.94); /* Level 3: Raised / Dialog */
+  --bg: #E9EEFF;                      /* Level 1: Canvas base */
+  --surface: #FFFFFF;
+  --card-bg: #FFFFFF;                 /* Level 2: Surface card */
+  --card-border: rgba(30, 40, 110, 0.13);
+  --line: rgba(30, 40, 110, 0.13);
+  --raised-bg: #F4F6FB;               /* Level 3: Raised / Dialog */
+  --raised: #F4F6FB;
 
   /* Brand Typography & Lines */
-  --ink: #0F1B2D;
-  --muted: #5B6778;
-  --line: #DCE1E8;
+  --ink: #0E1433;
+  --muted: #4A5482;
+  --faint: #7A84AD;
 
   /* Accent & Secondary Supporting Tints */
   --accent: #2D5BFF;
+  --onaccent: #FFFFFF;
+  --panel: #F2F4FF;
+  --shadow: rgba(30, 50, 140, 0.2);
   --tint-violet: #6366F1;
   --tint-violet-subtle: rgba(99, 102, 241, 0.10);
   --tint-violet-border: rgba(99, 102, 241, 0.22);
@@ -30,157 +36,169 @@
   --tint-teal-subtle: rgba(13, 148, 136, 0.10);
   --tint-teal-border: rgba(13, 148, 136, 0.22);
 
-  /* Glass tokens */
-  --glass-bg: rgba(244, 246, 248, 0.45);
-  --glass-border: rgba(255, 255, 255, 0.65);
-  --glass-sheen: inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  /* Glass tokens (fallback solid compatibility) */
+  --glass-bg: #FFFFFF;
+  --glass-border: rgba(30, 40, 110, 0.13);
+  --glass-sheen: none;
 
   /* Hero Panel Edge & Sheen */
-  --hero-glass-bg: rgba(255, 255, 255, 0.65);
-  --hero-border: rgba(220, 225, 232, 0.85);
-  --hero-border-top: rgba(255, 255, 255, 1);
-  --hero-sheen: inset 0 1px 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 0 rgba(15, 27, 45, 0.03);
+  --hero-glass-bg: #FFFFFF;
+  --hero-border: rgba(30, 40, 110, 0.13);
+  --hero-border-top: rgba(30, 40, 110, 0.20);
+  --hero-sheen: none;
 
-  /* Category Chip & Swatch Tokens (7 canonical categories) */
+  /* Category Chip & Swatch Tokens (7 canonical categories - Light Mode) */
+  --cat-tech-dot: #2563EB;
+  --cat-workshop-dot: #0D9488;
+  --cat-hackathon-dot: #7C3AED;
+  --cat-cultural-dot: #E11D48;
+  --cat-sports-dot: #EA580C;
+  --cat-social-dot: #16A34A;
+  --cat-general-dot: #64748B;
+
   --cat-tech-bg: rgba(37, 99, 235, 0.10);
   --cat-tech-text: #1D4ED8;
   --cat-tech-border: rgba(37, 99, 235, 0.28);
-  --cat-tech-dot: #2563EB;
 
   --cat-workshop-bg: rgba(13, 148, 136, 0.10);
   --cat-workshop-text: #0F766E;
   --cat-workshop-border: rgba(13, 148, 136, 0.28);
-  --cat-workshop-dot: #0D9488;
 
   --cat-hackathon-bg: rgba(124, 58, 237, 0.10);
   --cat-hackathon-text: #6D28D9;
   --cat-hackathon-border: rgba(124, 58, 237, 0.28);
-  --cat-hackathon-dot: #7C3AED;
 
   --cat-cultural-bg: rgba(225, 29, 72, 0.10);
   --cat-cultural-text: #BE123C;
   --cat-cultural-border: rgba(225, 29, 72, 0.28);
-  --cat-cultural-dot: #E11D48;
 
-  --cat-sports-bg: rgba(22, 163, 74, 0.10);
-  --cat-sports-text: #15803D;
-  --cat-sports-border: rgba(22, 163, 74, 0.28);
-  --cat-sports-dot: #16A34A;
+  --cat-sports-bg: rgba(234, 88, 12, 0.10);
+  --cat-sports-text: #C2410C;
+  --cat-sports-border: rgba(234, 88, 12, 0.28);
 
-  --cat-social-bg: rgba(217, 119, 6, 0.10);
-  --cat-social-text: #B45309;
-  --cat-social-border: rgba(217, 119, 6, 0.28);
-  --cat-social-dot: #D97706;
+  --cat-social-bg: rgba(22, 163, 74, 0.10);
+  --cat-social-text: #15803D;
+  --cat-social-border: rgba(22, 163, 74, 0.28);
 
   --cat-general-bg: rgba(71, 85, 105, 0.10);
   --cat-general-text: #334155;
   --cat-general-border: rgba(71, 85, 105, 0.25);
-  --cat-general-dot: #64748B;
 
   --cat-other-bg: var(--cat-general-bg);
   --cat-other-text: var(--cat-general-text);
   --cat-other-border: var(--cat-general-border);
   --cat-other-dot: var(--cat-general-dot);
 
-  /* Background Grid & Gradient Blends */
-  --bg-radial-accent: rgba(45, 91, 255, 0.07);
-  --bg-radial-violet: rgba(99, 102, 241, 0.06);
-  --bg-radial-teal: rgba(13, 148, 136, 0.04);
-  --bg-grid: rgba(15, 27, 45, 0.025);
+  /* Aurora Static Glows & Background Grid */
+  --aurora-tl: rgba(45, 91, 255, 0.20);
+  --aurora-br: rgba(124, 58, 237, 0.16);
+  --bg-radial-accent: var(--aurora-tl);
+  --bg-radial-violet: var(--aurora-br);
+  --bg-radial-teal: transparent;
+  --bg-grid: rgba(30, 40, 110, 0.03);
   --tile-tint-opacity: 0.08;
 }
 
 [data-theme="dark"] {
   /* Surface hierarchy: 3 clear levels (lifting from dark background) */
-  --bg: #0A0E15;                      /* Level 1: Deep canvas */
-  --card-bg: #121824;                 /* Level 2: Lifted surface card */
-  --card-border: #232C3B;
-  --raised-bg: #171E2E;               /* Level 3: Raised modal / floating popover */
+  --bg: #070B1A;                      /* Level 1: Deep canvas */
+  --surface: #0F1630;
+  --card-bg: #0F1630;                 /* Level 2: Lifted surface card */
+  --card-border: rgba(150, 165, 255, 0.16);
+  --line: rgba(150, 165, 255, 0.16);
+  --raised-bg: #141C3A;               /* Level 3: Raised modal / floating popover */
+  --raised: #141C3A;
 
   /* Brand Typography & Lines */
-  --ink: #EEF1F6;
-  --muted: #93A0B3;
-  --line: #232C3B;
+  --ink: #F2F5FF;
+  --muted: #A9B2D6;
+  --faint: #7480A6;
 
   /* Accent & Secondary Supporting Tints */
-  --accent: #6C8CFF;
-  --tint-violet: #818CF8;
-  --tint-violet-subtle: rgba(129, 140, 248, 0.14);
-  --tint-violet-border: rgba(129, 140, 248, 0.28);
+  --accent: #8FA8FF;
+  --onaccent: #0B1020;
+  --panel: rgba(255, 255, 255, 0.05);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --tint-violet: #A78BFA;
+  --tint-violet-subtle: rgba(167, 139, 250, 0.14);
+  --tint-violet-border: rgba(167, 139, 250, 0.28);
   --tint-teal: #2DD4BF;
   --tint-teal-subtle: rgba(45, 212, 191, 0.14);
   --tint-teal-border: rgba(45, 212, 191, 0.28);
 
-  /* Glass tokens */
-  --glass-bg: rgba(10, 14, 21, 0.40);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-sheen: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  /* Glass tokens (fallback solid compatibility) */
+  --glass-bg: #0F1630;
+  --glass-border: rgba(150, 165, 255, 0.16);
+  --glass-sheen: none;
 
   /* Hero Panel Edge & Sheen */
-  --hero-glass-bg: rgba(18, 24, 36, 0.60);
-  --hero-border: rgba(35, 44, 59, 0.85);
-  --hero-border-top: rgba(255, 255, 255, 0.24);
-  --hero-sheen: inset 0 1px 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 0 rgba(255, 255, 255, 0.04);
+  --hero-glass-bg: #0F1630;
+  --hero-border: rgba(150, 165, 255, 0.16);
+  --hero-border-top: rgba(150, 165, 255, 0.28);
+  --hero-sheen: none;
 
   /* Category Chip Tint Pairs (Dark Mode) */
+  --cat-tech-dot: #60A5FA;
+  --cat-workshop-dot: #2DD4BF;
+  --cat-hackathon-dot: #A78BFA;
+  --cat-cultural-dot: #FB7185;
+  --cat-sports-dot: #FB923C;
+  --cat-social-dot: #4ADE80;
+  --cat-general-dot: #94A3B8;
+
   --cat-tech-bg: rgba(96, 165, 250, 0.16);
   --cat-tech-text: #BFDBFE;
   --cat-tech-border: rgba(96, 165, 250, 0.35);
-  --cat-tech-dot: #60A5FA;
 
   --cat-workshop-bg: rgba(45, 212, 191, 0.16);
   --cat-workshop-text: #99F6E4;
   --cat-workshop-border: rgba(45, 212, 191, 0.35);
-  --cat-workshop-dot: #2DD4BF;
 
   --cat-hackathon-bg: rgba(167, 139, 250, 0.18);
   --cat-hackathon-text: #DDD6FE;
   --cat-hackathon-border: rgba(167, 139, 250, 0.35);
-  --cat-hackathon-dot: #A78BFA;
 
   --cat-cultural-bg: rgba(251, 113, 133, 0.16);
   --cat-cultural-text: #FECDD3;
   --cat-cultural-border: rgba(251, 113, 133, 0.35);
-  --cat-cultural-dot: #FB7185;
 
-  --cat-sports-bg: rgba(74, 222, 128, 0.16);
-  --cat-sports-text: #BBF7D0;
-  --cat-sports-border: rgba(74, 222, 128, 0.35);
-  --cat-sports-dot: #4ADE80;
+  --cat-sports-bg: rgba(251, 146, 60, 0.16);
+  --cat-sports-text: #FED7AA;
+  --cat-sports-border: rgba(251, 146, 60, 0.35);
 
-  --cat-social-bg: rgba(251, 191, 36, 0.16);
-  --cat-social-text: #FDE68A;
-  --cat-social-border: rgba(251, 191, 36, 0.35);
-  --cat-social-dot: #FBBF24;
+  --cat-social-bg: rgba(74, 222, 128, 0.16);
+  --cat-social-text: #BBF7D0;
+  --cat-social-border: rgba(74, 222, 128, 0.35);
 
   --cat-general-bg: rgba(148, 163, 184, 0.14);
   --cat-general-text: #E2E8F0;
   --cat-general-border: rgba(148, 163, 184, 0.28);
-  --cat-general-dot: #94A3B8;
 
   --cat-other-bg: var(--cat-general-bg);
   --cat-other-text: var(--cat-general-text);
   --cat-other-border: var(--cat-general-border);
   --cat-other-dot: var(--cat-general-dot);
 
-  /* Background Grid & Gradient Blends */
-  --bg-radial-accent: rgba(108, 140, 255, 0.09);
-  --bg-radial-violet: rgba(129, 140, 248, 0.07);
-  --bg-radial-teal: rgba(45, 212, 191, 0.05);
-  --bg-grid: rgba(238, 241, 246, 0.025);
+  /* Aurora Static Glows & Background Grid */
+  --aurora-tl: rgba(110, 140, 255, 0.34);
+  --aurora-br: rgba(167, 139, 250, 0.28);
+  --bg-radial-accent: var(--aurora-tl);
+  --bg-radial-violet: var(--aurora-br);
+  --bg-radial-teal: transparent;
+  --bg-grid: rgba(150, 165, 255, 0.03);
+  --tile-tint-opacity: 0.16;
 }
 
 body {
   margin: 0;
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 60% 40% at 15% 5%, var(--bg-radial-accent), transparent 60%),
-    radial-gradient(ellipse 50% 50% at 85% 95%, var(--bg-radial-violet), transparent 60%),
-    radial-gradient(ellipse 40% 40% at 65% 45%, var(--bg-radial-teal), transparent 50%),
+    radial-gradient(ellipse 70% 50% at 0% 0%, var(--aurora-tl), transparent 70%),
+    radial-gradient(ellipse 70% 50% at 100% 100%, var(--aurora-br), transparent 70%),
     linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
     linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
-  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+  background-position: 0 0, 0 0, 0 0, 0 0;
   background-attachment: fixed;
   color: var(--ink);
   font-family: "Sora", system-ui, -apple-system, sans-serif;
@@ -333,22 +351,22 @@ body,
 
 /* Solid Category Chips with WCAG AA >= 4.5:1 text contrast on #FFFFFF */
 .chip-solid-technical {
-  background-color: #2563EB;
+  background-color: #1D4ED8;
   color: #FFFFFF;
 }
 
 .chip-solid-workshop {
-  background-color: #0D9488;
+  background-color: #0F766E;
   color: #FFFFFF;
 }
 
 .chip-solid-hackathon {
-  background-color: #7C3AED;
+  background-color: #6D28D9;
   color: #FFFFFF;
 }
 
 .chip-solid-cultural {
-  background-color: #E11D48;
+  background-color: #BE123C;
   color: #FFFFFF;
 }
 
@@ -365,6 +383,18 @@ body,
 .chip-solid-general {
   background-color: #475569;
   color: #FFFFFF;
+}
+
+/* Static Aurora background glow (no drift, no blur, zero filter) */
+.aurora-bg-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 65% 55% at 0% 0%, var(--aurora-tl), transparent 70%),
+    radial-gradient(ellipse 65% 55% at 100% 100%, var(--aurora-br), transparent 70%);
+  z-index: 0;
+  border-radius: inherit;
 }
 
 /* Calendar surface & showcase styling */

@@ -212,6 +212,9 @@ export default function MonthCalendar({
       aria-label="Campus Events Calendar"
       className={`calendar-glass-card rounded-3xl p-6 sm:p-8 lg:p-9 relative overflow-hidden transition-all duration-300 ${className}`}
     >
+      {/* Static Aurora Glow behind content */}
+      <div aria-hidden="true" className="aurora-bg-glow" />
+
       {/* Calendar Header */}
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-line/80">
         

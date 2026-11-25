@@ -237,7 +237,10 @@ export default function StudentDayPage() {
 
       {/* Day Header Card */}
       <div className="relative z-10 calendar-glass-card rounded-3xl p-6 sm:p-8 overflow-hidden shadow-lg">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Static Aurora Glow behind content */}
+        <div aria-hidden="true" className="aurora-bg-glow" />
+
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <span className="text-[11px] font-black uppercase tracking-widest text-accent flex items-center gap-1.5">
               <CalendarIcon className="w-3.5 h-3.5" />

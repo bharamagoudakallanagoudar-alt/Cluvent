@@ -17,6 +17,10 @@ export default {
       },
       colors: {
         bg: "var(--bg)",
+        surface: "var(--surface)",
+        panel: "var(--panel)",
+        faint: "var(--faint)",
+        onaccent: "var(--onaccent)",
         card: "var(--card-bg)",
         raised: "var(--raised-bg)",
         ink: "var(--ink)",
