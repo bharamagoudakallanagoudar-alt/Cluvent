@@ -123,3 +123,12 @@ Run these after every deployment to verify the system is healthy:
 - **JWT_SECRET rotation**: generate a new secret → update `JWT_SECRET` in the
   hosting dashboard → restart the server. All existing sessions are immediately
   invalidated; users must log in again. No database change needed.
+
+---
+
+## 8. Periodic Maintenance & Data Reconciliation
+
+- **Points Total Reconciliation**: `npm run reconcile-points` (dry-run) or `npm run reconcile-points -- --apply`
+- **Seat Counter Reconciliation (T24a)**: `npm run reconcile-registered-count` (dry-run) or `npm run reconcile-registered-count -- --apply --db=<DATABASE_NAME>`
+  - See [docs/CONCURRENCY.md](CONCURRENCY.md) for concurrency mechanics, status accounting (`registered` and `offered` hold seats), and runbook.
+
