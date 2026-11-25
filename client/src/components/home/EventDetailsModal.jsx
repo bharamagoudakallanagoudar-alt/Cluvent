@@ -323,7 +323,7 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-event-title"
@@ -528,7 +528,7 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
           </div>
 
           {/* Sticky Bottom Actions Bar */}
-          <div className="sticky bottom-0 z-10 p-4 sm:p-5 bg-raised/95 backdrop-blur-md border-t border-line shrink-0">
+          <div className="sticky bottom-0 z-10 p-4 sm:p-5 bg-raised border-t border-line shrink-0">
             {renderActionBar()}
           </div>
         </div>

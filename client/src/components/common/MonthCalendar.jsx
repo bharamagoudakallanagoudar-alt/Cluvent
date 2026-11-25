@@ -361,7 +361,7 @@ export default function MonthCalendar({
             }`}
           >
             {loading && (
-              <div className="absolute inset-0 z-20 bg-card/75 backdrop-blur-[2px] rounded-2xl flex items-center justify-center">
+              <div className="absolute inset-0 z-20 bg-card/90 rounded-2xl flex items-center justify-center">
                 <Loader2 className="w-8 h-8 text-accent animate-spin" />
               </div>
             )}

@@ -4,9 +4,9 @@
 @import "@fontsource/sora/700.css";
 @import "./styles/brand.css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
 
 :root,
 [data-theme="light"] {
@@ -199,43 +199,32 @@ body,
   display: none; /* Chrome, Safari, Opera */
 }
 
-/* Glass styling */
+/* Surface Panels: Solid surfaces with clear line border (no glassmorphism) */
 .glass-panel {
-  background-color: var(--glass-bg);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-sheen);
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.08);
 }
 
-/* Hero Panel: prominent glass edge and inner sheen */
+[data-theme="dark"] .glass-panel {
+  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* Hero Panel: solid raised card */
 .hero-glass {
-  background-color: var(--hero-glass-bg);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  border: 1px solid var(--hero-border);
-  border-top: 1px solid var(--hero-border-top);
-  box-shadow: var(--hero-sheen), 0 24px 48px -12px rgba(15, 27, 45, 0.18);
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 20px 40px -12px rgba(15, 27, 45, 0.12);
 }
 
 [data-theme="dark"] .hero-glass {
-  box-shadow: var(--hero-sheen), 0 24px 48px -12px rgba(0, 0, 0, 0.50);
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.50);
 }
 
-@supports not (backdrop-filter: blur(18px)) {
-  .glass-panel,
-  .hero-glass {
-    background-color: var(--card-bg);
-    border: 1px solid var(--line);
-  }
-}
-
-/* Near-solid modal panel (~0.92 alpha) for optimal text legibility over dark backdrop */
+/* Modal panel: solid raised surface */
 .modal-panel {
   background-color: var(--raised-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--line);
+  border: 1px solid var(--card-border);
   box-shadow: 0 25px 50px -12px rgba(15, 27, 45, 0.25);
 }
 
