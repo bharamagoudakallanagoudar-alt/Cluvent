@@ -153,6 +153,14 @@ export const register = async (req, res, next) => {
       });
     }
 
+    const [localPart] = parts;
+    if (localPart.includes("+")) {
+      return res.status(400).json({
+        success: false,
+        message: "Please use your plain college email without +",
+      });
+    }
+
     const userRole = role ? String(role).trim().toLowerCase() : "student";
     if (userRole === "admin") {
       return res.status(400).json({

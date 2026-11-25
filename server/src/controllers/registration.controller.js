@@ -243,6 +243,13 @@ export const getMyRegistrations = async (req, res, next) => {
       });
     }
 
+    const stringParams = ["status", "page", "limit"];
+    for (const p of stringParams) {
+      if (req.query[p] !== undefined && typeof req.query[p] !== "string") {
+        return res.status(400).json({ success: false, message: "Invalid query parameter format" });
+      }
+    }
+
     const filter = { userId: req.user.id };
 
     if (typeof req.query.status === "string" && req.query.status.trim() && req.query.status !== "all") {

@@ -278,6 +278,13 @@ export const suspendClubLead = async (req, res, next) => {
  */
 export const getAdminEventQueue = async (req, res, next) => {
   try {
+    const stringParams = ["status", "upcoming", "page", "limit"];
+    for (const p of stringParams) {
+      if (req.query[p] !== undefined && typeof req.query[p] !== "string") {
+        return res.status(400).json({ success: false, message: "Invalid query parameter format" });
+      }
+    }
+
     const isUpcoming = req.query.upcoming === "true";
     let statusFilter = "pending";
 

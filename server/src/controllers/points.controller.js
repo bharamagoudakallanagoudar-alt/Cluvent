@@ -19,8 +19,11 @@ import {
 export async function getActivityCategories(req, res, next) {
   try {
     const filter = { active: true };
-    if (req.query.group) {
-      filter.group = req.query.group;
+    if (req.query.group !== undefined) {
+      if (typeof req.query.group !== "string" || !req.query.group.trim()) {
+        return res.status(400).json({ success: false, message: "Invalid query parameter format" });
+      }
+      filter.group = req.query.group.trim();
     }
     const categories = await ActivityCategory.find(filter).sort({ name: 1 }).lean();
     return res.status(200).json({ success: true, data: { categories } });
@@ -341,6 +344,20 @@ export async function updateEventPointsRoster(req, res, next) {
     }));
 
     const bulkRes = await Registration.bulkWrite(bulkOps);
+
+    await AuditLog.create({
+      actorId: req.user.id || req.user._id,
+      role: req.user.role,
+      action: "UPDATE_POINTS_ROSTER",
+      targetType: "event",
+      targetId: id,
+      details: {
+        eventId: id,
+        updatedAttendeesCount: validatedUpdates.length,
+        modifiedCount: bulkRes.modifiedCount,
+        rolesAssigned: [...new Set(validatedUpdates.map((u) => u.roleKey))],
+      },
+    });
 
     return res.status(200).json({
       success: true,

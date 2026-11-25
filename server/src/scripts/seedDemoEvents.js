@@ -202,6 +202,10 @@ export async function runDemoEventsSeed({
   log = true,
   baseTime = Date.now(),
 } = {}) {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to run demo events seed script in production environment!");
+  }
+
   const uri = mongoUri || process.env.MONGO_URI;
   if (!uri) {
     throw new Error("MONGO_URI environment variable is required.");
@@ -353,6 +357,11 @@ export async function runDemoEventsSeed({
 
 // Allow direct CLI execution
 if (process.argv[1]?.endsWith("seedDemoEvents.js")) {
+  if (process.env.NODE_ENV === "production") {
+    console.error("Refusing to run demo events seed script in production environment!");
+    process.exit(1);
+  }
+
   const isApply = process.argv.includes("--apply");
   const isRemove = process.argv.includes("--remove");
 

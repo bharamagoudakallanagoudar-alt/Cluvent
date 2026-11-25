@@ -10,6 +10,37 @@ const ISO_8601_TIMEZONE_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(
 const MAX_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 /**
+ * Validates posterUrl:
+ * Must be empty or a valid https:// URL with length <= 2048 characters.
+ * Rejects javascript:, data:, and insecure http: protocols.
+ */
+export function validatePosterUrl(posterUrl) {
+  if (posterUrl === undefined || posterUrl === null || posterUrl === "") {
+    return { valid: true, url: "" };
+  }
+  if (typeof posterUrl !== "string") {
+    return { valid: false, message: "posterUrl must be a string" };
+  }
+  const trimmed = posterUrl.trim();
+  if (!trimmed) {
+    return { valid: true, url: "" };
+  }
+  if (trimmed.length > 2048) {
+    return { valid: false, message: "posterUrl cannot exceed 2048 characters" };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { valid: false, message: "posterUrl must be a valid https:// URL" };
+  }
+  if (parsed.protocol !== "https:") {
+    return { valid: false, message: "posterUrl must use https: protocol" };
+  }
+  return { valid: true, url: trimmed };
+}
+
+/**
  * POST /api/events/check-conflict (T6 endpoint)
  */
 export const checkConflict = async (req, res, next) => {
@@ -326,6 +357,16 @@ export const createEvent = async (req, res, next) => {
       computedActivityPoints = activityPoints;
     }
 
+    // posterUrl validation
+    let validatedPosterUrl = "";
+    if (posterUrl !== undefined && posterUrl !== null) {
+      const posterCheck = validatePosterUrl(posterUrl);
+      if (!posterCheck.valid) {
+        return res.status(400).json({ success: false, message: posterCheck.message });
+      }
+      validatedPosterUrl = posterCheck.url;
+    }
+
     // Step 2: Insert as pending
     const newEvent = await Event.create({
       clubId: targetClubId,
@@ -342,7 +383,7 @@ export const createEvent = async (req, res, next) => {
       activityCategorySnapshot: activityCategorySnapshot || undefined,
       activityPoints: computedActivityPoints,
       pointsStatus,
-      posterUrl: typeof posterUrl === "string" ? posterUrl.trim() : "",
+      posterUrl: validatedPosterUrl,
       status: "pending",
       archived: false,
     });
@@ -386,6 +427,17 @@ export const createEvent = async (req, res, next) => {
  */
 export const getEvents = async (req, res, next) => {
   try {
+    // NoSQL injection guards on query parameters
+    const stringQueryParams = ["status", "club", "venue", "category", "startDate", "endDate", "includeArchived", "page", "limit"];
+    for (const param of stringQueryParams) {
+      if (req.query[param] !== undefined && typeof req.query[param] !== "string") {
+        if (param === "category") {
+          return res.status(400).json({ success: false, message: "Category must be a non-empty string" });
+        }
+        return res.status(400).json({ success: false, message: "Invalid query parameter format" });
+      }
+    }
+
     const role = req.user?.role;
     const filter = {};
     const queryOptions = {};
@@ -400,23 +452,28 @@ export const getEvents = async (req, res, next) => {
       }
     } else if (role === "club_lead") {
       // Club lead sees own club's events + approved events of other clubs
-      if (req.query.includeArchived === "true") {
+      const isIncludeArchived = req.query.includeArchived === "true";
+      if (isIncludeArchived) {
         queryOptions.includeArchived = true;
       }
+      const otherClubsCondition = isIncludeArchived
+        ? { status: "approved", archived: { $ne: true } }
+        : { status: "approved" };
+
       if (typeof req.query.status === "string" && req.query.status.trim()) {
         const requestedStatus = req.query.status.trim().toLowerCase();
         filter.$and = [
           { status: requestedStatus },
           {
             $or: [
-              { status: "approved" },
+              otherClubsCondition,
               { clubId: req.user.clubId },
             ],
           },
         ];
       } else {
         filter.$or = [
-          { status: "approved" },
+          otherClubsCondition,
           { clubId: req.user.clubId },
         ];
       }
@@ -659,8 +716,12 @@ export const updateEvent = async (req, res, next) => {
       }
       updates.category = canonicalCategory;
     }
-    if (typeof req.body.posterUrl === "string") {
-      updates.posterUrl = req.body.posterUrl.trim();
+    if (req.body.posterUrl !== undefined && req.body.posterUrl !== null) {
+      const posterCheck = validatePosterUrl(req.body.posterUrl);
+      if (!posterCheck.valid) {
+        return res.status(400).json({ success: false, message: posterCheck.message });
+      }
+      updates.posterUrl = posterCheck.url;
     }
     if (Array.isArray(req.body.skillsTagged)) {
       updates.skillsTagged = req.body.skillsTagged.filter(s => typeof s === "string").map(s => s.trim());
