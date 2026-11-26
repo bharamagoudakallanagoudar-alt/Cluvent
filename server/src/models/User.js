@@ -16,7 +16,20 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: {
       type: String,
-      required: [true, "Password hash is required"],
+      required: function () {
+        return !this.googleSub;
+      },
+      default: null,
+    },
+    googleSub: {
+      type: String,
+      trim: true,
+    },
+    section: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
     },
     role: {
       type: String,
@@ -103,6 +116,14 @@ const userSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+  }
+);
+
+userSchema.index(
+  { googleSub: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { googleSub: { $type: "string" } },
   }
 );
 

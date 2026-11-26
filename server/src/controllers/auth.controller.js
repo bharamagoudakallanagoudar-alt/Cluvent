@@ -1,10 +1,19 @@
 import crypto from "crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { OAuth2Client } from "google-auth-library";
 import User from "../models/User.js";
 import LoginLog from "../models/LoginLog.js";
+import AuditLog from "../models/AuditLog.js";
 import { getJwtSecret } from "../middleware/auth.js";
 import { parseUserAgent } from "../utils/userAgent.js";
+import {
+  ALLOWED_BRANCHES,
+  isValidUsn,
+  normalizeUsn,
+  validateBranch,
+  validateSection,
+} from "../constants/academic.js";
 
 // Standard dummy bcrypt hash (60 chars) to prevent timing attacks when user is not found or locked
 const DUMMY_HASH = "$2b$10$wO08nF9iHwQG3ZzM0y6eTeP2L1cTj8yC6mY6L2Wc0pY7g7g7g7g7g";
@@ -36,6 +45,18 @@ export const sanitizeUser = (user) => {
   delete obj.lockedUntil;
   delete obj.__v;
 
+  const isStudent = obj.role === "student";
+  const profileComplete = !isStudent || Boolean(
+    obj.rollNo &&
+      String(obj.rollNo).trim() &&
+      obj.branch &&
+      String(obj.branch).trim() &&
+      obj.year !== null &&
+      obj.year !== undefined &&
+      obj.section &&
+      String(obj.section).trim()
+  );
+
   return {
     id: obj._id ? obj._id.toString() : obj.id,
     name: obj.name,
@@ -45,6 +66,9 @@ export const sanitizeUser = (user) => {
     branch: obj.branch ?? null,
     year: obj.year ?? null,
     rollNo: obj.rollNo ?? null,
+    section: obj.section ?? null,
+    profileComplete,
+    googleSub: obj.googleSub ?? null,
     clubId: obj.clubId ? obj.clubId.toString() : null,
     skillsEarned: obj.skillsEarned
       ? obj.skillsEarned instanceof Map
@@ -176,6 +200,15 @@ export const register = async (req, res, next) => {
       });
     }
 
+    const allowPasswordSignup =
+      (process.env.ALLOW_PASSWORD_SIGNUP ?? "true").trim().toLowerCase() !== "false";
+    if (!allowPasswordSignup && userRole === "student") {
+      return res.status(403).json({
+        success: false,
+        message: "Please sign in with Google",
+      });
+    }
+
     // Duplicate email check
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
@@ -291,7 +324,7 @@ export const login = async (req, res, next) => {
       "+passwordHash +failedLoginCount +lockedUntil"
     );
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
       await bcrypt.compare(String(password), DUMMY_HASH);
       return res.status(401).json({
         success: false,
@@ -454,6 +487,298 @@ export const getMe = async (req, res, next) => {
       data: {
         user: sanitizeUser(user),
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/auth/google
+ * Student Google Sign-In with @bmsce.ac.in domain restriction.
+ * Verifies ID token with Google OAuth2Client.
+ * Links unverified password accounts atomically and invalidates old password.
+ */
+export const googleLogin = async (req, res, next) => {
+  try {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId || !clientId.trim()) {
+      return res.status(503).json({
+        success: false,
+        message: "Google sign-in is not configured",
+      });
+    }
+
+    const { idToken } = req.body;
+    if (!idToken || typeof idToken !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "idToken is required",
+      });
+    }
+
+    const client = new OAuth2Client(clientId);
+    let ticket;
+    try {
+      ticket = await client.verifyIdToken({
+        idToken,
+        audience: clientId,
+      });
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid Google token",
+      });
+    }
+
+    const payload = ticket.getPayload();
+    if (!payload) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid Google token payload",
+      });
+    }
+
+    if (payload.email_verified !== true) {
+      return res.status(403).json({
+        success: false,
+        message: "Google email is not verified",
+      });
+    }
+
+    const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Google token missing email",
+      });
+    }
+
+    const allowedDomain = getAllowedEmailDomain();
+    const lastAtIndex = email.lastIndexOf("@");
+    if (lastAtIndex === -1) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email format",
+      });
+    }
+
+    const localPart = email.substring(0, lastAtIndex);
+    const domainPart = email.substring(lastAtIndex + 1);
+
+    if (localPart.includes("+")) {
+      return res.status(400).json({
+        success: false,
+        message: "Please use your plain college email without +",
+      });
+    }
+
+    if (domainPart !== allowedDomain) {
+      return res.status(403).json({
+        success: false,
+        message: `Email domain must be @${allowedDomain}`,
+      });
+    }
+
+    // hd claim: if present must equal allowed domain; if absent do not fail
+    if (payload.hd && payload.hd.toLowerCase() !== allowedDomain) {
+      return res.status(403).json({
+        success: false,
+        message: `Hosted domain must match @${allowedDomain}`,
+      });
+    }
+
+    const googleSub = payload.sub;
+    let user = await User.findOne({ email });
+
+    if (user) {
+      // Disallow club leads and admins from using student Google Sign-In
+      if (user.role === "club_lead" || user.role === "admin") {
+        return res.status(403).json({
+          success: false,
+          message: "This portal is for students only. Please use your official password login.",
+        });
+      }
+
+      // Check account status
+      if (user.accountStatus !== "active") {
+        const message =
+          user.accountStatus === "pending"
+            ? "Your account is pending admin approval."
+            : user.accountStatus === "suspended"
+            ? "Your account has been suspended. Please contact administrator."
+            : user.accountStatus === "rejected"
+            ? `Your account has been rejected${user.rejectionReason ? `: ${user.rejectionReason}` : "."}`
+            : "Your account is not active.";
+
+        return res.status(403).json({
+          success: false,
+          message,
+        });
+      }
+
+      // If student already has googleSub, verify it matches
+      if (user.googleSub) {
+        if (user.googleSub !== googleSub) {
+          return res.status(403).json({
+            success: false,
+            message: "Google account mismatch",
+          });
+        }
+      } else {
+        // Link password student account & invalidate old password hash
+        user.googleSub = googleSub;
+        user.passwordHash = null;
+        await user.save();
+
+        await AuditLog.create({
+          actorId: user._id,
+          role: "student",
+          action: "LINK_GOOGLE_ACCOUNT",
+          targetType: "user",
+          targetId: user._id,
+          details: {
+            email: user.email,
+            googleSub,
+          },
+        });
+      }
+    } else {
+      // Create new active student without password
+      user = await User.create({
+        name: payload.name ? payload.name.trim() : localPart,
+        email,
+        role: "student",
+        accountStatus: "active",
+        googleSub,
+        passwordHash: null,
+      });
+    }
+
+    const secret = getJwtSecret();
+    const token = jwt.sign(
+      {
+        id: user._id.toString(),
+        role: user.role,
+        clubId: user.clubId ? user.clubId.toString() : null,
+      },
+      secret,
+      { algorithm: "HS256", expiresIn: "7d" }
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        token,
+        user: sanitizeUser(user),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/auth/complete-profile
+ * Authenticated student endpoint to complete USN, branch, year, and section.
+ */
+export const completeProfile = async (req, res, next) => {
+  try {
+    if (req.user.role !== "student") {
+      return res.status(403).json({
+        success: false,
+        message: "Only students can complete academic profile",
+      });
+    }
+
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request body",
+      });
+    }
+
+    const { usn, branch, year, section } = req.body;
+
+    if (typeof usn !== "string" || typeof branch !== "string" || typeof section !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "usn, branch, and section must be strings",
+      });
+    }
+
+    if (typeof year !== "number" && (typeof year !== "string" || !/^\d+$/.test(String(year).trim()))) {
+      return res.status(400).json({
+        success: false,
+        message: "year must be a number",
+      });
+    }
+
+    if (!isValidUsn(usn)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid USN format. Example: 1BM23CS001",
+      });
+    }
+    const normalizedUsn = normalizeUsn(usn);
+
+    const canonicalBranch = validateBranch(branch);
+    if (!canonicalBranch) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid branch. Allowed: ${ALLOWED_BRANCHES.join(", ")}`,
+      });
+    }
+
+    const numYear = Number(year);
+    if (!Number.isInteger(numYear) || numYear < 1 || numYear > 4) {
+      return res.status(400).json({
+        success: false,
+        message: "Year must be an integer between 1 and 4",
+      });
+    }
+
+    const canonicalSection = validateSection(section);
+    if (!canonicalSection) {
+      return res.status(400).json({
+        success: false,
+        message: "Section must be 1 to 3 alphanumeric characters (e.g. A, B, C)",
+      });
+    }
+
+    // Case-normalized duplicate USN check
+    const existingWithUsn = await User.findOne({
+      rollNo: { $regex: new RegExp(`^${normalizedUsn}$`, "i") },
+      _id: { $ne: req.user.id },
+    });
+
+    if (existingWithUsn) {
+      return res.status(409).json({
+        success: false,
+        message: "USN is already registered to another account",
+      });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    user.rollNo = normalizedUsn;
+    user.branch = canonicalBranch;
+    user.year = numYear;
+    user.section = canonicalSection;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        user: sanitizeUser(user),
+      },
+      message: "Profile completed successfully",
     });
   } catch (error) {
     next(error);

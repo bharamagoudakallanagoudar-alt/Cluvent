@@ -9,6 +9,7 @@ import IntroOverlay from "./components/brand/IntroOverlay.jsx";
 import Home from "./pages/Home.jsx";
 import StudentLogin from "./pages/auth/StudentLogin.jsx";
 import StudentSignup from "./pages/auth/StudentSignup.jsx";
+import CompleteProfile from "./pages/auth/CompleteProfile.jsx";
 import ClubLogin from "./pages/auth/ClubLogin.jsx";
 import ClubSignup from "./pages/auth/ClubSignup.jsx";
 import AdminLogin from "./pages/auth/AdminLogin.jsx";
@@ -58,6 +59,14 @@ export default function App() {
                 {/* 3 Dedicated Auth Doors */}
                 <Route path="/login" element={<StudentLogin />} />
                 <Route path="/signup" element={<StudentSignup />} />
+                <Route
+                  path="/complete-profile"
+                  element={
+                    <ProtectedRoute allowedRoles={["student"]}>
+                      <CompleteProfile />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route path="/club/login" element={<ClubLogin />} />
                 <Route path="/club/signup" element={<ClubSignup />} />
                 <Route path="/admin/login" element={<AdminLogin />} />

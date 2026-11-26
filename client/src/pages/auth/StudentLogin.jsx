@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton.jsx";
 import { AlertCircle, Lock, Mail, ArrowRight, Loader2 } from "lucide-react";
 
 export default function StudentLogin() {
@@ -51,6 +52,16 @@ export default function StudentLogin() {
     }
   };
 
+  const handleGoogleSuccess = (authenticatedUser) => {
+    if (authenticatedUser?.role === "student" && authenticatedUser?.profileComplete === false) {
+      navigate("/complete-profile");
+    } else if (eventParam) {
+      navigate(`/?event=${encodeURIComponent(eventParam)}`);
+    } else {
+      navigate("/");
+    }
+  };
+
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
       <div className="glass-panel w-full max-w-md rounded-3xl p-8 shadow-xl border border-line">
@@ -61,6 +72,21 @@ export default function StudentLogin() {
           </Link>
           <h1 className="text-xl font-bold tracking-tight text-ink">Student Sign In</h1>
           <p className="text-xs text-muted mt-1">Access your event registrations and Your Trail</p>
+        </div>
+
+        {/* Google Sign-In with @bmsce.ac.in */}
+        <div className="mb-6">
+          <GoogleSignInButton onSuccess={handleGoogleSuccess} />
+          {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-line" />
+              </div>
+              <div className="relative flex justify-center text-[10px] uppercase tracking-wider text-muted font-bold">
+                <span className="bg-glass px-3">or continue with password</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {error && (

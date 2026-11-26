@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton.jsx";
+import { ALLOWED_BRANCHES } from "../../constants/academic.js";
 import { AlertCircle, Lock, Mail, User, ArrowRight, Loader2, GraduationCap } from "lucide-react";
 
 export default function StudentSignup() {
@@ -66,6 +68,14 @@ export default function StudentSignup() {
     }
   };
 
+  const handleGoogleSuccess = (authenticatedUser) => {
+    if (authenticatedUser?.role === "student" && authenticatedUser?.profileComplete === false) {
+      navigate("/complete-profile");
+    } else {
+      navigate("/");
+    }
+  };
+
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 py-12">
       <div className="glass-panel w-full max-w-lg rounded-3xl p-8 shadow-xl border border-line">
@@ -76,6 +86,21 @@ export default function StudentSignup() {
           </Link>
           <h1 className="text-xl font-bold tracking-tight text-ink">Student Registration</h1>
           <p className="text-xs text-muted mt-1">Register with your official BMSCE student email address</p>
+        </div>
+
+        {/* Google Sign-In Option */}
+        <div className="mb-6">
+          <GoogleSignInButton onSuccess={handleGoogleSuccess} />
+          {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-line" />
+              </div>
+              <div className="relative flex justify-center text-[10px] uppercase tracking-wider text-muted font-bold">
+                <span className="bg-glass px-3">or register with password</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -155,14 +180,11 @@ export default function StudentSignup() {
                 onChange={handleChange}
                 className="w-full px-3 py-2.5 rounded-xl border border-line bg-glass text-ink text-xs focus-visible:outline-2 focus-visible:outline-accent"
               >
-                <option value="CSE">CSE</option>
-                <option value="ISE">ISE</option>
-                <option value="AIML">AIML</option>
-                <option value="ECE">ECE</option>
-                <option value="EEE">EEE</option>
-                <option value="MECH">MECH</option>
-                <option value="CIVIL">CIVIL</option>
-                <option value="OTHER">Other</option>
+                {ALLOWED_BRANCHES.map((b) => (
+                  <option key={b} value={b}>
+                    {b === "OTHER" ? "Other" : b}
+                  </option>
+                ))}
               </select>
             </div>
 

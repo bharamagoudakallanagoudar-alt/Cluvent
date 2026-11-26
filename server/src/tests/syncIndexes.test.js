@@ -8,6 +8,7 @@ import Certificate from "../models/Certificate.js";
 import PointsLedger from "../models/PointsLedger.js";
 import ActivityCategory from "../models/ActivityCategory.js";
 import Event from "../models/Event.js";
+import User from "../models/User.js";
 
 describe("syncIndexes Script Scope & Behavior", () => {
   let mongoServer;
@@ -37,6 +38,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       "PointsLedger",
       "ActivityCategory",
       "Event",
+      "User",
     ];
 
     expect(Object.keys(results).sort()).toEqual(expectedModels.sort());
@@ -64,6 +66,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       "PointsLedger",
       "ActivityCategory",
       "Event",
+      "User",
     ];
 
     expect(Object.keys(syncResults).sort()).toEqual(expectedModels.sort());
@@ -76,6 +79,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       PointsLedger,
       ActivityCategory,
       Event,
+      User,
     ];
 
     for (const model of models) {

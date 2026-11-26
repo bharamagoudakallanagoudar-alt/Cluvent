@@ -201,8 +201,10 @@ export default function StudentDashboard() {
             {user?.name || "Student"}
           </h1>
         </div>
-        <div className="text-xs text-muted font-medium tabular-nums">
-          {user?.branch && `${user.branch} • Year ${user.year}`}
+        <div data-testid="student-identity-meta" className="text-xs text-muted font-medium tabular-nums">
+          {user?.branch && user?.year && user?.section
+            ? `${user.branch} - Year ${user.year} - Sec ${user.section}`
+            : user?.branch && `${user.branch} • Year ${user.year}`}
           {user?.rollNo && ` • ${user.rollNo}`}
         </div>
       </div>

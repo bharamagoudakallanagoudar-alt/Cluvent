@@ -128,6 +128,50 @@ export function AuthProvider({ children }) {
     return res.data;
   };
 
+  /**
+   * Google Sign-In with ID token
+   */
+  const loginWithGoogle = async (idToken) => {
+    const res = await api.post("/auth/google", { idToken });
+
+    if (!res.success || !res.data?.token || !res.data?.user) {
+      throw new Error(res.message || "Google sign-in failed");
+    }
+
+    const authenticatedUser = res.data.user;
+    const jwtToken = res.data.token;
+
+    try {
+      localStorage.setItem("cluvent_token", jwtToken);
+    } catch {
+      // ignore
+    }
+
+    setToken(jwtToken);
+    setUser(authenticatedUser);
+    return authenticatedUser;
+  };
+
+  /**
+   * Complete student profile with USN, branch, year, section
+   */
+  const completeProfile = async ({ usn, branch, year, section }) => {
+    const res = await api.post("/auth/complete-profile", {
+      usn,
+      branch,
+      year: Number(year),
+      section,
+    });
+
+    if (!res.success || !res.data?.user) {
+      throw new Error(res.message || "Profile completion failed");
+    }
+
+    const updatedUser = res.data.user;
+    setUser(updatedUser);
+    return updatedUser;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -136,6 +180,8 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated: !!user,
         login,
+        loginWithGoogle,
+        completeProfile,
         register,
         logout,
       }}
