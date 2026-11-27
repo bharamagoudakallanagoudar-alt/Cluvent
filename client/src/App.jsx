@@ -19,6 +19,9 @@ import StudentDashboard from "./pages/student/StudentDashboard.jsx";
 import StudentDayPage from "./pages/student/StudentDayPage.jsx";
 import ClubDashboard from "./pages/club/ClubDashboard.jsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
+import AdminProctors from "./pages/admin/AdminProctors.jsx";
+import ProctorDashboard from "./pages/proctor/ProctorDashboard.jsx";
+import ProctorStudentDetail from "./pages/proctor/ProctorStudentDetail.jsx";
 
 // Route Guard
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
@@ -105,6 +108,36 @@ export default function App() {
                   element={
                     <ProtectedRoute allowedRoles={["admin"]}>
                       <AdminDashboard />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/proctors"
+                  element={
+                    <ProtectedRoute allowedRoles={["admin"]}>
+                      <ErrorBoundary>
+                        <AdminProctors />
+                      </ErrorBoundary>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/proctor"
+                  element={
+                    <ProtectedRoute allowedRoles={["proctor"]}>
+                      <ErrorBoundary>
+                        <ProctorDashboard />
+                      </ErrorBoundary>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/proctor/students/:studentId"
+                  element={
+                    <ProtectedRoute allowedRoles={["proctor"]}>
+                      <ErrorBoundary>
+                        <ProctorStudentDetail />
+                      </ErrorBoundary>
                     </ProtectedRoute>
                   }
                 />

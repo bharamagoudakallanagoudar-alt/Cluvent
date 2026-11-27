@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton.jsx";
 import { AlertCircle, Lock, Mail, ArrowRight, Loader2 } from "lucide-react";
+import { getPostAuthPath } from "../../utils/roleRoutes.js";
 
 export default function StudentLogin() {
   const { login } = useAuth();
@@ -33,18 +34,13 @@ export default function StudentLogin() {
     setLoading(true);
 
     try {
-      await login({
+      const authenticatedUser = await login({
         email: trimmedEmail,
         password,
         expectedDoor: "student",
       });
 
-      // Requirement 3: Post-login flow: return to Home (/), preserving ?event= if specified
-      if (eventParam) {
-        navigate(`/?event=${encodeURIComponent(eventParam)}`);
-      } else {
-        navigate("/");
-      }
+      navigate(getPostAuthPath(authenticatedUser, { eventParam }));
     } catch (err) {
       setError(err.message || "Login failed. Please check your credentials.");
     } finally {
@@ -53,13 +49,7 @@ export default function StudentLogin() {
   };
 
   const handleGoogleSuccess = (authenticatedUser) => {
-    if (authenticatedUser?.role === "student" && authenticatedUser?.profileComplete === false) {
-      navigate("/complete-profile");
-    } else if (eventParam) {
-      navigate(`/?event=${encodeURIComponent(eventParam)}`);
-    } else {
-      navigate("/");
-    }
+    navigate(getPostAuthPath(authenticatedUser, { eventParam }));
   };
 
   return (

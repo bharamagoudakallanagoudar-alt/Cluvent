@@ -172,17 +172,28 @@ export function filterSuggestedEvents(
  * Merges PointsLedger entries with attended registrations to produce "Your Trail".
  * Rules:
  * - Attended registration with credited points ledger row -> shows points, category, skills
+ * - Rejected (revoked) ledger row -> keeps the points visible but marks them rejected
  * - Attended registration without points ledger row -> shows as "Attended" with no points line
+ * - Carries verification {status, note, at}; never carries proctor identity
  * - Sorts by timestamp descending
  */
 export function mergeYourTrail(pointsLedger = [], registrations = []) {
   const trailMap = new Map();
 
-  // 1. Process ledger rows (already credited or adjusted points)
+  // 1. Process ledger rows (credited, adjusted, or rejected-and-revoked)
   for (const row of pointsLedger) {
     const ev = row.eventId;
     const evId = (ev?._id || ev?.id || ev)?.toString();
     if (!evId) continue;
+
+    const verification = row.verification
+      ? {
+          status: row.verification.status || "pending",
+          note: row.verification.note ?? null,
+          at: row.verification.at ?? null,
+        }
+      : null;
+    const rejected = row.status === "revoked" || verification?.status === "rejected";
 
     trailMap.set(evId, {
       id: row._id || evId,
@@ -193,7 +204,8 @@ export function mergeYourTrail(pointsLedger = [], registrations = []) {
       role: row.role || "Participant",
       categoryGroup: row.categoryGroup,
       date: row.creditedAt || ev?.startTime,
-      status: "points_credited",
+      status: rejected ? "points_rejected" : "points_credited",
+      verification,
       skills: Array.isArray(ev?.skillsTagged) ? ev.skillsTagged : [],
     });
   }
@@ -215,6 +227,7 @@ export function mergeYourTrail(pointsLedger = [], registrations = []) {
         role: "Participant",
         date: reg.attendedAt || ev?.startTime,
         status: "attended_no_points",
+        verification: null,
         skills: Array.isArray(ev?.skillsTagged) ? ev.skillsTagged : [],
       });
     }

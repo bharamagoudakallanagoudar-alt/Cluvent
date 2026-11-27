@@ -31,6 +31,8 @@ export default function PointsProgressSection({ pointsData, loading, error, onRe
   }
 
   const pointsTotal = pointsData?.pointsTotal ?? 0;
+  const pointsVerified = pointsData?.pointsVerified ?? 0;
+  const pointsPending = pointsData?.pointsPendingVerification ?? 0;
   const degreeTarget = pointsData?.degreeTarget ?? 100;
   const percentage = Math.min(100, Math.round((pointsTotal / (degreeTarget || 100)) * 100));
 
@@ -77,6 +79,17 @@ export default function PointsProgressSection({ pointsData, loading, error, onRe
             className="h-full rounded-full bg-accent transition-all duration-500 ease-out"
             style={{ width: `${loading ? 0 : percentage}%` }}
           />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted tabular-nums pt-1">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+            Verified: <strong className="text-ink font-bold">{loading ? "--" : pointsVerified}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
+            Pending verification: <strong className="text-ink font-bold">{loading ? "--" : pointsPending}</strong>
+          </span>
         </div>
       </div>
 

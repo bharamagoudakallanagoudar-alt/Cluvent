@@ -4,13 +4,16 @@
  * Section 5: Your Trail.
  * Chronological timeline of attended events with points and skills.
  * Merges GET /me/points ledger with attended registrations:
- * - Attended with points: shows points, category badge, and skills
+ * - Attended with points: shows points, verification badge, category badge, and skills
+ * - Rejected points: shows the revoked points, rejection badge, and the proctor note
  * - Attended without points: shows "Attended" without points line
  * - Hidden if trail has 0 items (never shows empty placeholders)
  */
 
 import { Sparkles, Award } from "lucide-react";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
+import VerificationBadge from "../proctor/VerificationBadge.jsx";
+import { getLedgerStatusMeta, getRejectedNote } from "../../utils/verification.js";
 
 export default function YourTrailSection({ trail = [] }) {
   if (!trail || trail.length === 0) {
@@ -28,6 +31,9 @@ export default function YourTrailSection({ trail = [] }) {
       <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-line">
         {trail.map((item) => {
           const schedule = formatEventSchedule({ startTime: item.date });
+          const rejected = item.status === "points_rejected";
+          const verificationMeta = item.verification ? getLedgerStatusMeta(item) : null;
+          const rejectedNote = rejected ? getRejectedNote(item) : null;
 
           return (
             <div key={item.id} className="relative group">
@@ -40,20 +46,41 @@ export default function YourTrailSection({ trail = [] }) {
                     {schedule.primary}
                   </span>
 
-                  {item.points !== null ? (
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-accent/10 text-accent border border-accent/20 tabular-nums">
-                      +{item.points} pts
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      Attended
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {verificationMeta && (
+                      <VerificationBadge
+                        label={verificationMeta.label}
+                        tone={verificationMeta.tone}
+                      />
+                    )}
+                    {item.points !== null ? (
+                      <span
+                        title={rejected ? "Points revoked" : undefined}
+                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${
+                          rejected
+                            ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25 line-through"
+                            : "bg-accent/10 text-accent border-accent/20"
+                        }`}
+                      >
+                        +{item.points} pts
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        Attended
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <h3 className="text-sm font-bold text-ink leading-tight">
                   {item.title}
                 </h3>
+
+                {rejectedNote && (
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-500/5 border border-rose-500/20 rounded-lg px-2.5 py-1.5">
+                    <span className="font-bold">Proctor note:</span> {rejectedNote}
+                  </p>
+                )}
 
                 {item.skills && item.skills.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">

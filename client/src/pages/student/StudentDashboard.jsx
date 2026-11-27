@@ -36,6 +36,8 @@ import CertificatesSection from "../../components/student/CertificatesSection.js
 import TicketModal from "../../components/student/TicketModal.jsx";
 import EventDetailsModal from "../../components/home/EventDetailsModal.jsx";
 import { useCalendarMonth } from "../../hooks/useCalendarMonth.js";
+import VerificationBadge from "../../components/proctor/VerificationBadge.jsx";
+import { getProfileStatusMeta } from "../../utils/verification.js";
 
 // Modular Student Dashboard Sections
 
@@ -188,6 +190,10 @@ export default function StudentDashboard() {
     return mergeYourTrail(pointsData?.ledger || [], registrations);
   }, [pointsData?.ledger, registrations]);
 
+  const profileStatus = pointsData?.profileVerification?.status;
+  const profileMeta = profileStatus ? getProfileStatusMeta(profileStatus) : null;
+  const profileNote = pointsData?.profileVerification?.note;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       
@@ -201,11 +207,23 @@ export default function StudentDashboard() {
             {user?.name || "Student"}
           </h1>
         </div>
-        <div data-testid="student-identity-meta" className="text-xs text-muted font-medium tabular-nums">
-          {user?.branch && user?.year && user?.section
-            ? `${user.branch} - Year ${user.year} - Sec ${user.section}`
-            : user?.branch && `${user.branch} • Year ${user.year}`}
-          {user?.rollNo && ` • ${user.rollNo}`}
+        <div className="flex flex-col sm:items-end gap-1.5">
+          <div data-testid="student-identity-meta" className="text-xs text-muted font-medium tabular-nums">
+            {user?.branch && user?.year && user?.section
+              ? `${user.branch} - Year ${user.year} - Sec ${user.section}`
+              : user?.branch && `${user.branch} • Year ${user.year}`}
+            {user?.rollNo && ` • ${user.rollNo}`}
+          </div>
+          {profileMeta && (
+            <div data-testid="profile-verification-chip" className="flex flex-col sm:items-end gap-1">
+              <VerificationBadge label={profileMeta.label} tone={profileMeta.tone} />
+              {profileStatus === "needs_correction" && profileNote && (
+                <p className="max-w-xs text-[11px] text-rose-700 dark:text-rose-300 sm:text-right">
+                  <span className="font-bold">Proctor note:</span> {profileNote}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

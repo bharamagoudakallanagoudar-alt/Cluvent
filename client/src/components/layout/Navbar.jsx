@@ -20,16 +20,22 @@ export default function Navbar() {
       navigate("/club");
     } else if (user.role === "admin") {
       navigate("/admin");
+    } else if (user.role === "proctor") {
+      navigate("/proctor");
     }
   };
 
-  const navLinks = [
-    { label: "Events", href: "/#events" },
-    { label: "Clubs", href: "/#clubs" },
-    { label: "News", href: "/#news" },
-    { label: "Verify certificate", href: "/#verify" },
-    { label: "Why Cluvent", href: "/#why-cluvent" },
-  ];
+  const isProctor = isAuthenticated && user?.role === "proctor";
+
+  const navLinks = isProctor
+    ? [{ label: "Proctor Dashboard", href: "/proctor" }]
+    : [
+        { label: "Events", href: "/#events" },
+        { label: "Clubs", href: "/#clubs" },
+        { label: "News", href: "/#news" },
+        { label: "Verify certificate", href: "/#verify" },
+        { label: "Why Cluvent", href: "/#why-cluvent" },
+      ];
 
   const handleNavClick = (href) => {
     setMobileMenuOpen(false);
@@ -43,6 +49,8 @@ export default function Navbar() {
           el.scrollIntoView({ behavior: "smooth" });
         }
       }
+    } else if (href.startsWith("/")) {
+      navigate(href);
     }
   };
 

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import LoadingScreen from "../components/brand/LoadingScreen.jsx";
+import { getLoginPathForRoles, getRoleHome } from "../utils/roleRoutes.js";
 
 export default function ProtectedRoute({ allowedRoles, children }) {
   const { user, loading, isAuthenticated } = useAuth();
@@ -11,26 +12,11 @@ export default function ProtectedRoute({ allowedRoles, children }) {
   }
 
   if (!isAuthenticated || !user) {
-    // Redirect to the appropriate login door
-    if (allowedRoles?.includes("admin")) {
-      return <Navigate to="/admin/login" replace />;
-    }
-    if (allowedRoles?.includes("club_lead")) {
-      return <Navigate to="/club/login" replace />;
-    }
-    return <Navigate to="/login" replace />;
+    return <Navigate to={getLoginPathForRoles(allowedRoles)} replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    // If the authenticated user does not have permission for this route,
-    // send them to their role's natural home or root
-    if (user.role === "admin") {
-      return <Navigate to="/admin" replace />;
-    }
-    if (user.role === "club_lead") {
-      return <Navigate to="/club" replace />;
-    }
-    return <Navigate to="/" replace />;
+    return <Navigate to={getRoleHome(user.role)} replace />;
   }
 
   // Student profile completion gate

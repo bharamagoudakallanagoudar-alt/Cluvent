@@ -187,3 +187,41 @@ test("mergeYourTrail - merges points ledger and attended registrations without p
   assert.equal(trail[1].points, 20);
   assert.equal(trail[1].status, "points_credited");
 });
+
+test("mergeYourTrail - carries verification status/note and flags rejected rows", () => {
+  const ledger = [
+    {
+      _id: "led1",
+      eventId: { _id: "ev1", title: "Pending Event" },
+      points: 10,
+      creditedAt: "2026-11-10T12:00:00Z",
+      status: "credited",
+      verification: { status: "pending", note: null, at: null },
+    },
+    {
+      _id: "led2",
+      eventId: { _id: "ev2", title: "Rejected Event" },
+      points: 5,
+      creditedAt: "2026-11-12T12:00:00Z",
+      status: "revoked",
+      verification: {
+        status: "rejected",
+        note: "Missing certificate",
+        at: "2026-11-13T09:00:00Z",
+      },
+    },
+  ];
+
+  const trail = mergeYourTrail(ledger, []);
+
+  const pending = trail.find((item) => item.eventId === "ev1");
+  assert.equal(pending.status, "points_credited");
+  assert.equal(pending.verification.status, "pending");
+
+  const rejected = trail.find((item) => item.eventId === "ev2");
+  assert.equal(rejected.status, "points_rejected");
+  assert.equal(rejected.points, 5);
+  assert.equal(rejected.verification.status, "rejected");
+  assert.equal(rejected.verification.note, "Missing certificate");
+  assert.equal(rejected.verification.by, undefined);
+});

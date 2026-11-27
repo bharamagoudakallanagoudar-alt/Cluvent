@@ -48,16 +48,27 @@ export default function AdminDashboard() {
 
       {/* Header Banner */}
       <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-line">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 mb-3">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Faculty Administration Portal</span>
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
-          Institutional Governance Console
-        </h1>
-        <p className="text-xs sm:text-sm text-muted mt-2 max-w-2xl">
-          Approve pending club events and leadership credentials, manage venue hall capacities, review immutable audit logs, and export institutional activity reports.
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 mb-3">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Faculty Administration Portal</span>
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+              Institutional Governance Console
+            </h1>
+            <p className="text-xs sm:text-sm text-muted mt-2 max-w-2xl">
+              Approve pending club events and leadership credentials, manage venue hall capacities, review immutable audit logs, and export institutional activity reports.
+            </p>
+          </div>
+          <Link
+            to="/admin/proctors"
+            className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-line bg-raised text-xs font-bold text-ink hover:border-accent transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <ShieldCheck className="w-4 h-4 text-accent" aria-hidden="true" />
+            Manage Proctors
+          </Link>
+        </div>
       </div>
 
       {/* Overview Stat Cards */}
