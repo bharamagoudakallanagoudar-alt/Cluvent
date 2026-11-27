@@ -17,6 +17,12 @@ import {
   adjustPoints,
   revokePoints,
 } from "../controllers/points.controller.js";
+import {
+  createProctor,
+  getProctors,
+  updateProctorAssignments,
+  updateProctorStatus,
+} from "../controllers/proctorAdmin.controller.js";
 
 const router = express.Router();
 
@@ -96,6 +102,12 @@ router.put("/activity-categories/:id", updateActivityCategory);
 // Activity Points Adjustment & Revocation (Admin only)
 router.post("/points/:id/adjust", adjustPoints);
 router.post("/points/:id/revoke", revokePoints);
+
+// Proctor Management (Admin only)
+router.post("/proctors", createProctor);
+router.get("/proctors", getProctors);
+router.put("/proctors/:id/assignments", updateProctorAssignments);
+router.patch("/proctors/:id/status", updateProctorStatus);
 
 export default router;
 

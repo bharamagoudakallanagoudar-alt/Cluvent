@@ -16,6 +16,7 @@
     "backfill-points-fields": "node src/scripts/backfillUserPointFields.js",
     "reconcile-points": "node src/scripts/reconcilePointsTotals.js",
     "reconcile-registered-count": "node src/scripts/reconcileRegisteredCount.js",
+    "create-proctor": "node src/scripts/createProctor.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "lint": "eslint .",
     "format": "prettier --write ."

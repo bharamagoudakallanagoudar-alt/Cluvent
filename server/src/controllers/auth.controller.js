@@ -68,6 +68,12 @@ export const sanitizeUser = (user) => {
     rollNo: obj.rollNo ?? null,
     section: obj.section ?? null,
     profileComplete,
+    profileVerification: obj.profileVerification || {
+      status: "unverified",
+      verifiedBy: null,
+      verifiedAt: null,
+      note: null,
+    },
     googleSub: obj.googleSub ?? null,
     clubId: obj.clubId ? obj.clubId.toString() : null,
     skillsEarned: obj.skillsEarned
@@ -592,7 +598,7 @@ export const googleLogin = async (req, res, next) => {
     let user = await User.findOne({ email });
 
     if (user) {
-      // Disallow club leads and admins from using student Google Sign-In
+      // Disallow club leads and admins from using Google Sign-In
       if (user.role === "club_lead" || user.role === "admin") {
         return res.status(403).json({
           success: false,
@@ -633,7 +639,7 @@ export const googleLogin = async (req, res, next) => {
 
         await AuditLog.create({
           actorId: user._id,
-          role: "student",
+          role: user.role,
           action: "LINK_GOOGLE_ACCOUNT",
           targetType: "user",
           targetId: user._id,

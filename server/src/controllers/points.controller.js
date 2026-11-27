@@ -678,12 +678,28 @@ export async function getMyPoints(req, res, next) {
       .filter((row) => row.creditedAt >= academicYear.startDate && row.creditedAt <= academicYear.endDate)
       .reduce((sum, r) => sum + r.points, 0);
 
+    const pointsVerified = ledger
+      .filter((row) => row.verification?.status === "verified")
+      .reduce((sum, r) => sum + r.points, 0);
+
+    const pointsPendingVerification = ledger
+      .filter((row) => !row.verification || row.verification?.status === "pending")
+      .reduce((sum, r) => sum + r.points, 0);
+
     const degreeTarget = user.isLateralEntry ? 75 : 100;
 
     return res.status(200).json({
       success: true,
       data: {
         pointsTotal: user.pointsTotal || 0,
+        pointsVerified,
+        pointsPendingVerification,
+        profileVerification: user.profileVerification || {
+          status: "unverified",
+          verifiedBy: null,
+          verifiedAt: null,
+          note: null,
+        },
         degreeTarget,
         isLateralEntry: Boolean(user.isLateralEntry),
         groupTallies: {

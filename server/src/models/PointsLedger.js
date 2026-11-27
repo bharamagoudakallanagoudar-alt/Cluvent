@@ -60,6 +60,28 @@ const pointsLedgerSchema = new mongoose.Schema(
       default: "pending",
       index: true,
     },
+    verification: {
+      status: {
+        type: String,
+        enum: ["pending", "verified", "rejected"],
+        default: "pending",
+        index: true,
+      },
+      by: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+      },
+      at: {
+        type: Date,
+        default: null,
+      },
+      note: {
+        type: String,
+        default: null,
+        maxlength: 500,
+      },
+    },
     creditedAt: {
       type: Date,
       default: Date.now,
@@ -86,6 +108,7 @@ const pointsLedgerSchema = new mongoose.Schema(
 
 // Unique index so a student cannot get points twice for the same event (Item 7)
 pointsLedgerSchema.index({ userId: 1, eventId: 1 }, { unique: true });
+pointsLedgerSchema.index({ userId: 1, "verification.status": 1, status: 1 });
 
 const PointsLedger = mongoose.models.PointsLedger || mongoose.model("PointsLedger", pointsLedgerSchema);
 

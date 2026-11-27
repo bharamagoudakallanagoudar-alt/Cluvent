@@ -9,7 +9,7 @@ const auditLogSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["student", "club_lead", "admin"],
+      enum: ["student", "club_lead", "admin", "proctor"],
       required: [true, "Role is required"],
     },
     action: {

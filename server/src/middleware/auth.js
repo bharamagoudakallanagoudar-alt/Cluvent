@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { ROLE_PERMISSIONS } from "../constants/permissions.js";
 
 /**
  * Ensures JWT_SECRET is configured; fails with clear error if missing.
@@ -97,6 +98,31 @@ export const requireRole = (...roles) => (req, res, next) => {
   }
 
   if (!roles.includes(req.user.role)) {
+    return res.status(403).json({
+      success: false,
+      message: "Forbidden: insufficient permissions",
+    });
+  }
+
+  next();
+};
+
+/**
+ * Permission authorization middleware.
+ * Checks whether the authenticated user's role has the required permission.
+ */
+export const requirePermission = (permission) => (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+  }
+
+  const { role } = req.user;
+  const permissions = ROLE_PERMISSIONS[role] || [];
+
+  if (!permissions.includes(permission)) {
     return res.status(403).json({
       success: false,
       message: "Forbidden: insufficient permissions",

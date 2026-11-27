@@ -7,6 +7,7 @@ import PointsLedger from "../models/PointsLedger.js";
 import ActivityCategory from "../models/ActivityCategory.js";
 import Event from "../models/Event.js";
 import User from "../models/User.js";
+import ProctorAssignment from "../models/ProctorAssignment.js";
 
 /**
  * Migration utility to synchronize Mongoose schema indexes with MongoDB Atlas.
@@ -60,6 +61,7 @@ export async function syncAllIndexes(options = {}) {
     ActivityCategory,
     Event,
     User,
+    ProctorAssignment,
   ];
   const results = {};
 

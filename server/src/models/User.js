@@ -17,6 +17,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: {
       type: String,
       required: function () {
+        if (this.role === "proctor") return false;
         return !this.googleSub;
       },
       default: null,
@@ -33,7 +34,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["student", "club_lead", "admin"],
+      enum: ["student", "club_lead", "admin", "proctor"],
       default: "student",
       required: true,
     },
@@ -49,7 +50,29 @@ const userSchema = new mongoose.Schema(
     rollNo: {
       type: String,
       trim: true,
+      uppercase: true,
       default: null,
+    },
+    profileVerification: {
+      status: {
+        type: String,
+        enum: ["unverified", "verified", "needs_correction"],
+        default: "unverified",
+      },
+      verifiedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+      },
+      verifiedAt: {
+        type: Date,
+        default: null,
+      },
+      note: {
+        type: String,
+        default: null,
+        maxlength: 500,
+      },
     },
     clubId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -126,6 +149,9 @@ userSchema.index(
     partialFilterExpression: { googleSub: { $type: "string" } },
   }
 );
+
+userSchema.index({ role: 1, branch: 1, section: 1 });
+userSchema.index({ "profileVerification.status": 1 });
 
 const User = mongoose.models.User || mongoose.model("User", userSchema);
 

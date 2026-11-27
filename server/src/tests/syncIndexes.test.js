@@ -9,6 +9,7 @@ import PointsLedger from "../models/PointsLedger.js";
 import ActivityCategory from "../models/ActivityCategory.js";
 import Event from "../models/Event.js";
 import User from "../models/User.js";
+import ProctorAssignment from "../models/ProctorAssignment.js";
 
 describe("syncIndexes Script Scope & Behavior", () => {
   let mongoServer;
@@ -39,7 +40,10 @@ describe("syncIndexes Script Scope & Behavior", () => {
       "ActivityCategory",
       "Event",
       "User",
+      "ProctorAssignment",
     ];
+
+    expect(ProctorAssignment.modelName).toBe("ProctorAssignment");
 
     expect(Object.keys(results).sort()).toEqual(expectedModels.sort());
 
@@ -67,7 +71,10 @@ describe("syncIndexes Script Scope & Behavior", () => {
       "ActivityCategory",
       "Event",
       "User",
+      "ProctorAssignment",
     ];
+
+    expect(ProctorAssignment.modelName).toBe("ProctorAssignment");
 
     expect(Object.keys(syncResults).sort()).toEqual(expectedModels.sort());
 

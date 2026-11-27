@@ -142,4 +142,28 @@ export function createPublicEventsRateLimiter(options = {}) {
   });
 }
 
+/**
+ * Creates a rate limiter instance for proctor endpoints.
+ */
+export function createProctorRateLimiter(options = {}) {
+  const windowMs = options.windowMs || 15 * 60 * 1000;
+  const max = options.max || 300;
+
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        message: "Too many requests, please slow down.",
+      });
+    },
+  });
+}
+
+export const proctorRateLimiter = createProctorRateLimiter();
+
 
