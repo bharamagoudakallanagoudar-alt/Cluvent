@@ -235,10 +235,31 @@ export async function getProctorStudents(req, res, next) {
       .skip((page - 1) * limit)
       .limit(limit);
 
+    const pageStudentIds = students.map((student) => student._id);
+    const pendingCountRows =
+      pageStudentIds.length > 0
+        ? await PointsLedger.aggregate([
+            {
+              $match: {
+                userId: { $in: pageStudentIds },
+                status: { $in: ["credited", "adjusted"] },
+                "verification.status": "pending",
+              },
+            },
+            { $group: { _id: "$userId", count: { $sum: 1 } } },
+          ])
+        : [];
+    const pendingCountByUserId = new Map(
+      pendingCountRows.map((row) => [row._id.toString(), row.count])
+    );
+
     return res.status(200).json({
       success: true,
       data: {
-        students: students.map(serializeProctorStudent),
+        students: students.map((student) => ({
+          ...serializeProctorStudent(student),
+          pendingPointsCount: pendingCountByUserId.get(student._id.toString()) || 0,
+        })),
         pagination: {
           page,
           limit,
@@ -284,7 +305,11 @@ export async function getProctorStudentById(req, res, next) {
         .sort({ createdAt: -1 })
         .lean(),
       Registration.find({ userId: student._id })
-        .populate("eventId", "title startTime endTime venueId")
+        .populate({
+          path: "eventId",
+          select: "title startTime endTime venueId",
+          populate: { path: "venueId", select: "name" },
+        })
         .sort({ createdAt: -1 })
         .lean(),
       Certificate.find({ userId: student._id }).lean(),

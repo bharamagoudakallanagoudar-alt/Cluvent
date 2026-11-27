@@ -668,23 +668,42 @@ export async function getMyPoints(req, res, next) {
 
     const ledger = await PointsLedger.find({
       userId,
-      status: { $in: ["credited", "adjusted"] },
+      $or: [
+        { status: { $in: ["credited", "adjusted"] } },
+        { status: "revoked", "verification.status": "rejected" },
+      ],
     })
       .populate("eventId", "title category startTime endTime activityCategorySnapshot")
       .sort({ creditedAt: -1 })
       .lean();
 
-    const currentYearPoints = ledger
+    const activeLedger = ledger.filter(
+      (row) => row.status === "credited" || row.status === "adjusted"
+    );
+
+    const currentYearPoints = activeLedger
       .filter((row) => row.creditedAt >= academicYear.startDate && row.creditedAt <= academicYear.endDate)
       .reduce((sum, r) => sum + r.points, 0);
 
-    const pointsVerified = ledger
+    const pointsVerified = activeLedger
       .filter((row) => row.verification?.status === "verified")
       .reduce((sum, r) => sum + r.points, 0);
 
-    const pointsPendingVerification = ledger
+    const pointsPendingVerification = activeLedger
       .filter((row) => !row.verification || row.verification?.status === "pending")
       .reduce((sum, r) => sum + r.points, 0);
+
+    const sanitizedLedger = ledger.map((row) => {
+      const { verification, ...rest } = row;
+      return {
+        ...rest,
+        verification: {
+          status: verification?.status || "pending",
+          note: verification?.note ?? null,
+          at: verification?.at ?? null,
+        },
+      };
+    });
 
     const degreeTarget = user.isLateralEntry ? 75 : 100;
 
@@ -720,7 +739,7 @@ export async function getMyPoints(req, res, next) {
           pointsEarned: currentYearPoints,
           annualBenchmark: 30, // Display only per Clause 14
         },
-        ledger,
+        ledger: sanitizedLedger,
       },
     });
   } catch (error) {

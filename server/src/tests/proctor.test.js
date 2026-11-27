@@ -8,6 +8,7 @@ import app from "../app.js";
 import User from "../models/User.js";
 import ProctorAssignment from "../models/ProctorAssignment.js";
 import PointsLedger from "../models/PointsLedger.js";
+import Registration from "../models/Registration.js";
 import Event from "../models/Event.js";
 import Venue from "../models/Venue.js";
 import Club from "../models/Club.js";
@@ -589,6 +590,79 @@ describe("Task T22a - Proctor Role (Server-Side)", () => {
       expect(student.rollNo).toBeDefined();
     });
 
+    it("returns pendingPointsCount per student using one page-scoped aggregate", async () => {
+      const bob = await User.findOne({ email: "bob.cs23@bmsce.ac.in" });
+
+      await PointsLedger.create([
+        {
+          userId: student1._id,
+          eventId: new mongoose.Types.ObjectId(),
+          role: "participant",
+          categoryCode: "TECHNICAL_HACKATHON",
+          categoryGroup: "college_events",
+          nominalPoints: 5,
+          points: 5,
+          status: "credited",
+          verification: { status: "pending" },
+        },
+        {
+          userId: student1._id,
+          eventId: new mongoose.Types.ObjectId(),
+          role: "participant",
+          categoryCode: "TECHNICAL_HACKATHON",
+          categoryGroup: "college_events",
+          nominalPoints: 5,
+          points: 5,
+          status: "adjusted",
+          verification: { status: "pending" },
+        },
+        {
+          userId: student1._id,
+          eventId: new mongoose.Types.ObjectId(),
+          role: "participant",
+          categoryCode: "TECHNICAL_HACKATHON",
+          categoryGroup: "college_events",
+          nominalPoints: 5,
+          points: 5,
+          status: "revoked",
+          verification: { status: "pending" },
+        },
+        {
+          userId: bob._id,
+          eventId: new mongoose.Types.ObjectId(),
+          role: "participant",
+          categoryCode: "TECHNICAL_WORKSHOP",
+          categoryGroup: "college_events",
+          nominalPoints: 5,
+          points: 5,
+          status: "credited",
+          verification: { status: "verified" },
+        },
+        {
+          userId: student3._id,
+          eventId: new mongoose.Types.ObjectId(),
+          role: "participant",
+          categoryCode: "TECHNICAL_TALK",
+          categoryGroup: "college_events",
+          nominalPoints: 5,
+          points: 5,
+          status: "credited",
+          verification: { status: "pending" },
+        },
+      ]);
+
+      const res = await request(app)
+        .get("/api/proctor/students")
+        .set("Authorization", `Bearer ${proctorToken}`);
+
+      expect(res.status).toBe(200);
+      const alice = res.body.data.students.find((s) => s.email === student1.email);
+      const bobRow = res.body.data.students.find((s) => s.email === bob.email);
+      expect(alice.pendingPointsCount).toBe(2);
+      expect(bobRow.pendingPointsCount).toBe(0);
+      expect(res.body.data.students.some((s) => s.email === student3.email)).toBe(false);
+    });
+
     it("returns 404 for invalid ObjectId and out-of-scope student (IDOR protection)", async () => {
       // Invalid ObjectId returns 404 (never 500)
       const resInvalid = await request(app)
@@ -602,6 +676,24 @@ describe("Task T22a - Proctor Role (Server-Side)", () => {
         .get(`/api/proctor/students/${student3._id}`)
         .set("Authorization", `Bearer ${proctorToken}`);
       expect(resOutOfScope.status).toBe(404);
+    });
+
+    it("populates attendance trail venue name instead of a raw venue id", async () => {
+      await Registration.create({
+        eventId: testEvent._id,
+        userId: student1._id,
+        status: "registered",
+        attended: true,
+        attendedAt: new Date(),
+      });
+
+      const res = await request(app)
+        .get(`/api/proctor/students/${student1._id}`)
+        .set("Authorization", `Bearer ${proctorToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.registrations).toHaveLength(1);
+      expect(res.body.data.registrations[0].eventId.venueId.name).toBe("Seminar Hall 1");
     });
 
     it("allows proctor to verify student profile with note", async () => {
@@ -757,6 +849,88 @@ describe("Task T22a - Proctor Role (Server-Side)", () => {
       expect(res.body.data.pointsVerified).toBeDefined();
       expect(res.body.data.pointsPendingVerification).toBeDefined();
       expect(res.body.data.profileVerification).toBeDefined();
+    });
+
+    it("shows rejected revoked rows with note, hides other revoked rows, keeps totals, and never leaks verifier id", async () => {
+      const verifiedEventId = new mongoose.Types.ObjectId();
+      const pendingEventId = new mongoose.Types.ObjectId();
+      const rejectedEventId = new mongoose.Types.ObjectId();
+      const hiddenRevokedEventId = new mongoose.Types.ObjectId();
+      const verifiedAt = new Date();
+
+      await PointsLedger.create([
+        {
+          userId: student1._id,
+          eventId: verifiedEventId,
+          role: "participant",
+          categoryCode: "TECHNICAL_HACKATHON",
+          categoryGroup: "college_events",
+          nominalPoints: 5,
+          points: 5,
+          status: "credited",
+          verification: { status: "verified", by: proctorUser._id, at: verifiedAt, note: null },
+        },
+        {
+          userId: student1._id,
+          eventId: pendingEventId,
+          role: "participant",
+          categoryCode: "TECHNICAL_HACKATHON",
+          categoryGroup: "college_events",
+          nominalPoints: 3,
+          points: 3,
+          status: "credited",
+          verification: { status: "pending" },
+        },
+        {
+          userId: student1._id,
+          eventId: rejectedEventId,
+          role: "participant",
+          categoryCode: "TECHNICAL_HACKATHON",
+          categoryGroup: "college_events",
+          nominalPoints: 10,
+          points: 10,
+          status: "revoked",
+          verification: {
+            status: "rejected",
+            by: proctorUser._id,
+            at: verifiedAt,
+            note: "Certificate does not match event",
+          },
+        },
+        {
+          userId: student1._id,
+          eventId: hiddenRevokedEventId,
+          role: "participant",
+          categoryCode: "TECHNICAL_HACKATHON",
+          categoryGroup: "college_events",
+          nominalPoints: 7,
+          points: 7,
+          status: "revoked",
+          verification: { status: "verified", by: proctorUser._id, at: verifiedAt, note: null },
+        },
+      ]);
+
+      const res = await request(app)
+        .get("/api/me/points")
+        .set("Authorization", `Bearer ${studentToken}`);
+
+      expect(res.status).toBe(200);
+      const { data } = res.body;
+      expect(data.pointsTotal).toBe(25);
+      expect(data.pointsVerified).toBe(5);
+      expect(data.pointsPendingVerification).toBe(3);
+      expect(data.currentAcademicYear.pointsEarned).toBe(8);
+
+      expect(data.ledger).toHaveLength(3);
+      const rejectedRow = data.ledger.find((row) => row.verification.status === "rejected");
+      expect(rejectedRow).toBeDefined();
+      expect(rejectedRow.status).toBe("revoked");
+      expect(rejectedRow.eventId).toBeNull();
+      expect(rejectedRow.verification.note).toBe("Certificate does not match event");
+      expect(rejectedRow.verification.at).toBeDefined();
+      expect(rejectedRow.verification.by).toBeUndefined();
+      expect(data.ledger.some((row) => row.verification.by !== undefined)).toBe(false);
+      expect(data.ledger.some((row) => row.points === 7)).toBe(false);
     });
   });
 
