@@ -44,7 +44,7 @@ export default function Home() {
   const autoOpenAttemptedRef = useRef(false);
 
   // Registrations hook — provides registered IDs and registration objects for the student
-  const { registeredIds, getRegistration, upsertRegistration } = useMyRegistrations();
+  const { registeredIds, getRegistration, upsertRegistration, refresh: refreshRegs } = useMyRegistrations();
 
   const abortControllerRef = useRef(null);
 
@@ -209,8 +209,13 @@ export default function Home() {
         : prev;
     });
     // Update the hook's registrations list if a registration object was returned
-    if (reg) upsertRegistration(reg);
-  }, [upsertRegistration]);
+    if (reg) {
+      upsertRegistration(reg);
+      if (reg.status === "cancelled") {
+        refreshRegs();
+      }
+    }
+  }, [upsertRegistration, refreshRegs]);
 
   const handleCategorySelect = (cat) => {
     if (activeCategory === cat) return;
@@ -555,6 +560,7 @@ export default function Home() {
           onClose={() => setSelectedEvent(null)}
           registration={getRegistration(selectedEvent._id ?? selectedEvent.id)}
           onRegistered={handleRegistered}
+          onCancelled={handleRegistered}
         />
       )}
 

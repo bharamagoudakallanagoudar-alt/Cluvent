@@ -99,15 +99,24 @@ export function useMyRegistrations() {
   );
 
   /**
-   * Update or insert a single registration (called after successful POST /register).
+   * Update or insert a single registration (called after successful POST /register or DELETE /register).
    * Also updates the registeredIds Set reactively.
    */
   const upsertRegistration = useCallback((reg) => {
+    if (!reg) return;
+    const targetEventId = (typeof reg.eventId === "object" ? reg.eventId?._id : reg.eventId)?.toString();
     setRegistrations((prev) => {
-      const idx = prev.findIndex((r) => r._id === reg._id);
+      const idx = prev.findIndex((r) => {
+        if (reg._id && r._id?.toString() === reg._id?.toString()) return true;
+        if (targetEventId) {
+          const rEventId = (typeof r.eventId === "object" ? r.eventId?._id : r.eventId)?.toString();
+          return rEventId === targetEventId;
+        }
+        return false;
+      });
       if (idx >= 0) {
         const next = [...prev];
-        next[idx] = reg;
+        next[idx] = { ...next[idx], ...reg };
         return next;
       }
       return [reg, ...prev];

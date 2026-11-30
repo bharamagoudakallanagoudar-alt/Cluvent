@@ -84,6 +84,7 @@ export default function StudentDayPage() {
     error,
     retry,
     updateEventSeats,
+    invalidateMonth,
   } = useCalendarMonth(targetMonth || undefined);
 
   // Registrations hook
@@ -91,6 +92,7 @@ export default function StudentDayPage() {
     registeredIds,
     getRegistration,
     upsertRegistration,
+    refresh: refreshRegs,
   } = useMyRegistrations();
 
   // Modals state
@@ -645,8 +647,22 @@ export default function StudentDayPage() {
           onClose={() => setSelectedModalEvent(null)}
           registration={getRegistration(selectedModalEvent._id || selectedModalEvent.id)}
           onRegistered={(eventId, remaining, reg) => {
-            if (reg) upsertRegistration(reg);
+            if (reg) {
+              upsertRegistration(reg);
+              if (reg.status === "cancelled") {
+                refreshRegs();
+                const mKey = selectedModalEvent?.startTime?.slice(0, 7);
+                if (mKey) invalidateMonth(mKey);
+              }
+            }
             if (eventId) updateEventSeats(eventId, remaining);
+          }}
+          onCancelled={(eventId, remaining, reg) => {
+            if (reg) upsertRegistration(reg);
+            refreshRegs();
+            if (eventId) updateEventSeats(eventId, remaining);
+            const mKey = selectedModalEvent?.startTime?.slice(0, 7);
+            if (mKey) invalidateMonth(mKey);
           }}
         />
       )}

@@ -242,6 +242,26 @@ export function useCalendarMonth(initialMonth) {
     setCacheVersion((v) => v + 1);
   }, [month]);
 
+  /**
+   * Invalidate cached month(s) and re-fetch if the current month is affected.
+   * @param {string} [targetMonth] - e.g. "2026-11". If omitted, invalidates entire cache.
+   */
+  const invalidateMonth = useCallback(
+    (targetMonth) => {
+      if (targetMonth) {
+        cacheRef.current.delete(targetMonth);
+        if (targetMonth === month) {
+          fetchMonth(month, prevMonthKey, nextMonthKey);
+        }
+      } else {
+        cacheRef.current.clear();
+        fetchMonth(month, prevMonthKey, nextMonthKey);
+      }
+      setCacheVersion((v) => v + 1);
+    },
+    [month, prevMonthKey, nextMonthKey, fetchMonth]
+  );
+
   // Combined allVisibleEvents (all loaded/prefetched months across multi-month cache + current events)
   const allVisibleEvents = useMemo(() => {
     // Reference cacheVersion to trigger recalculation on cache additions
@@ -285,5 +305,6 @@ export function useCalendarMonth(initialMonth) {
     animKey,
     replayAnimation,
     updateEventSeats,
+    invalidateMonth,
   };
 }

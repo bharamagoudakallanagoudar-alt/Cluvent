@@ -268,10 +268,11 @@ export const PROCTORS = [
   },
 ];
 
-function json(route, body, status = 200) {
+function json(route, body, status = 200, headers = {}) {
   return route.fulfill({
     status,
     contentType: "application/json",
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -433,15 +434,113 @@ export async function installApiMocks(page, options = {}) {
     }
 
     if (path === "/api/me/registrations") {
-      return ok(route, { registrations: options.registrations ?? [] });
+      const regs = typeof options.registrations === "function" ? options.registrations() : (options.registrations ?? []);
+      return ok(route, { registrations: regs });
     }
 
     if (path === "/api/public/events") {
       return ok(route, { events: options.publicEvents ?? [] });
     }
 
+    if (path.match(/^\/api\/events\/([^/]+)\/register$/)) {
+      const eventId = path.split("/")[3];
+      if (method === "POST") {
+        if (typeof options.onRegister === "function") {
+          return options.onRegister(route, request, eventId);
+        }
+        if (options.registerLimitReached) {
+          return json(
+            route,
+            {
+              success: false,
+              code: "ACTIVE_REGISTRATION_LIMIT",
+              message:
+                "You already have 5 active upcoming registrations. Cancel one or wait for an event to end before registering again.",
+            },
+            409
+          );
+        }
+        if (options.registerRateLimited) {
+          return json(
+            route,
+            {
+              success: false,
+              code: "REGISTRATION_RATE_LIMITED",
+              message: "Too many registrations. Please wait before trying again.",
+            },
+            429,
+            { "Retry-After": "60" }
+          );
+        }
+        if (options.registerFull) {
+          return json(
+            route,
+            {
+              success: false,
+              message: "Event is full or no longer accepting registrations",
+            },
+            409
+          );
+        }
+        return json(
+          route,
+          {
+            success: true,
+            message: "Registered successfully",
+            data: {
+              registration: { _id: "reg-new", eventId, status: "registered" },
+              remainingSeats: 4,
+            },
+          },
+          201
+        );
+      }
+
+      if (method === "DELETE") {
+        if (typeof options.onCancel === "function") {
+          return options.onCancel(route, request, eventId);
+        }
+        if (options.cancelAlreadyStarted) {
+          return json(
+            route,
+            {
+              success: false,
+              code: "EVENT_ALREADY_STARTED",
+              message: "Registration cannot be cancelled after the event has started",
+            },
+            409
+          );
+        }
+        if (options.cancelDelayMs) {
+          await new Promise((r) => setTimeout(r, options.cancelDelayMs));
+        }
+        return json(
+          route,
+          {
+            success: true,
+            message: "Registration cancelled successfully",
+            data: {
+              registration: { _id: "reg-cancel", eventId, status: "cancelled" },
+            },
+          },
+          200
+        );
+      }
+    }
+
+    if (path.match(/^\/api\/events\/([^/]+)\/qr$/) && method === "GET") {
+      if (options.qr404) {
+        return json(route, { success: false, message: "No registration found" }, 404);
+      }
+      return json(route, { success: true, data: { qrToken: "mock-qr", attended: false } });
+    }
+
     if (path === "/api/public/calendar") {
-      return ok(route, { events: [], truncated: false });
+      const month = url.searchParams.get("month") || "";
+      const evs = typeof options.calendarEvents === "function"
+        ? options.calendarEvents(month)
+        : (options.calendarEvents ?? []);
+      return ok(route, { events: evs, truncated: false });
     }
 
     if (path === "/api/admin/proctors" && method === "GET") {

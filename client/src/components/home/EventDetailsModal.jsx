@@ -5,15 +5,17 @@ import { SAMPLE_SAMPLE_QUERIES } from "../../mock/sampleData.js";
 import { getCategoryChipClass } from "../../utils/categories.js";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
 import { getRegisterState, REGISTER_STATE, REGISTER_LABELS } from "../../utils/registerState.js";
-import { registerForEvent, getEventQr } from "../../api/registrations.js";
+import { registerForEvent, cancelRegistration, getEventQr } from "../../api/registrations.js";
+import { mapRegistrationError } from "../../utils/registrationErrors.js";
 import TicketModal from "../student/TicketModal.jsx";
 import AddToCalendar from "../common/AddToCalendar.jsx";
+import CancelConfirmDialog from "../common/CancelConfirmDialog.jsx";
 import {
   Calendar, MapPin, Users, Award, X, MessageSquare,
   ArrowRight, ShieldCheck, Loader2, CheckCircle2, AlertCircle,
 } from "lucide-react";
 
-export default function EventDetailsModal({ event, onClose, registration, onRegistered }) {
+export default function EventDetailsModal({ event, onClose, registration, onRegistered, onCancelled }) {
   const modalRef = useRef(null);
   const [posterFailed, setPosterFailed] = useState(false);
   const { user, isAuthenticated } = useAuth();
@@ -45,8 +47,15 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
     registration ? "registered" : "idle"
   );
   const [regError, setRegError] = useState(null);
+  const [isLimitReached, setIsLimitReached] = useState(false);
   const [retryCountdown, setRetryCountdown] = useState(0);
   const isRegisteringRef = useRef(false); // double-click guard (ref, not state)
+
+  // Cancel registration state & double-click guard
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
+  const isCancellingRef = useRef(false);
 
   // Ticket modal
   const [showTicket, setShowTicket] = useState(false);
@@ -99,6 +108,7 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
     isRegisteringRef.current = true;
     setRegStatus("registering");
     setRegError(null);
+    setIsLimitReached(false);
 
     try {
       const res = await registerForEvent(eventId);
@@ -112,7 +122,24 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
       setRegStatus("registered");
       if (reg) onRegistered?.(eventId, remaining, reg);
     } catch (err) {
-      if (err?.status === 409) {
+      const mapped = mapRegistrationError(err);
+
+      if (mapped.isLimitReached) {
+        setRegStatus("idle");
+        setRegError(mapped.message);
+        setIsLimitReached(true);
+      } else if (mapped.isRateLimited) {
+        const cooldown = mapped.retryAfter || (() => {
+          const parsed = parseInt(err?.retryAfter, 10);
+          return !isNaN(parsed) && parsed > 0 ? parsed : 60;
+        })();
+        setRetryCountdown(cooldown);
+        setRegStatus("idle");
+        setRegError(null);
+      } else if (err?.status === 401) {
+        // Preserve ?event= when 401 sends the student to login (spec item 7)
+        navigate(`/login?event=${encodeURIComponent(eventId)}`);
+      } else if (err?.status === 409) {
         // Disambiguate: already registered vs event full
         // spec item 2: confirm via getEventQr
         try {
@@ -132,17 +159,6 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
             setRegError(err?.message ?? "Registration failed. Please try again.");
           }
         }
-      } else if (err?.status === 401) {
-        // Preserve ?event= when 401 sends the student to login (spec item 7)
-        navigate(`/login?event=${encodeURIComponent(eventId)}`);
-      } else if (err?.status === 429) {
-        const cooldown = (() => {
-          const parsed = parseInt(err?.retryAfter, 10);
-          return !isNaN(parsed) && parsed > 0 ? parsed : 60;
-        })();
-        setRetryCountdown(cooldown);
-        setRegStatus("idle");
-        setRegError(null);
       } else {
         setRegStatus("idle");
         setRegError(err?.message ?? "Registration failed. Please try again.");
@@ -151,6 +167,38 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
       isRegisteringRef.current = false;
     }
   }, [eventId, navigate, onRegistered]);
+
+  // Handle cancel registration
+  const handleConfirmCancel = useCallback(async () => {
+    if (isCancellingRef.current || !eventId) return;
+    isCancellingRef.current = true;
+    setIsCancelling(true);
+    setCancelError(null);
+
+    try {
+      const res = await cancelRegistration(eventId);
+      const cancelledReg = res?.data?.registration ?? { eventId, status: "cancelled" };
+
+      const newSeats = typeof localSeatsLeft === "number" ? localSeatsLeft + 1 : null;
+      setLocalSeatsLeft(newSeats);
+      setRegStatus("idle");
+      setShowCancelDialog(false);
+
+      onRegistered?.(eventId, newSeats, cancelledReg);
+      onCancelled?.(eventId, newSeats, cancelledReg);
+    } catch (err) {
+      const mapped = mapRegistrationError(err);
+      if (mapped.isAlreadyStarted) {
+        setCancelError(mapped.message || "Registration cannot be cancelled after the event has started");
+        onRegistered?.(eventId, localSeatsLeft, null);
+      } else {
+        setCancelError(mapped.message || "Failed to cancel registration. Please try again.");
+      }
+    } finally {
+      setIsCancelling(false);
+      isCancellingRef.current = false;
+    }
+  }, [eventId, localSeatsLeft, onRegistered, onCancelled]);
 
   if (!event) return null;
 
@@ -222,6 +270,7 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
     // Student — Participant card only (Volunteer card removed from render, code preserved below)
     const isRegistering = regStatus === "registering";
     const isRegistered = regStatus === "registered" || derivedState === REGISTER_STATE.REGISTERED;
+    const isEventStarted = event?.startTime ? new Date(event.startTime) <= new Date() : false;
 
     // Determine button label and disabled state
     let btnLabel = REGISTER_LABELS.IDLE;
@@ -263,8 +312,8 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
 
           {isRegistered ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-2 py-2 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-small font-semibold">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <div className="flex items-center gap-2 py-2 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 text-small font-semibold">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                 <span>{REGISTER_LABELS.REGISTERED}</span>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
@@ -277,6 +326,18 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
                 </button>
                 <AddToCalendar event={event} isRegistered={true} />
               </div>
+              {!isEventStarted && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelError(null);
+                    setShowCancelDialog(true);
+                  }}
+                  className="w-full py-2 rounded-xl text-small font-semibold border border-line bg-card hover:bg-panel text-rose-600 transition-colors focus-visible:outline-2 focus-visible:outline-rose-500 flex items-center justify-center gap-1.5"
+                >
+                  Cancel registration
+                </button>
+              )}
             </div>
           ) : (
             <button
@@ -291,9 +352,26 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
           )}
 
           {regError && (
-            <div className="mt-2 flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span>{regError}</span>
+            <div className="mt-2.5 p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 text-small space-y-1.5">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                <span className="leading-snug">{regError}</span>
+              </div>
+              {isLimitReached && (
+                <div className="pl-6 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate("/student");
+                    }}
+                    className="inline-flex items-center gap-1 font-semibold text-accent hover:underline text-[12px]"
+                  >
+                    <span>View My Registrations</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -538,6 +616,22 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
       {showTicket && (
         <TicketModal event={event} onClose={() => setShowTicket(false)} />
       )}
+
+      {/* Cancel confirmation dialog */}
+      <CancelConfirmDialog
+        isOpen={showCancelDialog}
+        eventTitle={event.title}
+        eventSchedule={schedule?.primary ? `${schedule.primary} · ${schedule.secondary}` : null}
+        isCancelling={isCancelling}
+        errorMessage={cancelError}
+        onConfirm={handleConfirmCancel}
+        onClose={() => {
+          if (!isCancelling) {
+            setShowCancelDialog(false);
+            setCancelError(null);
+          }
+        }}
+      />
     </>
   );
 }

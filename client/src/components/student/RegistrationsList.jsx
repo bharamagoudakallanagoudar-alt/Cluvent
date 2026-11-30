@@ -10,9 +10,12 @@
  * - "View ticket" action (for non-cancelled events)
  */
 
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
+import { cancelRegistration } from "../../api/registrations.js";
+import { mapRegistrationError } from "../../utils/registrationErrors.js";
+import CancelConfirmDialog from "../common/CancelConfirmDialog.jsx";
 import { Calendar, Clock, MapPin, QrCode, AlertCircle, Loader2 } from "lucide-react";
 
 export default function RegistrationsList({
@@ -23,8 +26,45 @@ export default function RegistrationsList({
   error,
   onRetry,
   onOpenTicket,
+  onCancelled,
 }) {
   const [tab, setTab] = useState("upcoming");
+
+  // Cancellation state
+  const [selectedCancelReg, setSelectedCancelReg] = useState(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
+  const isCancellingRef = useRef(false);
+
+  const handleConfirmCancel = useCallback(async () => {
+    if (isCancellingRef.current || !selectedCancelReg) return;
+    const ev = selectedCancelReg.eventId || selectedCancelReg;
+    const eventId = ev._id || ev.id;
+    if (!eventId) return;
+
+    isCancellingRef.current = true;
+    setIsCancelling(true);
+    setCancelError(null);
+
+    try {
+      const res = await cancelRegistration(eventId);
+      const cancelledReg = res?.data?.registration ?? { ...selectedCancelReg, status: "cancelled" };
+
+      setSelectedCancelReg(null);
+      onCancelled?.(selectedCancelReg, cancelledReg);
+    } catch (err) {
+      const mapped = mapRegistrationError(err);
+      if (mapped.isAlreadyStarted) {
+        setCancelError(mapped.message || "Registration cannot be cancelled after the event has started");
+        onRetry?.();
+      } else {
+        setCancelError(mapped.message || "Failed to cancel registration. Please try again.");
+      }
+    } finally {
+      setIsCancelling(false);
+      isCancellingRef.current = false;
+    }
+  }, [selectedCancelReg, onCancelled, onRetry]);
 
   if (error) {
     return (
@@ -119,6 +159,8 @@ export default function RegistrationsList({
             const venueName = ev.venueId?.name || ev.venueName || "Campus Venue";
             const clubName = ev.clubId?.name || ev.clubName || "BMSCE Club";
 
+            const isStarted = ev.startTime ? new Date(ev.startTime) <= new Date() : false;
+
             return (
               <div
                 key={reg._id}
@@ -159,21 +201,55 @@ export default function RegistrationsList({
                   </div>
                 </div>
 
-                {reg.status !== "cancelled" && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenTicket(ev)}
-                    className="shrink-0 px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:opacity-95 shadow transition-all flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-accent"
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                    <span>View ticket</span>
-                  </button>
-                )}
+                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                  {reg.status === "registered" && !reg.attended && !isStarted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancelError(null);
+                        setSelectedCancelReg(reg);
+                      }}
+                      className="px-3 py-2 rounded-xl border border-line bg-card hover:bg-panel text-rose-600 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-rose-500"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  {reg.status !== "cancelled" && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenTicket(ev)}
+                      className="px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:opacity-95 shadow transition-all flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                      <span>View ticket</span>
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {/* Cancel Confirmation Dialog */}
+      <CancelConfirmDialog
+        isOpen={Boolean(selectedCancelReg)}
+        eventTitle={selectedCancelReg?.eventId?.title || selectedCancelReg?.title || "Event"}
+        eventSchedule={
+          selectedCancelReg?.eventId
+            ? `${formatEventSchedule(selectedCancelReg.eventId).primary} · ${formatEventSchedule(selectedCancelReg.eventId).secondary}`
+            : null
+        }
+        isCancelling={isCancelling}
+        errorMessage={cancelError}
+        onConfirm={handleConfirmCancel}
+        onClose={() => {
+          if (!isCancelling) {
+            setSelectedCancelReg(null);
+            setCancelError(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -92,6 +92,7 @@ export default function StudentDashboard() {
     canPrev: canPrevCal,
     slideDirection: calSlideDir,
     updateEventSeats: updateCalSeats,
+    invalidateMonth: invalidateCalMonth,
   } = useCalendarMonth(initialMonth);
 
   // Keep URL query param synced with active calendar month
@@ -194,6 +195,28 @@ export default function StudentDashboard() {
   const profileMeta = profileStatus ? getProfileStatusMeta(profileStatus) : null;
   const profileNote = pointsData?.profileVerification?.note;
 
+  const handleRegistrationCancelled = useCallback(
+    (cancelledReg, apiRegistration) => {
+      const reg = apiRegistration || (cancelledReg ? { ...cancelledReg, status: "cancelled" } : null);
+      if (reg) {
+        upsertRegistration(reg);
+      }
+      refreshRegs();
+      fetchPoints();
+
+      // Invalidate calendar month cache for affected event
+      const ev = cancelledReg?.eventId || cancelledReg;
+      const startTime = ev?.startTime;
+      if (startTime) {
+        const monthKey = startTime.slice(0, 7);
+        invalidateCalMonth(monthKey);
+      } else {
+        invalidateCalMonth();
+      }
+    },
+    [upsertRegistration, refreshRegs, fetchPoints, invalidateCalMonth]
+  );
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       
@@ -290,6 +313,7 @@ export default function StudentDashboard() {
           error={regsError}
           onRetry={refreshRegs}
           onOpenTicket={(ev) => setTicketEvent(ev)}
+          onCancelled={handleRegistrationCancelled}
         />
       </div>
 
@@ -328,9 +352,17 @@ export default function StudentDashboard() {
           onClose={() => setSelectedEventModal(null)}
           registration={getRegistration(selectedEventModal._id || selectedEventModal.id)}
           onRegistered={(eventId, remaining, reg) => {
-            if (reg) upsertRegistration(reg);
+            if (reg) {
+              upsertRegistration(reg);
+              if (reg.status === "cancelled") {
+                handleRegistrationCancelled(reg, reg);
+              }
+            }
             if (eventId) updateCalSeats(eventId, remaining);
             fetchPoints();
+          }}
+          onCancelled={(eventId, remaining, reg) => {
+            handleRegistrationCancelled({ _id: eventId, eventId: selectedEventModal }, reg);
           }}
         />
       )}
