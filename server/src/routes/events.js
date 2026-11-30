@@ -1,6 +1,7 @@
 import express from "express";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { audit } from "../middleware/audit.js";
+import { registrationRateLimiter } from "../middleware/rateLimiter.js";
 import {
   checkConflict,
   createEvent,
@@ -153,6 +154,7 @@ router.get(
 router.post(
   "/:id/register",
   requireRole("student"),
+  registrationRateLimiter,
   audit(
     "REGISTER_EVENT",
     "Registration",
@@ -164,6 +166,7 @@ router.post(
 router.delete(
   "/:id/register",
   requireRole("student"),
+  registrationRateLimiter,
   audit(
     "CANCEL_REGISTRATION",
     "Registration",

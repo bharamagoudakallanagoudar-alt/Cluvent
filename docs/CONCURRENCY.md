@@ -106,3 +106,22 @@ Applies safe, guarded updates to fix mismatched counters.
 cd server
 npm run reconcile-registered-count -- --apply --db=cluvent
 ```
+
+---
+
+## 5. Per-Student Active Registration Cap (SEC-2)
+
+`POST /api/events/:id/register` reserves one of a student's active-registration slots before claiming an event seat. `MAX_ACTIVE_REGISTRATIONS` defaults to 10. Reservations represent `registered`, `waitlisted`, and `offered` registrations for events that have not ended.
+
+The cap uses a conditional atomic update on one private User document array, rather than a count-then-insert sequence. Parallel requests therefore serialize on the user document and cannot both take the last slot. Pre-feature registrations are imported once with an idempotent conditional update. All quota fields and the Registration quota token are `select: false` and are stripped from JSON responses.
+
+If the cap is reached, the server reconciles reservations against real Registration and Event documents, then retries once. Missing, terminal, cancelled, archived, deleted, and ended-event registrations are removed. Fresh in-flight reservations are retained for up to 60 seconds so reconciliation cannot reopen a slot during a concurrent registration; older orphaned pending reservations are treated as leaks and removed.
+
+Reservations are released on:
+
+- Failed event-seat claims and every failed Registration creation path, including duplicate-index losses.
+- Successful student cancellation before event start.
+- Lead/admin event cancellation, including events that have already started.
+- Event hard-delete rollback during concurrent event creation.
+
+The existing atomic event-seat claim and `uniq_active_registration` index are unchanged. Student self-cancellation returns `409 EVENT_ALREADY_STARTED` at or after event start; lead/admin event cancellation is not subject to that cutoff. Registration and cancellation writes also share a per-authenticated-user limit of 30 requests per 15 minutes by default (`REGISTRATION_RATE_LIMIT`), returning `429 REGISTRATION_RATE_LIMITED`.

@@ -61,9 +61,20 @@ const registrationSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    quotaToken: {
+      type: String,
+      default: null,
+      select: false,
+    },
   },
   {
     timestamps: true,
+    toJSON: {
+      transform: (_doc, ret) => {
+        delete ret.quotaToken;
+        return ret;
+      },
+    },
   }
 );
 

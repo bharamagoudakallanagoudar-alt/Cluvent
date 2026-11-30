@@ -2,6 +2,22 @@ import crypto from "crypto";
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
+import {
+  releaseRegistrationReservation,
+  releaseReservation,
+  reserveActiveRegistration,
+} from "../services/registrationQuota.service.js";
+
+async function rollbackSeatClaimAndReservation(eventId, userId, quotaToken) {
+  try {
+    await Event.findOneAndUpdate(
+      { _id: eventId, registeredCount: { $gt: 0 } },
+      { $inc: { registeredCount: -1 } }
+    );
+  } finally {
+    await releaseReservation(userId, quotaToken);
+  }
+}
 
 /**
  * POST /api/events/:id/register
@@ -78,6 +94,29 @@ export const registerForEvent = async (req, res, next) => {
       });
     }
 
+    const reservation = await reserveActiveRegistration({
+      userId: req.user.id,
+      eventId: id,
+      endTime: existing.endTime,
+    });
+
+    if (reservation.status === "duplicate") {
+      return res.status(409).json({
+        success: false,
+        message: "You are already registered or on waitlist for this event",
+      });
+    }
+
+    if (reservation.status === "limit") {
+      return res.status(409).json({
+        success: false,
+        code: "ACTIVE_REGISTRATION_LIMIT",
+        message: `You already have ${reservation.limit} active upcoming registrations. Cancel one or wait for an event to end before registering again.`,
+      });
+    }
+
+    const quotaToken = reservation.token;
+
     // Atomic claim filter per Core Rule 2 & approval specs
     const claimFilter = {
       _id: id,
@@ -106,13 +145,20 @@ export const registerForEvent = async (req, res, next) => {
       ],
     };
 
-    const claimedEvent = await Event.findOneAndUpdate(
-      claimFilter,
-      { $inc: { registeredCount: 1 } },
-      { new: true }
-    );
+    let claimedEvent;
+    try {
+      claimedEvent = await Event.findOneAndUpdate(
+        claimFilter,
+        { $inc: { registeredCount: 1 } },
+        { new: true }
+      );
+    } catch (error) {
+      await releaseReservation(req.user.id, quotaToken);
+      throw error;
+    }
 
     if (!claimedEvent) {
+      await releaseReservation(req.user.id, quotaToken);
       return res.status(409).json({
         success: false,
         message: "Event is full or no longer accepting registrations",
@@ -134,6 +180,7 @@ export const registerForEvent = async (req, res, next) => {
           userId: req.user.id,
           status: "registered",
           qrToken,
+          quotaToken,
         });
         break;
       } catch (err) {
@@ -143,23 +190,22 @@ export const registerForEvent = async (req, res, next) => {
             continue;
           }
           // Duplicate user registration: decrement seat with registeredCount > 0 guard
-          await Event.findOneAndUpdate(
-            { _id: id, registeredCount: { $gt: 0 } },
-            { $inc: { registeredCount: -1 } }
-          );
+          await rollbackSeatClaimAndReservation(id, req.user.id, quotaToken);
           return res.status(409).json({
             success: false,
             message: "You are already registered for this event",
           });
         }
 
-        // Any other failure: rollback seat decrement
-        await Event.findOneAndUpdate(
-          { _id: id, registeredCount: { $gt: 0 } },
-          { $inc: { registeredCount: -1 } }
-        );
+        // Any other failure: rollback seat decrement and release quota
+        await rollbackSeatClaimAndReservation(id, req.user.id, quotaToken);
         throw err;
       }
+    }
+
+    if (!registration) {
+      await rollbackSeatClaimAndReservation(id, req.user.id, quotaToken);
+      throw new Error("Failed to allocate a unique registration QR token");
     }
 
     return res.status(201).json({
@@ -200,12 +246,30 @@ export const cancelRegistration = async (req, res, next) => {
       });
     }
 
+    const event = await Event.findById(id)
+      .select("startTime")
+      .setOptions({ includeArchived: true });
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    if (new Date(event.startTime) <= new Date()) {
+      return res.status(409).json({
+        success: false,
+        code: "EVENT_ALREADY_STARTED",
+        message: "Registration cannot be cancelled after the event has started",
+      });
+    }
+
     // Atomic conditional cancel
     const cancelledReg = await Registration.findOneAndUpdate(
       { eventId: id, userId: req.user.id, status: "registered" },
       { $set: { status: "cancelled" } },
       { new: true }
-    );
+    ).select("+quotaToken");
 
     if (!cancelledReg) {
       return res.status(404).json({
@@ -213,6 +277,8 @@ export const cancelRegistration = async (req, res, next) => {
         message: "No active registration found for this event",
       });
     }
+
+    await releaseRegistrationReservation(cancelledReg);
 
     // Decrement seat count atomically with registeredCount > 0 guard
     await Event.findOneAndUpdate(

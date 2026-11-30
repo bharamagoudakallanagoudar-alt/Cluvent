@@ -166,4 +166,30 @@ export function createProctorRateLimiter(options = {}) {
 
 export const proctorRateLimiter = createProctorRateLimiter();
 
+/**
+ * Creates a shared per-user limiter for registration and cancellation writes.
+ */
+export function createRegistrationRateLimiter(options = {}) {
+  const windowMs = options.windowMs || 15 * 60 * 1000;
+  const max = options.max || Number(process.env.REGISTRATION_RATE_LIMIT) || 30;
+
+  return rateLimit({
+    windowMs,
+    max,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        code: "REGISTRATION_RATE_LIMITED",
+        message: "Too many registration changes. Please try again after 15 minutes.",
+      });
+    },
+  });
+}
+
+export const registrationRateLimiter = createRegistrationRateLimiter();
+
 

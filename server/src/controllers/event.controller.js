@@ -4,6 +4,7 @@ import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import ActivityCategory from "../models/ActivityCategory.js";
 import { checkVenueConflict, findVenueConflicts } from "../services/venueConflict.js";
+import { releaseEventReservations } from "../services/registrationQuota.service.js";
 
 // Strict ISO 8601 with required timezone (Z or +/-HH:mm / +/-HHmm)
 const ISO_8601_TIMEZONE_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/;
@@ -403,6 +404,7 @@ export const createEvent = async (req, res, next) => {
 
     if (smallerIdEvent) {
       await Event.findByIdAndDelete(newEvent._id);
+      await releaseEventReservations(newEvent._id);
       return res.status(409).json({
         success: false,
         message: "Venue booking collision detected during concurrent submission",
@@ -891,6 +893,8 @@ export const cancelEvent = async (req, res, next) => {
         message: "Event not found or already cancelled",
       });
     }
+
+    await releaseEventReservations(cancelled._id);
 
     return res.status(200).json({
       success: true,

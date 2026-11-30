@@ -136,9 +136,44 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
+    registrationQuotaReservations: {
+      type: [
+        {
+          _id: false,
+          token: { type: String, required: true },
+          registrationId: { type: mongoose.Schema.Types.ObjectId, ref: "Registration", default: null },
+          eventId: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
+          endTime: { type: Date, required: true },
+          createdAt: { type: Date, required: true },
+        },
+      ],
+      default: [],
+      select: false,
+    },
+    registrationQuotaInitialized: {
+      type: Boolean,
+      default: false,
+      select: false,
+    },
+    registrationQuotaVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,
+    toJSON: {
+      transform: (_doc, ret) => {
+        delete ret.passwordHash;
+        delete ret.failedLoginCount;
+        delete ret.lockedUntil;
+        delete ret.registrationQuotaReservations;
+        delete ret.registrationQuotaInitialized;
+        delete ret.registrationQuotaVersion;
+        return ret;
+      },
+    },
   }
 );
 
