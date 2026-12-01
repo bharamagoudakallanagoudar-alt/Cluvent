@@ -661,3 +661,58 @@ body,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Shared AsyncState & VerificationBadge theme-token classes (no dark: / CSS-var opacity modifiers) */
+.cv-skeleton {
+  background-color: color-mix(in srgb, var(--muted) 20%, var(--card-bg));
+}
+
+.cv-empty-state {
+  background-color: color-mix(in srgb, var(--card-bg) 55%, var(--bg));
+}
+
+.cv-error-state {
+  border-color: var(--cat-cultural-border);
+  background-color: var(--cat-cultural-bg);
+  color: var(--cat-cultural-text);
+}
+
+.cv-error-retry {
+  border-color: var(--cat-cultural-border);
+  color: var(--cat-cultural-text);
+}
+
+.cv-error-retry:hover {
+  background-color: color-mix(in srgb, var(--cat-cultural-dot) 18%, transparent);
+}
+
+.cv-badge-success {
+  background-color: var(--cat-social-bg);
+  color: var(--cat-social-text);
+  border-color: var(--cat-social-border);
+}
+
+.cv-badge-warning {
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #92400E;
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+[data-theme="dark"] .cv-badge-warning {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #FCD34D;
+  border-color: rgba(245, 158, 11, 0.30);
+}
+
+.cv-badge-danger {
+  background-color: var(--cat-cultural-bg);
+  color: var(--cat-cultural-text);
+  border-color: var(--cat-cultural-border);
+}
+
+.cv-badge-neutral {
+  background-color: color-mix(in srgb, var(--line) 50%, var(--card-bg));
+  color: var(--muted);
+  border-color: var(--line);
+}
+
