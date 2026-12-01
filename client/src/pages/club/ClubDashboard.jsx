@@ -1,187 +1,713 @@
-import { Link } from "react-router-dom";
+/**
+ * client/src/pages/club/ClubDashboard.jsx
+ *
+ * Club Lead Command Center (/club):
+ * - 6 KPI cards (Pending, Approved, Rejected, Cancelled, Upcoming registrations, Attendance rate)
+ * - Unassigned club guard state
+ * - URL-synced status filter & paginated My Events list (table at >=640px, cards below)
+ * - Create/Edit Event modal with IST schedule & live clash warning
+ * - Cancel Event dialog matching real server quota/archive behavior
+ * - Venue-Clash Calendar (reusing useCalendarMonth with scoped cache)
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { 
-  ArrowLeft, 
-  Calendar, 
-  QrCode, 
-  LogOut, 
-  CheckCircle2, 
-  Users, 
-  Plus, 
-  Sparkles, 
-  Clock, 
-  ShieldCheck,
-  Search
+import {
+  cancelClubEvent,
+  getActiveVenues,
+  getActivityCategories,
+  getClubEvents,
+  getClubSummary,
+} from "../../api/club.js";
+import {
+  CLUB_EVENT_FILTER_TABS,
+  buildClubSearchParams,
+  getEventStatusMeta,
+  parseClubQuery,
+} from "../../utils/clubHelpers.js";
+import { formatIstChipTime, getIstDateParts } from "../../utils/calendarBucketing.js";
+import VenueClashCalendar from "../../components/common/VenueClashCalendar.jsx";
+import EventFormModal from "../../components/club/EventFormModal.jsx";
+import CancelEventDialog from "../../components/club/CancelEventDialog.jsx";
+import {
+  AlertCircle,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  MapPin,
+  Pencil,
+  Plus,
+  QrCode,
+  RefreshCw,
+  ShieldAlert,
+  Trash2,
 } from "lucide-react";
 
+function KpiCard({ label, value, hint, loading }) {
+  return (
+    <div className="rounded-2xl border border-line bg-card p-4 space-y-1.5">
+      <div className="text-[11px] font-semibold text-muted">{label}</div>
+      {loading ? (
+        <div className="h-7 w-14 rounded-lg cv-skeleton animate-pulse" />
+      ) : (
+        <div className="text-2xl font-black text-ink tabular-nums">{value}</div>
+      )}
+      {hint && <div className="text-[10px] text-muted leading-tight">{hint}</div>}
+    </div>
+  );
+}
+
 export default function ClubDashboard() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryState = useMemo(() => parseClubQuery(searchParams), [searchParams]);
+
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState(null);
+
+  const [events, setEvents] = useState([]);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 10, pages: 1 });
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState(null);
+
+  const [venues, setVenues] = useState([]);
+  const [categories, setCategories] = useState([]);
+
+  const [banner, setBanner] = useState(null);
+  const [formState, setFormState] = useState({ open: false, mode: "create", event: null });
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
+
+  const [calendarInvalidate, setCalendarInvalidate] = useState({ version: 0, month: null });
+
+  const summaryAbortRef = useRef(null);
+  const summaryReqRef = useRef(0);
+  const eventsAbortRef = useRef(null);
+  const eventsReqRef = useRef(0);
+  const metaAbortRef = useRef(null);
+
+  const updateQuery = useCallback(
+    (patch) => {
+      const next = {
+        status: patch.status !== undefined ? patch.status : queryState.status,
+        page: patch.page !== undefined ? patch.page : queryState.page,
+      };
+      setSearchParams(buildClubSearchParams(next), { replace: true });
+    },
+    [queryState.status, queryState.page, setSearchParams]
+  );
+
+  const loadSummary = useCallback(async () => {
+    summaryAbortRef.current?.abort();
+    const controller = new AbortController();
+    summaryAbortRef.current = controller;
+    const reqId = ++summaryReqRef.current;
+
+    setSummaryLoading(true);
+    setSummaryError(null);
+    try {
+      const res = await getClubSummary({ signal: controller.signal });
+      if (reqId !== summaryReqRef.current || controller.signal.aborted) return;
+      setSummary(res?.data ?? null);
+    } catch (err) {
+      if (controller.signal.aborted || reqId !== summaryReqRef.current) return;
+      setSummaryError(err?.message ?? "Failed to load club summary.");
+    } finally {
+      if (reqId === summaryReqRef.current) setSummaryLoading(false);
+    }
+  }, []);
+
+  const resolvedClubId = user?.clubId || summary?.club?.id || null;
+
+  const loadEvents = useCallback(async () => {
+    if (!resolvedClubId) {
+      setEvents([]);
+      setPagination({ total: 0, page: 1, limit: 10, pages: 1 });
+      setEventsLoading(false);
+      setEventsError(null);
+      return;
+    }
+
+    eventsAbortRef.current?.abort();
+    const controller = new AbortController();
+    eventsAbortRef.current = controller;
+    const reqId = ++eventsReqRef.current;
+
+    setEventsLoading(true);
+    setEventsError(null);
+
+    try {
+      const res = await getClubEvents(
+        {
+          clubId: resolvedClubId,
+          status: queryState.status,
+          page: queryState.page,
+          limit: 10,
+          includeArchived: true,
+        },
+        { signal: controller.signal }
+      );
+      if (reqId !== eventsReqRef.current || controller.signal.aborted) return;
+
+      const list = Array.isArray(res?.data?.events) ? res.data.events : [];
+      const pag = res?.data?.pagination ?? { total: 0, page: 1, limit: 10, pages: 1 };
+      const maxPages = Math.max(1, pag.pages || 1);
+
+      if (queryState.page > maxPages) {
+        updateQuery({ page: maxPages });
+        return;
+      }
+
+      setEvents(list);
+      setPagination({
+        total: pag.total ?? list.length,
+        page: pag.page ?? queryState.page,
+        limit: pag.limit ?? 10,
+        pages: maxPages,
+      });
+    } catch (err) {
+      if (controller.signal.aborted || reqId !== eventsReqRef.current) return;
+      setEventsError(err?.message ?? "Failed to load club events.");
+    } finally {
+      if (reqId === eventsReqRef.current) setEventsLoading(false);
+    }
+  }, [resolvedClubId, queryState.status, queryState.page, updateQuery]);
+
+  const loadFormMetadata = useCallback(async () => {
+    metaAbortRef.current?.abort();
+    const controller = new AbortController();
+    metaAbortRef.current = controller;
+    try {
+      const [venRes, catRes] = await Promise.all([
+        getActiveVenues({ signal: controller.signal }),
+        getActivityCategories({ signal: controller.signal }),
+      ]);
+      if (controller.signal.aborted) return;
+      setVenues(Array.isArray(venRes?.data?.venues) ? venRes.data.venues : []);
+      setCategories(Array.isArray(catRes?.data?.categories) ? catRes.data.categories : []);
+    } catch {
+      // Non-fatal; EventFormModal handles empty lists gracefully
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSummary();
+    loadFormMetadata();
+    return () => {
+      summaryAbortRef.current?.abort();
+      metaAbortRef.current?.abort();
+    };
+  }, [loadSummary, loadFormMetadata]);
+
+  useEffect(() => {
+    loadEvents();
+    return () => eventsAbortRef.current?.abort();
+  }, [loadEvents]);
+
+  const bumpCalendarMonth = useCallback((isoDate) => {
+    let targetMonth = null;
+    if (isoDate) {
+      const { year, month } = getIstDateParts(isoDate);
+      if (!isNaN(year) && !isNaN(month)) {
+        targetMonth = `${year}-${String(month).padStart(2, "0")}`;
+      }
+    }
+    setCalendarInvalidate((prev) => ({ version: prev.version + 1, month: targetMonth }));
+  }, []);
+
+  const handleSavedEvent = useCallback(
+    (savedEvent) => {
+      setBanner(
+        formState.mode === "edit"
+          ? "Event updated successfully."
+          : "Event proposal submitted for Admin review."
+      );
+      loadSummary();
+      loadEvents();
+      bumpCalendarMonth(savedEvent?.startTime);
+    },
+    [formState.mode, loadSummary, loadEvents, bumpCalendarMonth]
+  );
+
+  const handleConfirmCancel = useCallback(async () => {
+    if (!cancelTarget || cancelBusy) return;
+    const eid = cancelTarget._id || cancelTarget.id;
+    setCancelBusy(true);
+    setCancelError(null);
+    try {
+      await cancelClubEvent(eid);
+      const startTime = cancelTarget.startTime;
+      setCancelTarget(null);
+      setBanner(`Cancelled "${cancelTarget.title}".`);
+      await Promise.all([loadSummary(), loadEvents()]);
+      bumpCalendarMonth(startTime);
+    } catch (err) {
+      setCancelError(err?.data?.message || err?.message || "Failed to cancel event.");
+    } finally {
+      setCancelBusy(false);
+    }
+  }, [cancelTarget, cancelBusy, loadSummary, loadEvents, bumpCalendarMonth]);
+
+  const counts = summary?.countsByStatus || {
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    cancelled: 0,
+  };
+  const hasAssignedClub = summaryLoading ? Boolean(user?.clubId) : Boolean(summary?.club || user?.clubId);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      
-      {/* Top Navigation & Profile Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-line bg-glass text-xs font-semibold text-ink hover:text-accent transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Home</span>
-          </Link>
-          <span className="text-xs text-muted">/ Club Leadership Portal</span>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <div className="text-xs font-bold text-ink">{user?.name || "Club Lead"}</div>
-            <div className="text-[11px] text-muted">
-              {user?.clubId ? `Lead ID: ${user.clubId.substring(0, 8)}...` : user?.email}
-            </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      {/* Header */}
+      <div className="rounded-3xl border border-line bg-card p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-accent">
+            Club Leadership Portal
           </div>
-          <button
-            onClick={logout}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/20 transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Header Banner */}
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-line flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 mb-3">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Verified Club Leadership</span>
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
-            Club Command Center
+          <h1 className="text-2xl sm:text-3xl font-black text-ink tracking-tight">
+            {summary?.club?.name || "Club Dashboard"}
           </h1>
-          <p className="text-xs sm:text-sm text-muted mt-2 max-w-xl">
-            Schedule hall venues with automated conflict checking, manage event registrations, launch QR check-ins, and publish updates.
+          <p className="text-xs text-muted max-w-2xl">
+            Propose campus events, track registrations and attendance, scan door QR passes, and
+            submit activity points for Proctor verification.
           </p>
         </div>
 
-        <button 
-          disabled
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-accent text-white font-bold text-xs opacity-60 cursor-not-allowed shadow-md shrink-0"
-          title="Create event form connects in upcoming event management tasks"
+        <button
+          type="button"
+          disabled={!hasAssignedClub || summaryLoading}
+          onClick={() => setFormState({ open: true, mode: "create", event: null })}
+          className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent text-onaccent text-xs font-bold hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-accent"
         >
-          <Plus className="w-4 h-4" />
-          <span>Create New Event (T13)</span>
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          <span>Create Event</span>
         </button>
       </div>
 
-      {/* Overview Stat Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="glass-panel p-5 rounded-2xl border border-line">
-          <div className="text-xs font-medium text-muted">Semester Events</div>
-          <div className="text-2xl font-extrabold text-ink mt-2">--</div>
-          <div className="text-[10px] text-muted mt-1 flex items-center gap-1">
-            <Calendar className="w-3 h-3 text-accent" />
-            <span>Across campus venues</span>
-          </div>
+      {/* Feedback Banner */}
+      {banner && (
+        <div
+          role="status"
+          className="rounded-2xl border tone-success p-3.5 text-xs font-semibold flex items-center justify-between gap-2"
+        >
+          <span>{banner}</span>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            className="underline text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            Dismiss
+          </button>
         </div>
+      )}
 
-        <div className="glass-panel p-5 rounded-2xl border border-line">
-          <div className="text-xs font-medium text-muted">Total Registrations</div>
-          <div className="text-2xl font-extrabold text-ink mt-2">--</div>
-          <div className="text-[10px] text-muted mt-1 flex items-center gap-1">
-            <Users className="w-3 h-3 text-emerald-500" />
-            <span>Atomic seat allocation</span>
-          </div>
-        </div>
-
-        <div className="glass-panel p-5 rounded-2xl border border-line">
-          <div className="text-xs font-medium text-muted">Attendance Rate</div>
-          <div className="text-2xl font-extrabold text-accent mt-2">--%</div>
-          <div className="text-[10px] text-muted mt-1 flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3 text-accent" />
-            <span>Verified QR scans</span>
-          </div>
-        </div>
-
-        <div className="glass-panel p-5 rounded-2xl border border-line">
-          <div className="text-xs font-medium text-muted">Awaiting Approval</div>
-          <div className="text-2xl font-extrabold text-amber-500 mt-2">--</div>
-          <div className="text-[10px] text-muted mt-1 flex items-center gap-1">
-            <Clock className="w-3 h-3 text-amber-500" />
-            <span>Admin hall review</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Grid: My Events + Scanner & Slot Finder */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Left Column: Events Table Preview */}
-        <div className="lg:col-span-2 glass-panel rounded-3xl p-6 border border-line">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-ink flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-accent" />
-              <span>Organized Events</span>
-            </h2>
-            <span className="text-[11px] font-medium text-muted bg-line/50 px-2 py-0.5 rounded-md">
-              T13+ Feature
-            </span>
-          </div>
-
-          <div className="p-8 text-center rounded-2xl border border-dashed border-line bg-glass/30">
-            <Sparkles className="w-10 h-10 text-muted mx-auto mb-3 opacity-60" />
-            <p className="text-xs font-semibold text-ink">Club Event Pipeline</p>
-            <p className="text-[11px] text-muted max-w-sm mx-auto mt-1">
-              Full event management (drafting, venue conflict checking, attendee list download, and cancellation workflows) will connect in subsequent tasks.
+      {/* Unassigned Club State */}
+      {!summaryLoading && !summaryError && !hasAssignedClub && (
+        <div
+          role="status"
+          data-testid="unassigned-club-banner"
+          className="rounded-2xl border tone-warning p-5 flex items-start gap-3"
+        >
+          <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-1">
+            <h2 className="text-sm font-extrabold">No club assigned to your account yet</h2>
+            <p className="text-xs leading-relaxed">
+              Your Club Lead account does not currently hold an assigned club. Contact a Faculty
+              Administrator to assign your club before creating or managing events.
             </p>
           </div>
         </div>
+      )}
 
-        {/* Right Column: Live Check-in & Smart Slot Finder */}
-        <div className="space-y-6">
-          <div className="glass-panel rounded-3xl p-6 border border-line">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-accent" />
-                <span>Live Check-in Scanner</span>
-              </h2>
-              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-accent/10 text-accent border border-accent/20">
-                P1 Spec
-              </span>
+      {/* Summary Error or KPI Cards */}
+      {summaryError ? (
+        <div
+          role="alert"
+          className="rounded-2xl border tone-danger p-4 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{summaryError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={loadSummary}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent text-onaccent text-xs font-bold focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+        </div>
+      ) : (
+        <div
+          data-testid="club-kpi-grid"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"
+        >
+          <KpiCard label="Pending" value={counts.pending ?? 0} hint="Awaiting Admin" loading={summaryLoading} />
+          <KpiCard label="Approved" value={counts.approved ?? 0} hint="Live / completed" loading={summaryLoading} />
+          <KpiCard label="Rejected" value={counts.rejected ?? 0} hint="Needs revision" loading={summaryLoading} />
+          <KpiCard label="Cancelled" value={counts.cancelled ?? 0} hint="Archived events" loading={summaryLoading} />
+          <KpiCard
+            label="Upcoming registrations"
+            value={summary?.upcomingRegistrations ?? 0}
+            hint="Active seats filled"
+            loading={summaryLoading}
+          />
+          <KpiCard
+            label="Attendance rate"
+            value={`${summary?.attendanceRate ?? 0}%`}
+            hint="Ended approved events"
+            loading={summaryLoading}
+          />
+        </div>
+      )}
+
+      {/* My Events Section */}
+      {hasAssignedClub && (
+        <section
+          aria-label="My Club Events"
+          className="rounded-3xl border border-line bg-card p-5 sm:p-7 space-y-5"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-accent" aria-hidden="true" />
+              <h2 className="text-base font-extrabold text-ink">My Club Events</h2>
+              {!eventsLoading && (
+                <span className="text-[11px] font-semibold text-muted tabular-nums">
+                  ({pagination.total})
+                </span>
+              )}
             </div>
 
-            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-line text-center shadow-inner">
-              <QrCode className="w-12 h-12 text-accent mx-auto mb-2 opacity-80" />
-              <div className="text-xs font-bold text-ink">Idempotent Door Scanner</div>
-              <p className="text-[11px] text-muted mt-1">
-                Scans student tickets with instant duplicate prevention and offline resilience.
-              </p>
+            {/* Filter Chips */}
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
+              {CLUB_EVENT_FILTER_TABS.map((tab) => {
+                const active = queryState.status === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateQuery({ status: tab.key, page: 1 })}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                      active
+                        ? "bg-accent text-onaccent border-accent"
+                        : "bg-raised text-ink border-line hover:border-accent"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {eventsError ? (
+            <div
+              role="alert"
+              className="rounded-2xl border tone-danger p-4 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{eventsError}</span>
+              </div>
               <button
-                disabled
-                className="mt-4 w-full py-2.5 rounded-xl border border-line bg-glass text-xs font-bold text-ink opacity-60 cursor-not-allowed"
+                type="button"
+                onClick={loadEvents}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent text-onaccent text-xs font-bold focus-visible:outline-2 focus-visible:outline-accent"
               >
-                Open Camera Scanner (T15)
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Retry</span>
               </button>
             </div>
-          </div>
-
-          <div className="glass-panel rounded-3xl p-6 border border-line">
-            <h2 className="text-base font-bold text-ink flex items-center gap-2 mb-3">
-              <Search className="w-4 h-4 text-accent" />
-              <span>Smart Slot Finder</span>
-            </h2>
-            <p className="text-xs text-muted mb-4">
-              Find unoccupied hall slots without manual spreadsheet checks.
-            </p>
-            <div className="p-3 rounded-xl border border-line bg-glass/40 text-xs text-muted text-center">
-              Available in Event Management (T13)
+          ) : eventsLoading ? (
+            <div role="status" aria-label="Loading events" className="space-y-3">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div key={idx} className="rounded-2xl border border-line bg-raised p-4 space-y-2">
+                  <div className="h-4 w-1/3 rounded cv-skeleton animate-pulse" />
+                  <div className="h-3 w-2/3 rounded cv-skeleton animate-pulse" />
+                </div>
+              ))}
             </div>
-          </div>
-        </div>
+          ) : events.length === 0 ? (
+            <div
+              role="status"
+              className="rounded-2xl border border-dashed border-line bg-raised p-8 text-center space-y-2"
+            >
+              <p className="text-sm font-bold text-ink">
+                No {queryState.status === "all" ? "" : `${queryState.status} `}events found
+              </p>
+              <p className="text-xs text-muted">
+                {queryState.status === "all"
+                  ? "Create your first event proposal to book a campus venue."
+                  : "Try switching status filters or proposing a new event."}
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table (>= 640px) */}
+              <div className="hidden sm:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+                      <th className="py-2.5 pr-4 font-bold">Event &amp; Status</th>
+                      <th className="py-2.5 pr-4 font-bold">Venue &amp; Schedule (IST)</th>
+                      <th className="py-2.5 pr-4 font-bold">Registrations</th>
+                      <th className="py-2.5 text-right font-bold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {events.map((ev) => {
+                      const eid = (ev._id || ev.id)?.toString();
+                      const meta = getEventStatusMeta(ev.status);
+                      const venueName = ev.venueId?.name || ev.venueName || "Venue TBA";
+                      const schedule = formatIstChipTime(ev.startTime, ev.endTime);
+                      const canEdit = ["pending", "approved", "rejected", "draft"].includes(ev.status);
+                      const canCancel = ["pending", "approved"].includes(ev.status);
+                      const isApproved = ev.status === "approved";
 
-      </div>
+                      return (
+                        <tr key={eid} className="align-top">
+                          <td className="py-3.5 pr-4 space-y-1.5 max-w-xs">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${meta.chipClass}`}
+                              >
+                                {meta.label}
+                              </span>
+                              <span className="text-[11px] text-muted font-semibold">
+                                {ev.category}
+                              </span>
+                            </div>
+                            <div className="font-bold text-sm text-ink break-words">
+                              {ev.title}
+                            </div>
+                            {ev.status === "rejected" && ev.rejectionReason && (
+                              <div className="rounded-xl border tone-danger px-2.5 py-1.5 text-[11px]">
+                                <strong>Admin reason:</strong> {ev.rejectionReason}
+                              </div>
+                            )}
+                          </td>
 
+                          <td className="py-3.5 pr-4 space-y-1 text-muted tabular-nums">
+                            <div className="font-semibold text-ink">{venueName}</div>
+                            <div>
+                              {getIstDateParts(ev.startTime).dateStr} · {schedule}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 pr-4 tabular-nums font-semibold text-ink">
+                            {ev.registeredCount ?? 0}
+                            {typeof ev.seatLimit === "number" ? ` / ${ev.seatLimit}` : " (open)"}
+                          </td>
+
+                          <td className="py-3.5 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                              <Link
+                                to={`/club/events/${eid}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line bg-raised text-ink text-[11px] font-bold hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+                              >
+                                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                <span>Details</span>
+                              </Link>
+                              {isApproved && (
+                                <Link
+                                  to={`/club/events/${eid}/scan`}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-accent text-onaccent text-[11px] font-bold hover:opacity-95 focus-visible:outline-2 focus-visible:outline-accent"
+                                >
+                                  <QrCode className="w-3 h-3" aria-hidden="true" />
+                                  <span>Door Scan</span>
+                                </Link>
+                              )}
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFormState({ open: true, mode: "edit", event: ev })}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line bg-raised text-ink text-[11px] font-bold hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+                                >
+                                  <Pencil className="w-3 h-3" aria-hidden="true" />
+                                  <span>Edit</span>
+                                </button>
+                              )}
+                              {canCancel && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCancelError(null);
+                                    setCancelTarget(ev);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border tone-danger text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-accent"
+                                >
+                                  <Trash2 className="w-3 h-3" aria-hidden="true" />
+                                  <span>Cancel</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Stacked Cards (< 640px) */}
+              <div className="sm:hidden space-y-3">
+                {events.map((ev) => {
+                  const eid = (ev._id || ev.id)?.toString();
+                  const meta = getEventStatusMeta(ev.status);
+                  const venueName = ev.venueId?.name || ev.venueName || "Venue TBA";
+                  const schedule = formatIstChipTime(ev.startTime, ev.endTime);
+                  const canEdit = ["pending", "approved", "rejected", "draft"].includes(ev.status);
+                  const canCancel = ["pending", "approved"].includes(ev.status);
+                  const isApproved = ev.status === "approved";
+
+                  return (
+                    <article
+                      key={eid}
+                      className="rounded-2xl border border-line bg-raised p-4 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${meta.chipClass}`}
+                        >
+                          {meta.label}
+                        </span>
+                        <span className="text-[11px] font-semibold text-muted tabular-nums">
+                          {ev.registeredCount ?? 0}
+                          {typeof ev.seatLimit === "number" ? ` / ${ev.seatLimit}` : " open"} seats
+                        </span>
+                      </div>
+
+                      <h3 className="text-sm font-extrabold text-ink break-words">{ev.title}</h3>
+
+                      <div className="text-[11px] text-muted space-y-1 tabular-nums">
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                          <span>{venueName}</span>
+                        </div>
+                        <div>
+                          {getIstDateParts(ev.startTime).dateStr} · {schedule}
+                        </div>
+                      </div>
+
+                      {ev.status === "rejected" && ev.rejectionReason && (
+                        <div className="rounded-xl border tone-danger p-2.5 text-[11px]">
+                          <strong>Admin reason:</strong> {ev.rejectionReason}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <Link
+                          to={`/club/events/${eid}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line bg-card text-ink text-xs font-bold focus-visible:outline-2 focus-visible:outline-accent"
+                        >
+                          Details
+                        </Link>
+                        {isApproved && (
+                          <Link
+                            to={`/club/events/${eid}/scan`}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-accent text-onaccent text-xs font-bold focus-visible:outline-2 focus-visible:outline-accent"
+                          >
+                            Door Scan
+                          </Link>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => setFormState({ open: true, mode: "edit", event: ev })}
+                            className="px-3 py-1.5 rounded-lg border border-line bg-card text-ink text-xs font-bold focus-visible:outline-2 focus-visible:outline-accent"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {canCancel && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelError(null);
+                              setCancelTarget(ev);
+                            }}
+                            className="px-3 py-1.5 rounded-lg border tone-danger text-xs font-bold focus-visible:outline-2 focus-visible:outline-accent"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* Pagination */}
+              {pagination.pages > 1 && (
+                <div className="flex items-center justify-between gap-3 pt-3 border-t border-line text-xs">
+                  <span className="text-muted font-semibold tabular-nums">
+                    Page {pagination.page} of {pagination.pages}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={pagination.page <= 1}
+                      onClick={() => updateQuery({ page: pagination.page - 1 })}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-line bg-raised text-ink font-bold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Previous</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pagination.page >= pagination.pages}
+                      onClick={() => updateQuery({ page: pagination.page + 1 })}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-line bg-raised text-ink font-bold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {/* Venue-Clash Calendar */}
+      <VenueClashCalendar
+        venues={venues}
+        invalidateVersion={calendarInvalidate.version}
+        invalidateTargetMonth={calendarInvalidate.month}
+      />
+
+      {/* Create / Edit Event Modal */}
+      <EventFormModal
+        open={formState.open}
+        mode={formState.mode}
+        event={formState.event}
+        venues={venues}
+        categories={categories}
+        onClose={() => setFormState({ open: false, mode: "create", event: null })}
+        onSaved={handleSavedEvent}
+      />
+
+      {/* Cancel Event Dialog */}
+      <CancelEventDialog
+        open={Boolean(cancelTarget)}
+        event={cancelTarget}
+        busy={cancelBusy}
+        errorMessage={cancelError}
+        onConfirm={handleConfirmCancel}
+        onClose={() => {
+          if (!cancelBusy) {
+            setCancelTarget(null);
+            setCancelError(null);
+          }
+        }}
+      />
     </div>
   );
 }

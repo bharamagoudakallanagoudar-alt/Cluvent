@@ -17,8 +17,20 @@ import {
   getIstDateParts,
   isMonthInAllowedWindow,
 } from "../utils/calendarBucketing.js";
+import {
+  buildCalendarCacheKey,
+  buildCalendarRequestUrl,
+  collectScopedCacheEvents,
+} from "../utils/calendarCacheKey.js";
 
-export function useCalendarMonth(initialMonth) {
+export function useCalendarMonth(initialMonth, options = {}) {
+  const {
+    endpoint = "/public/calendar",
+    skipAuth = true,
+    venueId = "",
+    dataKey = "events",
+  } = options || {};
+  const scopeVenueId = venueId ? String(venueId) : "";
   // Default to current month in Asia/Kolkata
   const [month, setMonthState] = useState(() => {
     if (initialMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(initialMonth)) {
@@ -79,15 +91,26 @@ export function useCalendarMonth(initialMonth) {
 
     await Promise.allSettled(
       targets.map(async (target) => {
-        if (cacheRef.current.has(target)) {
+        const targetKey = buildCalendarCacheKey({
+          endpoint,
+          venueId: scopeVenueId,
+          month: target,
+        });
+        if (cacheRef.current.has(targetKey)) {
           return;
         }
 
         try {
-          const res = await api.get(`/public/calendar?month=${target}`, { skipAuth: true });
-          const fetched = Array.isArray(res?.data?.events) ? res.data.events : [];
+          const url = buildCalendarRequestUrl({
+            endpoint,
+            venueId: scopeVenueId,
+            month: target,
+          });
+          const res = await api.get(url, { skipAuth });
+          const rawList = res?.data?.[dataKey] ?? res?.data?.events;
+          const fetched = Array.isArray(rawList) ? rawList : [];
           const isTrunc = Boolean(res?.data?.truncated);
-          cacheRef.current.set(target, { events: fetched, truncated: isTrunc });
+          cacheRef.current.set(targetKey, { events: fetched, truncated: isTrunc });
           cacheUpdated = true;
         } catch {
           // Silently ignore prefetch failures (e.g. out-of-window or offline)
@@ -98,18 +121,23 @@ export function useCalendarMonth(initialMonth) {
     if (cacheUpdated) {
       setCacheVersion((v) => v + 1);
     }
-  }, []);
+  }, [endpoint, scopeVenueId, skipAuth, dataKey]);
 
   const fetchMonth = useCallback(async (targetMonth, pKey, nKey) => {
     const currentRequestId = ++requestIdRef.current;
+    const targetCacheKey = buildCalendarCacheKey({
+      endpoint,
+      venueId: scopeVenueId,
+      month: targetMonth,
+    });
 
     // 1. Check in-memory multi-month cache for instant render
-    if (cacheRef.current.has(targetMonth)) {
+    if (cacheRef.current.has(targetCacheKey)) {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
         abortControllerRef.current = null;
       }
-      const cached = cacheRef.current.get(targetMonth);
+      const cached = cacheRef.current.get(targetCacheKey);
       setEvents(cached.events);
       setTruncated(cached.truncated);
       setLoading(false);
@@ -118,32 +146,40 @@ export function useCalendarMonth(initialMonth) {
       return;
     }
 
-    // 2. Abort any previous in-flight request
+    // 2. Abort any previous in-flight request and clear stale events from another venue/month
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    setEvents([]);
+    setTruncated(false);
     setLoading(true);
     setError(null);
 
     try {
-      const res = await api.get(`/public/calendar?month=${targetMonth}`, {
+      const url = buildCalendarRequestUrl({
+        endpoint,
+        venueId: scopeVenueId,
+        month: targetMonth,
+      });
+      const res = await api.get(url, {
         signal: controller.signal,
-        skipAuth: true,
+        skipAuth,
       });
 
-      // Guard against stale responses from fast month switching
+      // Guard against stale responses from fast month/venue switching
       if (currentRequestId !== requestIdRef.current) {
         return;
       }
 
       const data = res?.data ?? {};
-      const fetchedEvents = Array.isArray(data.events) ? data.events : [];
+      const rawList = data[dataKey] ?? data.events;
+      const fetchedEvents = Array.isArray(rawList) ? rawList : [];
       const isTruncated = Boolean(data.truncated);
 
-      cacheRef.current.set(targetMonth, {
+      cacheRef.current.set(targetCacheKey, {
         events: fetchedEvents,
         truncated: isTruncated,
       });
@@ -167,7 +203,7 @@ export function useCalendarMonth(initialMonth) {
         setLoading(false);
       }
     }
-  }, [prefetchAdjacent]);
+  }, [prefetchAdjacent, endpoint, scopeVenueId, skipAuth, dataKey]);
 
   useEffect(() => {
     fetchMonth(month, prevMonthKey, nextMonthKey);
@@ -232,57 +268,59 @@ export function useCalendarMonth(initialMonth) {
         return ev;
       });
 
-      if (cacheRef.current.has(month)) {
-        const cached = cacheRef.current.get(month);
-        cacheRef.current.set(month, { ...cached, events: updated });
+      const monthCacheKey = buildCalendarCacheKey({
+        endpoint,
+        venueId: scopeVenueId,
+        month,
+      });
+      if (cacheRef.current.has(monthCacheKey)) {
+        const cached = cacheRef.current.get(monthCacheKey);
+        cacheRef.current.set(monthCacheKey, { ...cached, events: updated });
       }
 
       return updated;
     });
     setCacheVersion((v) => v + 1);
-  }, [month]);
+  }, [month, endpoint, scopeVenueId]);
 
   /**
-   * Invalidate cached month(s) and re-fetch if the current month is affected.
-   * @param {string} [targetMonth] - e.g. "2026-11". If omitted, invalidates entire cache.
+   * Invalidate cached month(s) for the active endpoint across all venue filters
+   * and re-fetch if the current month is affected.
    */
   const invalidateMonth = useCallback(
     (targetMonth) => {
+      const endpointPrefix = `${endpoint || "/public/calendar"}::`;
       if (targetMonth) {
-        cacheRef.current.delete(targetMonth);
+        for (const key of cacheRef.current.keys()) {
+          if (key.startsWith(endpointPrefix) && key.endsWith(`::${targetMonth}`)) {
+            cacheRef.current.delete(key);
+          }
+        }
         if (targetMonth === month) {
           fetchMonth(month, prevMonthKey, nextMonthKey);
         }
       } else {
-        cacheRef.current.clear();
+        for (const key of cacheRef.current.keys()) {
+          if (key.startsWith(endpointPrefix)) {
+            cacheRef.current.delete(key);
+          }
+        }
         fetchMonth(month, prevMonthKey, nextMonthKey);
       }
       setCacheVersion((v) => v + 1);
     },
-    [month, prevMonthKey, nextMonthKey, fetchMonth]
+    [month, prevMonthKey, nextMonthKey, fetchMonth, endpoint]
   );
 
-  // Combined allVisibleEvents (all loaded/prefetched months across multi-month cache + current events)
+  // Combined allVisibleEvents (strictly scoped to current endpoint + venueId)
   const allVisibleEvents = useMemo(() => {
-    // Reference cacheVersion to trigger recalculation on cache additions
     if (cacheVersion < 0) return [];
-    const combined = [];
-    for (const entry of cacheRef.current.values()) {
-      if (Array.isArray(entry.events)) {
-        combined.push(...entry.events);
-      }
-    }
-    if (Array.isArray(events)) {
-      combined.push(...events);
-    }
-    const seen = new Set();
-    return combined.filter((ev) => {
-      const id = (ev.id || ev._id || `${ev.title}-${ev.startTime}`)?.toString();
-      if (!id || seen.has(id)) return false;
-      seen.add(id);
-      return true;
+    return collectScopedCacheEvents(cacheRef.current, {
+      endpoint,
+      venueId: scopeVenueId,
+      currentEvents: events,
     });
-  }, [events, cacheVersion]);
+  }, [events, cacheVersion, endpoint, scopeVenueId]);
 
   return {
     month,

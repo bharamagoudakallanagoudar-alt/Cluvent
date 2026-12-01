@@ -716,3 +716,87 @@ body,
   border-color: var(--line);
 }
 
+/* T19b-1 Explicit Status Chips & Tone Banners (WCAG AA >= 4.5:1 in both themes, zero dark: / CSS-var opacity) */
+.status-approved {
+  background-color: var(--cat-social-bg);
+  color: var(--cat-social-text);
+  border-color: var(--cat-social-border);
+}
+
+.status-pending {
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #92400E;
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+[data-theme="dark"] .status-pending {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #FDE68A;
+  border-color: rgba(245, 158, 11, 0.36);
+}
+
+.status-rejected {
+  background-color: var(--cat-cultural-bg);
+  color: var(--cat-cultural-text);
+  border-color: var(--cat-cultural-border);
+}
+
+.status-cancelled {
+  background-color: var(--cat-general-bg);
+  color: var(--cat-general-text);
+  border-color: var(--cat-general-border);
+}
+
+.status-completed {
+  background-color: var(--cat-tech-bg);
+  color: var(--cat-tech-text);
+  border-color: var(--cat-tech-border);
+}
+
+.status-draft {
+  background-color: var(--cat-hackathon-bg);
+  color: var(--cat-hackathon-text);
+  border-color: var(--cat-hackathon-border);
+}
+
+.booking-own-chip {
+  background-color: #1D4ED8;
+  color: #FFFFFF;
+}
+
+.booking-other-chip {
+  background-color: #475569;
+  color: #FFFFFF;
+}
+
+.tone-info {
+  background-color: var(--cat-tech-bg);
+  color: var(--cat-tech-text);
+  border-color: var(--cat-tech-border);
+}
+
+.tone-warning {
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #92400E;
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+[data-theme="dark"] .tone-warning {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #FDE68A;
+  border-color: rgba(245, 158, 11, 0.36);
+}
+
+.tone-success {
+  background-color: var(--cat-social-bg);
+  color: var(--cat-social-text);
+  border-color: var(--cat-social-border);
+}
+
+.tone-danger {
+  background-color: var(--cat-cultural-bg);
+  color: var(--cat-cultural-text);
+  border-color: var(--cat-cultural-border);
+}
+
+

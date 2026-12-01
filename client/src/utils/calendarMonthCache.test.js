@@ -7,6 +7,11 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import {
+  buildCalendarCacheKey,
+  buildCalendarRequestUrl,
+  collectScopedCacheEvents,
+} from "./calendarCacheKey.js";
 
 describe("Calendar Multi-Month Cache & Request Resolution", () => {
   test("cache retains previously visited months when navigating forward and back", () => {
@@ -155,5 +160,85 @@ describe("Calendar Multi-Month Cache & Request Resolution", () => {
     const loadedHeader = evaluateCalendarHeader(false, 6);
     assert.equal(loadedHeader.isHeaderLoading, false);
     assert.equal(loadedHeader.text, "6 events this month");
+  });
+
+  test("default calendar cache key and URL are unchanged for student pages and isolated from venue bookings", () => {
+    const defaultUrl = buildCalendarRequestUrl({ month: "2026-12" });
+    assert.equal(defaultUrl, "/public/calendar?month=2026-12");
+
+    const studentKey = buildCalendarCacheKey({ month: "2026-12" });
+    const bookingsAllKey = buildCalendarCacheKey({
+      endpoint: "/venues/bookings",
+      month: "2026-12",
+    });
+    const bookingsV1Key = buildCalendarCacheKey({
+      endpoint: "/venues/bookings",
+      venueId: "v1",
+      month: "2026-12",
+    });
+    const bookingsV2Key = buildCalendarCacheKey({
+      endpoint: "/venues/bookings",
+      venueId: "v2",
+      month: "2026-12",
+    });
+
+    assert.notEqual(studentKey, bookingsAllKey);
+    assert.notEqual(bookingsAllKey, bookingsV1Key);
+    assert.notEqual(bookingsV1Key, bookingsV2Key);
+
+    assert.equal(
+      buildCalendarRequestUrl({ endpoint: "/venues/bookings", venueId: "v1", month: "2026-12" }),
+      "/venues/bookings?month=2026-12&venueId=v1"
+    );
+  });
+
+  test("switching venueId never surfaces stale cached bookings from the previous venue", () => {
+    const cache = new Map();
+    const v1Key = buildCalendarCacheKey({
+      endpoint: "/venues/bookings",
+      venueId: "v1",
+      month: "2026-12",
+    });
+    const v2Key = buildCalendarCacheKey({
+      endpoint: "/venues/bookings",
+      venueId: "v2",
+      month: "2026-12",
+    });
+
+    const v1Booking = {
+      id: "b1",
+      venueId: "v1",
+      venueName: "Hall A",
+      startTime: "2026-12-10T10:00:00.000Z",
+      endTime: "2026-12-10T12:00:00.000Z",
+      isOwnClub: true,
+      title: "Venue 1 Event",
+    };
+    const v2Booking = {
+      venueId: "v2",
+      venueName: "Hall B",
+      startTime: "2026-12-12T10:00:00.000Z",
+      endTime: "2026-12-12T12:00:00.000Z",
+      isOwnClub: false,
+    };
+
+    cache.set(v1Key, { events: [v1Booking], truncated: false });
+    cache.set(v2Key, { events: [v2Booking], truncated: false });
+
+    const scopedToV2 = collectScopedCacheEvents(cache, {
+      endpoint: "/venues/bookings",
+      venueId: "v2",
+      currentEvents: [v2Booking],
+    });
+    assert.equal(scopedToV2.length, 1);
+    assert.equal(scopedToV2[0].venueId, "v2");
+
+    // Switching to an uncached venue clears currentEvents -> zero stale events from previous venue
+    const scopedToV3Uncached = collectScopedCacheEvents(cache, {
+      endpoint: "/venues/bookings",
+      venueId: "v3",
+      currentEvents: [],
+    });
+    assert.equal(scopedToV3Uncached.length, 0);
   });
 });

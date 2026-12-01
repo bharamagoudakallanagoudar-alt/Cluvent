@@ -26,9 +26,17 @@ export default function Navbar() {
   };
 
   const isProctor = isAuthenticated && user?.role === "proctor";
+  const isClubLead = isAuthenticated && user?.role === "club_lead";
 
   const navLinks = isProctor
     ? [{ label: "Proctor Dashboard", href: "/proctor" }]
+    : isClubLead
+    ? [
+        { label: "Club Dashboard", href: "/club" },
+        { label: "Events", href: "/#events" },
+        { label: "Clubs", href: "/#clubs" },
+        { label: "News", href: "/#news" },
+      ]
     : [
         { label: "Events", href: "/#events" },
         { label: "Clubs", href: "/#clubs" },

@@ -13,6 +13,7 @@ export default function ModalDialog({
   children,
   footer,
   busy = false,
+  sizeClass = "max-w-lg",
 }) {
   const titleId = useId();
   const descriptionId = useId();
@@ -84,7 +85,7 @@ export default function ModalDialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className="w-full max-w-lg rounded-3xl border border-line bg-raised p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto focus:outline-none"
+        className={`w-full ${sizeClass} rounded-3xl border border-line bg-raised p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto focus:outline-none`}
       >
         <div className="flex items-start justify-between gap-4">
           <div>

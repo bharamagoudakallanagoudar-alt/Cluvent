@@ -29,6 +29,22 @@ export const USERS = {
     profileComplete: true,
     skillsEarned: { Python: 1 },
   },
+  clubLead: {
+    id: "lead1",
+    name: "Rohan Kulkarni",
+    email: "rohan.lead@bmsce.ac.in",
+    role: "club_lead",
+    clubId: "club1",
+    profileComplete: true,
+  },
+  unassignedClubLead: {
+    id: "lead2",
+    name: "Neha Bhat",
+    email: "neha.lead@bmsce.ac.in",
+    role: "club_lead",
+    clubId: null,
+    profileComplete: true,
+  },
 };
 
 const SEED_STUDENTS = [
@@ -319,6 +335,30 @@ export async function installApiMocks(page, options = {}) {
     lastCreated: null,
     lastLedgerPatch: null,
     lastProfilePatch: null,
+    club: options.club ?? { id: "club1", name: "ACM BMSCE", description: "Computing chapter" },
+    clubVenues: options.clubVenues ?? [
+      { _id: "v1", name: "Auditorium 1", capacity: 350, active: true },
+      { _id: "v2", name: "Seminar Hall B", capacity: 120, active: true },
+    ],
+    clubCategories: options.clubCategories ?? [
+      {
+        _id: "cat1",
+        code: "TECH-WK",
+        name: "Technical Workshop",
+        groupName: "Technical Skills",
+        options: [
+          { optionKey: "participant", name: "Participant", points: 10 },
+          { optionKey: "organizer", name: "Core Organizer", points: 20 },
+        ],
+      },
+    ],
+    clubEvents: options.clubEvents ?? [],
+    clubBookings: options.clubBookings ?? [],
+    clubAttendanceByEvent: options.clubAttendanceByEvent ?? {},
+    clubRosterByEvent: options.clubRosterByEvent ?? {},
+    clubPointsSummaryByEvent: options.clubPointsSummaryByEvent ?? {},
+    clubCertificatesIssued: options.clubCertificatesIssued ?? {},
+    clubRequests: [],
   };
 
   await page.route("**/api/**", async (route) => {
@@ -608,6 +648,366 @@ export async function installApiMocks(page, options = {}) {
         proctor.id === id ? { ...proctor, accountStatus: payload.status } : proctor
       );
       return ok(route, { proctor: state.proctors.find((proctor) => proctor.id === id) });
+    }
+
+    // --- Club Lead & Event Management Endpoints (T19b-1) ---
+    if (options.onClubRequest) {
+      let hookHandled = false;
+      const hookJson = (...args) => {
+        hookHandled = true;
+        return json(...args);
+      };
+      const hookOk = (...args) => {
+        hookHandled = true;
+        return ok(...args);
+      };
+      const custom = await options.onClubRequest({
+        route,
+        request,
+        url,
+        path,
+        method,
+        state,
+        json: hookJson,
+        ok: hookOk,
+      });
+      if (hookHandled || custom === true) return custom;
+    }
+
+    if (path === "/api/club/summary" && method === "GET") {
+      state.clubRequests.push(`${method} ${path}`);
+      if (!state.user?.clubId) {
+        return ok(route, {
+          club: null,
+          countsByStatus: { pending: 0, approved: 0, rejected: 0, cancelled: 0 },
+          upcomingRegistrations: 0,
+          attendanceRate: null,
+        });
+      }
+      const countsByStatus = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
+      let upcomingRegistrations = 0;
+      const nowMs = Date.now();
+      for (const ev of state.clubEvents) {
+        if (ev.status in countsByStatus) countsByStatus[ev.status] += 1;
+        if (ev.status === "approved" && !ev.archived && new Date(ev.startTime).getTime() > nowMs) {
+          upcomingRegistrations += ev.registeredCount || 0;
+        }
+      }
+      return ok(route, {
+        club: state.club,
+        countsByStatus,
+        upcomingRegistrations,
+        attendanceRate: options.clubAttendanceRate ?? 75,
+      });
+    }
+
+    if (path === "/api/venues" && method === "GET") {
+      return ok(route, { venues: state.clubVenues });
+    }
+
+    if (path === "/api/activity-categories" && method === "GET") {
+      return ok(route, { categories: state.clubCategories });
+    }
+
+    if (path === "/api/venues/bookings" && method === "GET") {
+      state.clubRequests.push(`${method} ${path}${url.search}`);
+      const venueFilter = url.searchParams.get("venueId") || "";
+      const filtered = state.clubBookings.filter((b) => {
+        if (venueFilter) {
+          const bVen = (typeof b.venueId === "object" ? b.venueId?._id : b.venueId)?.toString();
+          if (bVen !== venueFilter) return false;
+        }
+        return true;
+      });
+      return ok(route, {
+        month: url.searchParams.get("month") || "2026-12",
+        bookings: filtered,
+        truncated: Boolean(options.bookingsTruncated),
+      });
+    }
+
+    if (path === "/api/events/check-conflict" && method === "POST") {
+      const payload = request.postDataJSON();
+      const sMs = new Date(payload.startTime).getTime();
+      const eMs = new Date(payload.endTime).getTime();
+      const conflict = state.clubBookings.find((b) => {
+        const bVen = (typeof b.venueId === "object" ? b.venueId?._id : b.venueId)?.toString();
+        if (bVen !== String(payload.venueId)) return false;
+        if (payload.excludeEventId && (b.id || b._id)?.toString() === String(payload.excludeEventId)) {
+          return false;
+        }
+        const bs = new Date(b.startTime).getTime();
+        const be = new Date(b.endTime).getTime();
+        return bs < eMs && be > sMs;
+      });
+      if (conflict) {
+        return ok(route, {
+          conflict: true,
+          conflictingEvent: {
+            _id: conflict.id || "conflict-1",
+            startTime: conflict.startTime,
+            endTime: conflict.endTime,
+            venueId: { name: conflict.venueName },
+          },
+        });
+      }
+      return ok(route, { conflict: false, conflictingEvent: null });
+    }
+
+    if (path === "/api/events" && method === "GET") {
+      state.clubRequests.push(`${method} ${path}${url.search}`);
+      const status = url.searchParams.get("status");
+      const pageNum = Math.max(1, Number(url.searchParams.get("page") || 1));
+      const limit = Math.max(1, Number(url.searchParams.get("limit") || 10));
+      let list = [...state.clubEvents];
+      if (status && status !== "all") {
+        list = list.filter((e) => e.status === status);
+      }
+      const total = list.length;
+      const pages = Math.max(1, Math.ceil(total / limit));
+      const slice = list.slice((pageNum - 1) * limit, pageNum * limit);
+      return ok(route, {
+        events: slice,
+        pagination: { total, page: pageNum, limit, pages },
+      });
+    }
+
+    if (path === "/api/events" && method === "POST") {
+      const payload = request.postDataJSON();
+      const venueObj = state.clubVenues.find((v) => v._id === payload.venueId) || state.clubVenues[0];
+      const cat = state.clubCategories.find((c) => c._id === payload.activityCategoryId);
+      const created = {
+        _id: `ev-${Date.now()}`,
+        title: payload.title,
+        description: payload.description,
+        category: payload.category,
+        venueId: venueObj,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        registrationDeadline: payload.registrationDeadline,
+        seatLimit: payload.seatLimit ?? null,
+        registeredCount: 0,
+        status: "pending",
+        archived: false,
+        skillsTagged: payload.skillsTagged || [],
+        posterUrl: payload.posterUrl || "",
+        pointsStatus: "none",
+        activityCategorySnapshot: cat
+          ? {
+              categoryId: cat._id,
+              categoryCode: cat.code,
+              categoryName: cat.name,
+              groupName: cat.groupName,
+              defaultOptionKey: payload.activityOptionKey || cat.options[0]?.optionKey,
+              options: cat.options,
+            }
+          : null,
+      };
+      state.clubEvents = [created, ...state.clubEvents];
+      state.clubBookings = [
+        ...state.clubBookings,
+        {
+          id: created._id,
+          title: created.title,
+          status: created.status,
+          venueId: venueObj._id,
+          venueName: venueObj.name,
+          startTime: created.startTime,
+          endTime: created.endTime,
+          isOwnClub: true,
+        },
+      ];
+      return ok(route, { event: created }, 201);
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+$/) && method === "PUT") {
+      const id = path.split("/")[3];
+      const payload = request.postDataJSON();
+      let updated = null;
+      state.clubEvents = state.clubEvents.map((ev) => {
+        if (ev._id !== id) return ev;
+        const venueObj = payload.venueId
+          ? state.clubVenues.find((v) => v._id === payload.venueId) || ev.venueId
+          : ev.venueId;
+        updated = { ...ev, ...payload, venueId: venueObj };
+        return updated;
+      });
+      if (!updated) return json(route, { success: false, message: "Event not found" }, 404);
+      return ok(route, { event: updated });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+$/) && method === "DELETE") {
+      const id = path.split("/")[3];
+      state.clubEvents = state.clubEvents.map((ev) =>
+        ev._id === id ? { ...ev, status: "cancelled", archived: true } : ev
+      );
+      state.clubBookings = state.clubBookings.filter((b) => (b.id || b._id) !== id);
+      return ok(route, { message: "Event cancelled" });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/overview$/) && method === "GET") {
+      const id = path.split("/")[3];
+      const ev = state.clubEvents.find((e) => e._id === id);
+      if (!ev) return json(route, { success: false, message: "Event not found" }, 404);
+      const attendees = state.clubAttendanceByEvent[id] || [];
+      const activeRegs = attendees.filter((a) => a.status !== "cancelled");
+      const cancelledRegs = attendees.filter((a) => a.status === "cancelled");
+      const attendedCount = activeRegs.filter((a) => a.attended).length;
+      const certsCount = Object.keys(state.clubCertificatesIssued).filter((k) =>
+        k.startsWith(`${id}:`)
+      ).length;
+      const ptsSummary = state.clubPointsSummaryByEvent[id] || {
+        status: ev.pointsStatus === "credited" ? "submitted" : "not_submitted",
+        pendingVerificationCount: 0,
+        verifiedCount: 0,
+        rejectedCount: 0,
+      };
+      return ok(route, {
+        event: ev,
+        stats: {
+          registrationsCount: ev.registeredCount ?? activeRegs.length,
+          cancelledRegistrationsCount: cancelledRegs.length,
+          attendanceCount: attendedCount,
+          certificatesIssuedCount: certsCount,
+          pointsSummary: ptsSummary,
+        },
+      });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/attendance$/) && method === "GET") {
+      const id = path.split("/")[3];
+      const attendees = state.clubAttendanceByEvent[id] || [];
+      const active = attendees.filter((a) => a.status !== "cancelled");
+      const present = active.filter((a) => a.attended).length;
+      const cancelled = attendees.filter((a) => a.status === "cancelled").length;
+      return ok(route, {
+        eventId: id,
+        totalRegistered: active.length,
+        totalPresent: present,
+        totalAbsent: active.length - present,
+        totalCancelled: cancelled,
+        attendees,
+      });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/points-roster$/) && method === "GET") {
+      const id = path.split("/")[3];
+      const ev = state.clubEvents.find((e) => e._id === id);
+      if (!ev) return json(route, { success: false, message: "Event not found" }, 404);
+      const roster = state.clubRosterByEvent[id] || [];
+      return ok(route, { event: ev, roster });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/points-roster$/) && method === "PUT") {
+      const id = path.split("/")[3];
+      const payload = request.postDataJSON();
+      const ev = state.clubEvents.find((e) => e._id === id);
+      if (ev && ["credited", "crediting"].includes(ev.pointsStatus)) {
+        return json(
+          route,
+          { success: false, message: "Roster cannot be edited after points submission." },
+          400
+        );
+      }
+      const roleMap = new Map(
+        (payload.roster || []).map((item) => [String(item.registrationId), item.role])
+      );
+      state.clubRosterByEvent[id] = (state.clubRosterByEvent[id] || []).map((row) =>
+        roleMap.has(String(row.registrationId))
+          ? { ...row, role: roleMap.get(String(row.registrationId)) }
+          : row
+      );
+      return json(route, { success: true, message: "Points roster saved." });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/points\/confirm$/) && method === "POST") {
+      const id = path.split("/")[3];
+      const ev = state.clubEvents.find((e) => e._id === id);
+      if (!ev) return json(route, { success: false, message: "Event not found" }, 404);
+      if (ev.pointsStatus === "credited") {
+        return json(
+          route,
+          { success: false, message: "Points for this event have already been credited" },
+          409
+        );
+      }
+      const roster = state.clubRosterByEvent[id] || [];
+      const attended = roster.filter((r) => r.attended);
+      state.clubEvents = state.clubEvents.map((e) =>
+        e._id === id ? { ...e, pointsStatus: "credited" } : e
+      );
+      state.clubPointsSummaryByEvent[id] = {
+        status: "submitted",
+        pendingVerificationCount: attended.length,
+        verifiedCount: 0,
+        rejectedCount: 0,
+      };
+      return json(route, {
+        success: true,
+        message: "Activity points submitted for Proctor verification.",
+        data: {
+          creditedCount: attended.length,
+          skippedCount: 0,
+          failedCount: 0,
+          totalAttended: attended.length,
+        },
+      });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/certificates\/issue$/) && method === "POST") {
+      const id = path.split("/")[3];
+      const { registrationId } = request.postDataJSON();
+      const key = `${id}:${registrationId}`;
+      const existing = state.clubCertificatesIssued[key];
+      if (existing) {
+        return json(route, {
+          success: true,
+          message: "Certificate already issued",
+          data: existing,
+        });
+      }
+      const created = {
+        _id: `cert-${registrationId}`,
+        verificationId: `CLV-${String(registrationId).toUpperCase()}-2026`,
+        issuedAt: new Date().toISOString(),
+      };
+      state.clubCertificatesIssued[key] = created;
+      return json(
+        route,
+        {
+          success: true,
+          message: "Certificate issued successfully",
+          data: created,
+        },
+        201
+      );
+    }
+
+    if (path === "/api/attendance/scan" && method === "POST") {
+      const { eventId, qrToken } = request.postDataJSON();
+      const ev = state.clubEvents.find((e) => e._id === eventId);
+      if (!ev || ev.status !== "approved") {
+        return json(
+          route,
+          { success: false, message: "Event is not active or approved for check-in." },
+          400
+        );
+      }
+      const list = state.clubAttendanceByEvent[eventId] || [];
+      const target = list.find((a) => a.qrToken === qrToken);
+      if (!target) {
+        return json(route, { success: false, message: "No matching registration for QR token." }, 404);
+      }
+      if (target.attended) {
+        return json(
+          route,
+          { success: false, message: "Attendee is already checked in." },
+          409
+        );
+      }
+      target.attended = true;
+      target.attendedAt = new Date().toISOString();
+      return ok(route, { attendedAt: target.attendedAt });
     }
 
     return json(route, { success: false, message: `Unmocked endpoint: ${method} ${path}` }, 404);

@@ -18,6 +18,8 @@ import AdminLogin from "./pages/auth/AdminLogin.jsx";
 import StudentDashboard from "./pages/student/StudentDashboard.jsx";
 import StudentDayPage from "./pages/student/StudentDayPage.jsx";
 import ClubDashboard from "./pages/club/ClubDashboard.jsx";
+import ClubEventDetail from "./pages/club/ClubEventDetail.jsx";
+import ClubDoorScan from "./pages/club/ClubDoorScan.jsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import AdminProctors from "./pages/admin/AdminProctors.jsx";
 import ProctorDashboard from "./pages/proctor/ProctorDashboard.jsx";
@@ -99,7 +101,29 @@ export default function App() {
                   path="/club"
                   element={
                     <ProtectedRoute allowedRoles={["club_lead"]}>
-                      <ClubDashboard />
+                      <ErrorBoundary onReset={() => { window.location.href = "/club"; }}>
+                        <ClubDashboard />
+                      </ErrorBoundary>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/club/events/:eventId"
+                  element={
+                    <ProtectedRoute allowedRoles={["club_lead"]}>
+                      <ErrorBoundary onReset={() => { window.location.href = "/club"; }}>
+                        <ClubEventDetail />
+                      </ErrorBoundary>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/club/events/:eventId/scan"
+                  element={
+                    <ProtectedRoute allowedRoles={["club_lead"]}>
+                      <ErrorBoundary onReset={() => { window.location.href = "/club"; }}>
+                        <ClubDoorScan />
+                      </ErrorBoundary>
                     </ProtectedRoute>
                   }
                 />
