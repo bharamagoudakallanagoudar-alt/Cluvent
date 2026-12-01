@@ -1,12 +1,14 @@
 import express from "express";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { audit } from "../middleware/audit.js";
+import { dashboardReadRateLimiter } from "../middleware/rateLimiter.js";
 import {
   createVenue,
   getVenues,
   getVenueById,
   updateVenue,
   deleteVenue,
+  getVenueBookings,
 } from "../controllers/venue.controller.js";
 
 const router = express.Router();
@@ -14,8 +16,14 @@ const router = express.Router();
 // Require authentication for all venue endpoints
 router.use(authenticate);
 
-// Public / Authenticated read routes
+// Authenticated read routes
 router.get("/", getVenues);
+router.get(
+  "/bookings",
+  requireRole("club_lead", "admin"),
+  dashboardReadRateLimiter,
+  getVenueBookings
+);
 router.get("/:id", getVenueById);
 
 // Admin-only write routes with audit logging

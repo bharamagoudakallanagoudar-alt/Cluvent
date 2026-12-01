@@ -3,6 +3,9 @@ import Venue from "../models/Venue.js";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import ActivityCategory from "../models/ActivityCategory.js";
+import Registration from "../models/Registration.js";
+import Certificate from "../models/Certificate.js";
+import PointsLedger from "../models/PointsLedger.js";
 import { checkVenueConflict, findVenueConflicts } from "../services/venueConflict.js";
 import { releaseEventReservations } from "../services/registrationQuota.service.js";
 
@@ -906,3 +909,89 @@ export const cancelEvent = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * GET /api/events/:id/overview
+ * Club Lead & Admin only: operational overview for a single event.
+ * Foreign-club lead receives identical 404 as missing event.
+ * Returns exact stats: registrationsCount (active), cancelledRegistrationsCount,
+ * attendanceCount, certificatesIssuedCount, and pointsSummary from PointsLedger rows.
+ */
+export const getEventOverview = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid event ID" });
+    }
+
+    const event = await Event.findById(id)
+      .setOptions({ includeArchived: true })
+      .populate("clubId", "name logo")
+      .populate("venueId", "name capacity")
+      .populate("createdBy", "name role")
+      .lean();
+
+    if (!event) {
+      return res.status(404).json({ success: false, message: "Event not found" });
+    }
+
+    if (req.user?.role === "club_lead") {
+      const leadClubId = req.user.clubId ? req.user.clubId.toString() : null;
+      const eventClubId = event.clubId?._id ? event.clubId._id.toString() : event.clubId?.toString();
+      if (!leadClubId || eventClubId !== leadClubId) {
+        return res.status(404).json({ success: false, message: "Event not found" });
+      }
+    }
+
+    const [
+      registrationsCount,
+      cancelledRegistrationsCount,
+      attendanceCount,
+      certificatesIssuedCount,
+      ledgerRows,
+    ] = await Promise.all([
+      Registration.countDocuments({ eventId: event._id, status: "registered" }),
+      Registration.countDocuments({ eventId: event._id, status: "cancelled" }),
+      Registration.countDocuments({ eventId: event._id, status: "registered", attended: true }),
+      Certificate.countDocuments({ eventId: event._id, revokedAt: null }),
+      PointsLedger.find({ eventId: event._id }).select("status verification.status").lean(),
+    ]);
+
+    let pendingVerificationCount = 0;
+    let verifiedCount = 0;
+    let rejectedCount = 0;
+
+    for (const row of ledgerRows) {
+      const verStatus = row.verification?.status || "pending";
+      if ((row.status === "credited" || row.status === "adjusted") && verStatus === "pending") {
+        pendingVerificationCount += 1;
+      } else if ((row.status === "credited" || row.status === "adjusted") && verStatus === "verified") {
+        verifiedCount += 1;
+      } else if (row.status === "revoked" && verStatus === "rejected") {
+        rejectedCount += 1;
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        event,
+        stats: {
+          registrationsCount,
+          cancelledRegistrationsCount,
+          attendanceCount,
+          certificatesIssuedCount,
+          pointsSummary: {
+            status: ledgerRows.length > 0 ? "submitted" : "not_submitted",
+            pendingVerificationCount,
+            verifiedCount,
+            rejectedCount,
+          },
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+

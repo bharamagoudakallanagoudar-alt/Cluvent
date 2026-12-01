@@ -28,18 +28,44 @@ export function setPublicCalendarCacheEnabledInTest(enabled) {
   calendarCacheEnabledInTest = Boolean(enabled);
 }
 
+export const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Computes UTC Date boundaries [monthStartUtc, monthEndUtc) for a given "YYYY-MM" string in Asia/Kolkata (IST).
+ */
+export function getIstMonthBounds(monthStr) {
+  const [yearStr, mStr] = monthStr.split("-");
+  const year = Number(yearStr);
+  const month = Number(mStr);
+  const monthStartUtc = new Date(`${yearStr}-${mStr}-01T00:00:00.000+05:30`);
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const nextMonthStr = String(nextMonth).padStart(2, "0");
+  const monthEndUtc = new Date(`${nextYear}-${nextMonthStr}-01T00:00:00.000+05:30`);
+  return { year, month, monthStartUtc, monthEndUtc };
+}
+
+/**
+ * Returns the current "YYYY-MM" month string and IST boundaries for a given Date.
+ */
+export function getCurrentIstMonthInfo(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(now);
+  const yearStr = parts.find((p) => p.type === "year")?.value;
+  const mStr = parts.find((p) => p.type === "month")?.value;
+  const monthStr = `${yearStr}-${mStr}`;
+  return { monthStr, ...getIstMonthBounds(monthStr) };
+}
+
 /**
  * Validates whether a given year and month (1-12) fall within
  * current month minus 24 to plus 12 months in Asia/Kolkata (IST).
  */
 export function isMonthInAllowedWindow(year, month, now = new Date()) {
-  const nowParts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-  }).formatToParts(now);
-  const currYear = Number(nowParts.find((p) => p.type === "year")?.value);
-  const currMonth = Number(nowParts.find((p) => p.type === "month")?.value);
+  const { year: currYear, month: currMonth } = getCurrentIstMonthInfo(now);
 
   const currIndex = currYear * 12 + (currMonth - 1);
   const queryIndex = year * 12 + (month - 1);
@@ -258,7 +284,6 @@ export async function getPublicEvents(req, res) {
 }
 
 const CALENDAR_LIMIT = 100;
-const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
  * Public controller for browsing monthly events in a calendar grid.
@@ -303,9 +328,7 @@ export async function getPublicCalendar(req, res) {
       });
     }
 
-    const [yearStr, mStr] = monthStr.split("-");
-    const year = Number(yearStr);
-    const month = Number(mStr);
+    const { year, month, monthStartUtc, monthEndUtc } = getIstMonthBounds(monthStr);
 
     if (!isMonthInAllowedWindow(year, month)) {
       return res.status(400).json({
@@ -332,13 +355,6 @@ export async function getPublicCalendar(req, res) {
       }
       publicCalendarCache.delete(cacheKey);
     }
-
-    // Compute month boundaries strictly in Asia/Kolkata (+05:30)
-    const monthStartUtc = new Date(`${yearStr}-${mStr}-01T00:00:00.000+05:30`);
-    const nextYear = month === 12 ? year + 1 : year;
-    const nextMonth = month === 12 ? 1 : month + 1;
-    const nextMonthStr = String(nextMonth).padStart(2, "0");
-    const monthEndUtc = new Date(`${nextYear}-${nextMonthStr}-01T00:00:00.000+05:30`);
 
     // Standard interval overlap: startTime < monthEndUtc AND endTime > monthStartUtc
     // Note: No .collation on this query as per rule 5.

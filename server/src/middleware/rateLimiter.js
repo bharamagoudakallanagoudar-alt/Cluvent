@@ -192,4 +192,31 @@ export function createRegistrationRateLimiter(options = {}) {
 
 export const registrationRateLimiter = createRegistrationRateLimiter();
 
+/**
+ * Creates a rate limiter instance for authenticated dashboard / calendar read endpoints.
+ * Disabled by default in tests unless `enabledInTest: true`.
+ */
+export function createDashboardReadRateLimiter(options = {}) {
+  const windowMs = options.windowMs || 15 * 60 * 1000;
+  const max = options.max || Number(process.env.DASHBOARD_READ_RATE_LIMIT) || 300;
+
+  return rateLimit({
+    windowMs,
+    max,
+    keyGenerator: (req) => req.user?.id || req.ip,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        message: "Too many requests, please slow down.",
+      });
+    },
+  });
+}
+
+export const dashboardReadRateLimiter = createDashboardReadRateLimiter();
+
+
 

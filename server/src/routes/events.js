@@ -1,12 +1,13 @@
 import express from "express";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { audit } from "../middleware/audit.js";
-import { registrationRateLimiter } from "../middleware/rateLimiter.js";
+import { registrationRateLimiter, dashboardReadRateLimiter } from "../middleware/rateLimiter.js";
 import {
   checkConflict,
   createEvent,
   getEvents,
   getEventById,
+  getEventOverview,
   updateEvent,
   cancelEvent,
 } from "../controllers/event.controller.js";
@@ -103,6 +104,14 @@ router.get(
   "/:id/attendance",
   requireRole("club_lead", "admin"),
   getEventAttendance
+);
+
+// Event operational overview (club_lead, admin)
+router.get(
+  "/:id/overview",
+  requireRole("club_lead", "admin"),
+  dashboardReadRateLimiter,
+  getEventOverview
 );
 
 // Points roster (club_lead, admin) - only attended attendees, no email

@@ -1,6 +1,7 @@
 import express from "express";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { audit } from "../middleware/audit.js";
+import { dashboardReadRateLimiter } from "../middleware/rateLimiter.js";
 import {
   getPendingClubLeads,
   approveClubLead,
@@ -9,6 +10,8 @@ import {
   getAdminEventQueue,
   approveEvent,
   rejectEvent,
+  getAdminSummary,
+  getAdminClubs,
 } from "../controllers/admin.controller.js";
 import {
   getAdminActivityCategories,
@@ -28,6 +31,10 @@ const router = express.Router();
 
 // Enforce authentication and admin role across all /api/admin routes
 router.use(authenticate, requireRole("admin"));
+
+// Institutional dashboard summary & club directory
+router.get("/summary", dashboardReadRateLimiter, getAdminSummary);
+router.get("/clubs", dashboardReadRateLimiter, getAdminClubs);
 
 // Club Lead approval endpoints (per API.md)
 router.get("/club-leads/pending", getPendingClubLeads);

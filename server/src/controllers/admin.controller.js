@@ -5,6 +5,7 @@ import Venue from "../models/Venue.js";
 import Event from "../models/Event.js";
 import { checkVenueConflict, findVenueConflicts } from "../services/venueConflict.js";
 import { sanitizeUser } from "./auth.controller.js";
+import { getCurrentIstMonthInfo } from "./public.controller.js";
 
 /**
  * GET /api/admin/club-leads/pending
@@ -565,4 +566,91 @@ export const rejectEvent = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * GET /api/admin/summary
+ * Admin-only dashboard KPIs:
+ * - pendingEvents: non-archived events with status "pending" awaiting admin approval
+ * - pendingClubLeads: users with role "club_lead" and accountStatus "pending"
+ * - approvedThisMonth: non-archived events with status "approved" and approvedAt in the current IST month
+ * - upcomingEvents: non-archived events with status "approved" and startTime >= now
+ * - venuesInUse: count of distinct venueIds having at least one upcoming approved event (startTime >= now)
+ * - activeVenuesTotal: count of venues with active: true
+ */
+export const getAdminSummary = async (_req, res, next) => {
+  try {
+    const now = new Date();
+    const { monthStartUtc, monthEndUtc } = getCurrentIstMonthInfo(now);
+
+    const upcomingFilter = {
+      status: "approved",
+      archived: { $ne: true },
+      startTime: { $gte: now },
+    };
+
+    const [
+      pendingEvents,
+      pendingClubLeads,
+      approvedThisMonth,
+      upcomingEvents,
+      distinctVenueIds,
+      activeVenuesTotal,
+    ] = await Promise.all([
+      Event.countDocuments({ status: "pending", archived: { $ne: true } }),
+      User.countDocuments({ role: "club_lead", accountStatus: "pending" }),
+      Event.countDocuments({
+        status: "approved",
+        archived: { $ne: true },
+        approvedAt: { $gte: monthStartUtc, $lt: monthEndUtc },
+      }),
+      Event.countDocuments(upcomingFilter),
+      Event.distinct("venueId", upcomingFilter),
+      Venue.countDocuments({ active: true }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        pendingEvents,
+        pendingClubLeads,
+        approvedThisMonth,
+        upcomingEvents,
+        venuesInUse: distinctVenueIds.filter(Boolean).length,
+        activeVenuesTotal,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/admin/clubs
+ * Admin-only list of clubs with current lead assignment status for club-lead approvals.
+ */
+export const getAdminClubs = async (_req, res, next) => {
+  try {
+    const clubs = await Club.find({})
+      .populate("leadId", "name")
+      .sort({ name: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        clubs: clubs.map((club) => ({
+          id: club._id.toString(),
+          name: club.name,
+          description: club.description || "",
+          logo: club.logo || "",
+          leadId: club.leadId?._id ? club.leadId._id.toString() : null,
+          leadName: club.leadId?.name || null,
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 

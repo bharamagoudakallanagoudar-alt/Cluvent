@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 import Venue from "../models/Venue.js";
 import Event from "../models/Event.js";
+import {
+  MONTH_REGEX,
+  getIstMonthBounds,
+  isMonthInAllowedWindow,
+} from "./public.controller.js";
 
 const MAX_VENUE_NAME_LENGTH = 100;
 const MAX_VENUE_CAPACITY = 100000;
@@ -337,4 +342,135 @@ export const deleteVenue = async (req, res, next) => {
     next(error);
   }
 };
+
+const BOOKINGS_LIMIT = 200;
+
+/**
+ * GET /api/venues/bookings?month=YYYY-MM[&venueId=...]
+ * Club Lead & Admin only:
+ * - Includes pending and approved non-archived events overlapping the requested IST month.
+ * - Excludes cancelled, rejected, draft, completed, and archived events.
+ * - Strict cross-club privacy for club_lead: other clubs' bookings return ONLY
+ *   { venueId, venueName, startTime, endTime, isOwnClub: false }.
+ */
+export const getVenueBookings = async (req, res, next) => {
+  try {
+    const allowedQueryKeys = ["month", "venueId"];
+    for (const key of Object.keys(req.query)) {
+      if (!allowedQueryKeys.includes(key)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid query parameter: ${key}`,
+        });
+      }
+      if (typeof req.query[key] !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: `Query parameter '${key}' must be a single string`,
+        });
+      }
+    }
+
+    if (!req.query.month) {
+      return res.status(400).json({
+        success: false,
+        message: "Query parameter 'month' is required (format: YYYY-MM)",
+      });
+    }
+
+    const monthStr = req.query.month.trim();
+    if (!MONTH_REGEX.test(monthStr)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid month format. Expected YYYY-MM (e.g. 2026-11)",
+      });
+    }
+
+    const { year, month, monthStartUtc, monthEndUtc } = getIstMonthBounds(monthStr);
+    if (!isMonthInAllowedWindow(year, month)) {
+      return res.status(400).json({
+        success: false,
+        message: "Month must be between 24 months ago and 12 months ahead.",
+      });
+    }
+
+    const filter = {
+      status: { $in: ["pending", "approved"] },
+      archived: { $ne: true },
+      startTime: { $lt: monthEndUtc },
+      endTime: { $gt: monthStartUtc },
+    };
+
+    if (req.query.venueId !== undefined && req.query.venueId.trim() !== "") {
+      const venueIdParam = req.query.venueId.trim();
+      if (!mongoose.Types.ObjectId.isValid(venueIdParam)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid venueId format",
+        });
+      }
+      filter.venueId = new mongoose.Types.ObjectId(venueIdParam);
+    }
+
+    const rawEvents = await Event.find(filter)
+      .select("clubId venueId startTime endTime status title category seatLimit registeredCount")
+      .populate({ path: "venueId", select: "name" })
+      .populate({ path: "clubId", select: "name" })
+      .sort({ startTime: 1, _id: 1 })
+      .limit(BOOKINGS_LIMIT + 1)
+      .lean();
+
+    const truncated = rawEvents.length > BOOKINGS_LIMIT;
+    const eventsToMap = truncated ? rawEvents.slice(0, BOOKINGS_LIMIT) : rawEvents;
+
+    const isAdmin = req.user?.role === "admin";
+    const userClubId = req.user?.clubId ? req.user.clubId.toString() : null;
+
+    const bookings = eventsToMap.map((ev) => {
+      const evClubId = ev.clubId?._id ? ev.clubId._id.toString() : ev.clubId?.toString() || null;
+      const isOwnClub = Boolean(userClubId && evClubId && evClubId === userClubId);
+      const venueId = ev.venueId?._id ? ev.venueId._id.toString() : ev.venueId?.toString() || null;
+      const venueName = ev.venueId?.name || "Venue TBA";
+
+      // Strict privacy projection for foreign club bookings requested by a club_lead
+      if (!isAdmin && !isOwnClub) {
+        return {
+          venueId,
+          venueName,
+          startTime: ev.startTime,
+          endTime: ev.endTime,
+          isOwnClub: false,
+        };
+      }
+
+      return {
+        id: ev._id.toString(),
+        venueId,
+        venueName,
+        startTime: ev.startTime,
+        endTime: ev.endTime,
+        status: ev.status,
+        isOwnClub,
+        title: ev.title,
+        clubId: evClubId,
+        clubName: ev.clubId?.name || "Club",
+        category: ev.category,
+        seatLimit: typeof ev.seatLimit === "number" ? ev.seatLimit : null,
+        registeredCount: typeof ev.registeredCount === "number" ? ev.registeredCount : 0,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        month: monthStr,
+        bookings,
+        truncated,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 
