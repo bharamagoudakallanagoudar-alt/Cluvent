@@ -9,6 +9,7 @@ import Venue from "../models/Venue.js";
 import Event from "../models/Event.js";
 import Club from "../models/Club.js";
 import AuditLog from "../models/AuditLog.js";
+import ActivityCategory from "../models/ActivityCategory.js";
 
 describe("T7 Event CRUD & Status Lifecycle Test Suite", () => {
   let mongod;
@@ -544,6 +545,48 @@ describe("T7 Event CRUD & Status Lifecycle Test Suite", () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.event.category).toBe("Workshop");
+    });
+
+    it("should update and clear activityCategoryId on a pending event without ReferenceError", async () => {
+      const actCat = await ActivityCategory.create({
+        name: "Technical Workshops",
+        categoryCode: "TECH_WORKSHOP",
+        group: "college_events",
+        maxPointsPerCategory: 20,
+        options: [
+          { optionKey: "PARTICIPANT", name: "Participant", points: 10 },
+          { optionKey: "VOLUNTEER", name: "Volunteer", points: 15 },
+        ],
+        active: true,
+        createdBy: adminUser._id,
+      });
+
+      const resSet = await request(app)
+        .put(`/api/events/${pendingEvent._id}`)
+        .set("Authorization", `Bearer ${lead1Token}`)
+        .send({
+          activityCategoryId: actCat._id.toString(),
+          activityOptionKey: "VOLUNTEER",
+        });
+
+      expect(resSet.status).toBe(200);
+      expect(resSet.body.success).toBe(true);
+      expect(resSet.body.data.event.activityPoints).toBe(15);
+      expect(resSet.body.data.event.pointsStatus).toBe("pending_event_end");
+      expect(resSet.body.data.event.activityCategorySnapshot.categoryCode).toBe("TECH_WORKSHOP");
+      expect(resSet.body.data.event.activityCategorySnapshot.defaultOptionKey).toBe("VOLUNTEER");
+
+      const resClear = await request(app)
+        .put(`/api/events/${pendingEvent._id}`)
+        .set("Authorization", `Bearer ${lead1Token}`)
+        .send({
+          activityCategoryId: null,
+        });
+
+      expect(resClear.status).toBe(200);
+      expect(resClear.body.data.event.activityPoints).toBe(0);
+      expect(resClear.body.data.event.pointsStatus).toBe("not_applicable");
+      expect(resClear.body.data.event.activityCategorySnapshot).toBeNull();
     });
 
     it("should handle parallel update race and roll back loser to previous times with 409", async () => {

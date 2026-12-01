@@ -650,6 +650,9 @@ export const updateEvent = async (req, res, next) => {
       }
     }
 
+    // Whitelist and sanitize updates
+    const updates = {};
+
     // Activity points update on non-approved events (Item 9)
     if (existing.status !== "approved" && req.body.activityCategoryId !== undefined) {
       if (req.body.activityCategoryId === null || req.body.activityCategoryId === "") {
@@ -694,8 +697,6 @@ export const updateEvent = async (req, res, next) => {
       }
     }
 
-    // Whitelist and sanitize updates
-    const updates = {};
     if (typeof req.body.title === "string" && req.body.title.trim()) {
       updates.title = req.body.title.trim().slice(0, 100);
     }
