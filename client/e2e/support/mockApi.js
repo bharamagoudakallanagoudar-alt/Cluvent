@@ -359,6 +359,9 @@ export async function installApiMocks(page, options = {}) {
     clubPointsSummaryByEvent: options.clubPointsSummaryByEvent ?? {},
     clubCertificatesIssued: options.clubCertificatesIssued ?? {},
     clubRequests: [],
+    adminEvents: options.adminEvents ?? [],
+    pendingClubLeads: options.pendingClubLeads ?? [],
+    adminClubs: options.adminClubs ?? [],
   };
 
   await page.route("**/api/**", async (route) => {
@@ -1008,6 +1011,210 @@ export async function installApiMocks(page, options = {}) {
       target.attended = true;
       target.attendedAt = new Date().toISOString();
       return ok(route, { attendedAt: target.attendedAt });
+    }
+
+    // --- Admin Dashboard Endpoints (T19b-2-lite) ---
+    if (options.onAdminRequest) {
+      let adminHookHandled = false;
+      const hookJson = (...args) => {
+        adminHookHandled = true;
+        return json(...args);
+      };
+      const hookOk = (...args) => {
+        adminHookHandled = true;
+        return ok(...args);
+      };
+      const custom = await options.onAdminRequest({
+        route,
+        request,
+        url,
+        path,
+        method,
+        state,
+        json: hookJson,
+        ok: hookOk,
+      });
+      if (adminHookHandled || custom === true) return custom;
+    }
+
+    if (path === "/api/admin/summary" && method === "GET") {
+      const pendingEvents = state.adminEvents.filter((e) => e.status === "pending").length;
+      const pendingClubLeads = state.pendingClubLeads.length;
+      const approvedThisMonth = state.adminEvents.filter((e) => e.status === "approved").length;
+      const upcomingEvents = state.adminEvents.filter(
+        (e) => e.status === "approved" && new Date(e.startTime).getTime() >= Date.now()
+      ).length;
+      const distinctVenues = new Set(
+        state.adminEvents
+          .filter((e) => e.status === "approved" && new Date(e.startTime).getTime() >= Date.now())
+          .map((e) => (typeof e.venueId === "object" ? e.venueId?._id : e.venueId))
+          .filter(Boolean)
+      );
+      return ok(route, {
+        pendingEvents,
+        pendingClubLeads,
+        approvedThisMonth,
+        upcomingEvents,
+        venuesInUse: distinctVenues.size,
+        activeVenuesTotal: state.clubVenues.filter((v) => v.active).length,
+      });
+    }
+
+    if ((path === "/api/admin/pending" || path === "/api/admin/events") && method === "GET") {
+      const status = (url.searchParams.get("status") || "pending").toLowerCase();
+      const pageNum = Math.max(1, Number(url.searchParams.get("page") || 1));
+      const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 10)));
+      const filtered =
+        status === "all"
+          ? [...state.adminEvents]
+          : state.adminEvents.filter((e) => e.status === status);
+      const total = filtered.length;
+      const pages = Math.max(1, Math.ceil(total / limit));
+      const slice = filtered.slice((pageNum - 1) * limit, pageNum * limit);
+      return ok(route, {
+        events: slice,
+        pagination: { total, page: pageNum, limit, pages },
+      });
+    }
+
+    if (path.match(/^\/api\/admin\/events\/[^/]+\/approve$/) && method === "POST") {
+      const id = path.split("/")[4];
+      const target = state.adminEvents.find((e) => (e._id || e.id) === id);
+      if (!target) return json(route, { success: false, message: "Event not found" }, 404);
+      if (target.status !== "pending") {
+        return json(
+          route,
+          {
+            success: false,
+            message: `Event has already been decided (current status: '${target.status}')`,
+          },
+          409
+        );
+      }
+      if (target.venueConflict?.conflict) {
+        return json(
+          route,
+          {
+            success: false,
+            message: "Venue is already booked or contested by an earlier proposal",
+          },
+          409
+        );
+      }
+      target.status = "approved";
+      target.rejectionReason = null;
+      state.clubBookings = [
+        ...state.clubBookings,
+        {
+          id: target._id,
+          venueId: typeof target.venueId === "object" ? target.venueId?._id : target.venueId,
+          venueName: target.venueId?.name || "Auditorium 1",
+          startTime: target.startTime,
+          endTime: target.endTime,
+          status: "approved",
+          isOwnClub: false,
+          title: target.title,
+          clubName: target.clubId?.name || "Club",
+        },
+      ];
+      return json(route, {
+        success: true,
+        message: "Event approved successfully",
+        data: { event: target },
+      });
+    }
+
+    if (path.match(/^\/api\/admin\/events\/[^/]+\/reject$/) && method === "POST") {
+      const id = path.split("/")[4];
+      const { reason } = request.postDataJSON();
+      const target = state.adminEvents.find((e) => (e._id || e.id) === id);
+      if (!target) return json(route, { success: false, message: "Event not found" }, 404);
+      if (target.status !== "pending") {
+        return json(
+          route,
+          {
+            success: false,
+            message: `Event has already been decided (current status: '${target.status}')`,
+          },
+          409
+        );
+      }
+      if (typeof reason !== "string" || !reason.trim() || reason.trim().length > 500) {
+        return json(
+          route,
+          { success: false, message: "Rejection reason is required (1..500 chars)" },
+          400
+        );
+      }
+      target.status = "rejected";
+      target.rejectionReason = reason.trim();
+      return json(route, {
+        success: true,
+        message: "Event rejected successfully",
+        data: { event: target },
+      });
+    }
+
+    if (path === "/api/admin/club-leads/pending" && method === "GET") {
+      return ok(route, state.pendingClubLeads);
+    }
+
+    if (path === "/api/admin/clubs" && method === "GET") {
+      return ok(route, { clubs: state.adminClubs });
+    }
+
+    if (path.match(/^\/api\/admin\/club-leads\/[^/]+\/approve$/) && method === "POST") {
+      const id = path.split("/")[4];
+      const { clubId } = request.postDataJSON();
+      const lead = state.pendingClubLeads.find((l) => l.id === id);
+      if (!lead) {
+        return json(
+          route,
+          { success: false, message: "User is no longer in pending status" },
+          409
+        );
+      }
+      const club = state.adminClubs.find((c) => c.id === clubId);
+      if (!club) return json(route, { success: false, message: "Club not found" }, 404);
+      if (club.leadId !== null) {
+        return json(
+          route,
+          { success: false, message: "Club is already assigned to another active lead" },
+          409
+        );
+      }
+      club.leadId = lead.id;
+      club.leadName = lead.name;
+      state.pendingClubLeads = state.pendingClubLeads.filter((l) => l.id !== id);
+      return ok(route, {
+        user: { ...lead, role: "club_lead", accountStatus: "active", clubId: club.id },
+        message: "Club Lead approved successfully",
+      });
+    }
+
+    if (path.match(/^\/api\/admin\/club-leads\/[^/]+\/reject$/) && method === "POST") {
+      const id = path.split("/")[4];
+      const { reason } = request.postDataJSON();
+      const lead = state.pendingClubLeads.find((l) => l.id === id);
+      if (!lead) {
+        return json(
+          route,
+          { success: false, message: "User is no longer in pending status" },
+          409
+        );
+      }
+      if (typeof reason !== "string" || !reason.trim() || reason.trim().length > 500) {
+        return json(
+          route,
+          { success: false, message: "Rejection reason is required (1..500 chars)" },
+          400
+        );
+      }
+      state.pendingClubLeads = state.pendingClubLeads.filter((l) => l.id !== id);
+      return ok(route, {
+        user: { ...lead, role: "club_lead", accountStatus: "rejected" },
+        message: "Club Lead rejected successfully",
+      });
     }
 
     return json(route, { success: false, message: `Unmocked endpoint: ${method} ${path}` }, 404);

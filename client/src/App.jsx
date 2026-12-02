@@ -131,7 +131,9 @@ export default function App() {
                   path="/admin"
                   element={
                     <ProtectedRoute allowedRoles={["admin"]}>
-                      <AdminDashboard />
+                      <ErrorBoundary onReset={() => { window.location.href = "/admin"; }}>
+                        <AdminDashboard />
+                      </ErrorBoundary>
                     </ProtectedRoute>
                   }
                 />

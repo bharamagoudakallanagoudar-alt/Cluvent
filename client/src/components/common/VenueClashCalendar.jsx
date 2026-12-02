@@ -19,7 +19,8 @@ import {
   generateMonthGrid,
   getIstDateKey,
 } from "../../utils/calendarBucketing.js";
-import { formatVenueBookingLabel, getEventStatusMeta } from "../../utils/clubHelpers.js";
+import { getEventStatusMeta } from "../../utils/clubHelpers.js";
+import { resolveVenueCalendarBooking } from "../../utils/adminHelpers.js";
 import {
   AlertCircle,
   Calendar as CalendarIcon,
@@ -36,6 +37,7 @@ export default function VenueClashCalendar({
   initialMonth,
   invalidateVersion = 0,
   invalidateTargetMonth = null,
+  adminMode = false,
 }) {
   const [selectedVenueId, setSelectedVenueId] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => getIstDateKey(new Date()));
@@ -170,14 +172,29 @@ export default function VenueClashCalendar({
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-3 h-3 rounded booking-own-chip" aria-hidden="true" />
-          <span>Your club event (pending / approved)</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-3 h-3 rounded booking-other-chip" aria-hidden="true" />
-          <span>Booked (another club)</span>
-        </span>
+        {adminMode ? (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded booking-own-chip" aria-hidden="true" />
+              <span>Scheduled club events (pending / approved)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded booking-other-chip" aria-hidden="true" />
+              <span>Booked (unattributed fallback)</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded booking-own-chip" aria-hidden="true" />
+              <span>Your club event (pending / approved)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded booking-other-chip" aria-hidden="true" />
+              <span>Booked (another club)</span>
+            </span>
+          </>
+        )}
       </div>
 
       {/* Truncated banner */}
@@ -278,17 +295,16 @@ export default function VenueClashCalendar({
 
                     <div className="flex flex-col gap-1 w-full overflow-hidden">
                       {visibleSlice.map((b, idx) => {
-                        const isOwn = Boolean(b.isOwnClub);
-                        const label = formatVenueBookingLabel(b);
+                        const view = resolveVenueCalendarBooking(b, adminMode);
                         return (
                           <div
                             key={`${b.id || b.venueId || "b"}-${b.startTime}-${idx}`}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-semibold truncate ${
-                              isOwn ? "booking-own-chip" : "booking-other-chip"
+                              view.isOwn ? "booking-own-chip" : "booking-other-chip"
                             }`}
-                            title={label}
+                            title={view.label}
                           >
-                            {label}
+                            {view.label}
                           </div>
                         );
                       })}
@@ -329,8 +345,9 @@ export default function VenueClashCalendar({
             ) : (
               <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
                 {selectedDayBookings.map((booking, idx) => {
-                  const isOwn = Boolean(booking.isOwnClub);
-                  const statusMeta = isOwn ? getEventStatusMeta(booking.status) : null;
+                  const view = resolveVenueCalendarBooking(booking, adminMode);
+                  const statusMeta =
+                    !view.isMasked && booking.status ? getEventStatusMeta(booking.status) : null;
                   const timeRange = formatIstChipTime(booking.startTime, booking.endTime);
 
                   return (
@@ -341,12 +358,12 @@ export default function VenueClashCalendar({
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            isOwn ? "booking-own-chip" : "booking-other-chip"
+                            view.isOwn ? "booking-own-chip" : "booking-other-chip"
                           }`}
                         >
-                          {isOwn ? "Your club" : "Booked"}
+                          {view.chipText}
                         </span>
-                        {isOwn && statusMeta && (
+                        {statusMeta && (
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusMeta.chipClass}`}
                           >
@@ -356,7 +373,7 @@ export default function VenueClashCalendar({
                       </div>
 
                       <div className="text-xs font-bold text-ink">
-                        {formatVenueBookingLabel(booking)}
+                        {view.label}
                       </div>
 
                       <div className="flex flex-col gap-1 text-[11px] text-muted tabular-nums">
