@@ -7,6 +7,7 @@ import LoginLog from "../models/LoginLog.js";
 import AuditLog from "../models/AuditLog.js";
 import { getJwtSecret } from "../middleware/auth.js";
 import { parseUserAgent } from "../utils/userAgent.js";
+import { sendPasswordResetEmail, sendPasswordChangedEmail } from "../services/mailer.service.js";
 import {
   ALLOWED_BRANCHES,
   isValidUsn,
@@ -17,6 +18,41 @@ import {
 
 // Standard dummy bcrypt hash (60 chars) to prevent timing attacks when user is not found or locked
 const DUMMY_HASH = "$2b$10$wO08nF9iHwQG3ZzM0y6eTeP2L1cTj8yC6mY6L2Wc0pY7g7g7g7g7g";
+const NEUTRAL_FORGOT_PASSWORD_MESSAGE =
+  "If an eligible account with that email exists, a password reset link has been sent.";
+
+const signUserJwt = (user) => {
+  const secret = getJwtSecret();
+  return jwt.sign(
+    {
+      id: user._id.toString(),
+      role: user.role,
+      clubId: user.clubId ? user.clubId.toString() : null,
+      tv: typeof user.tokenVersion === "number" ? user.tokenVersion : 0,
+    },
+    secret,
+    { algorithm: "HS256", expiresIn: "7d" }
+  );
+};
+
+function resolveResetClientUrl() {
+  const raw = typeof process.env.CLIENT_URL === "string" ? process.env.CLIENT_URL.trim() : "";
+  if (!raw) return null;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  const isProd = process.env.NODE_ENV === "production";
+  if (isProd && parsed.protocol !== "https:") {
+    return null;
+  }
+  if (!isProd && parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return null;
+  }
+  return raw.replace(/\/+$/, "");
+}
 
 export const LOCKOUT_CONFIG = {
   MAX_FAILED_ATTEMPTS: 5,
@@ -43,6 +79,9 @@ export const sanitizeUser = (user) => {
   delete obj.passwordHash;
   delete obj.failedLoginCount;
   delete obj.lockedUntil;
+  delete obj.tokenVersion;
+  delete obj.passwordResetTokenHash;
+  delete obj.passwordResetExpiresAt;
   delete obj.__v;
 
   const isStudent = obj.role === "student";
@@ -254,16 +293,7 @@ export const register = async (req, res, next) => {
     const sanitized = sanitizeUser(user);
 
     if (accountStatus === "active") {
-      const secret = getJwtSecret();
-      const token = jwt.sign(
-        {
-          id: user._id.toString(),
-          role: user.role,
-          clubId: user.clubId ? user.clubId.toString() : null,
-        },
-        secret,
-        { algorithm: "HS256", expiresIn: "7d" }
-      );
+      const token = signUserJwt(user);
 
       return res.status(201).json({
         success: true,
@@ -444,16 +474,7 @@ export const login = async (req, res, next) => {
       failureReason: null,
     });
 
-    const secret = getJwtSecret();
-    const token = jwt.sign(
-      {
-        id: user._id.toString(),
-        role: user.role,
-        clubId: user.clubId ? user.clubId.toString() : null,
-      },
-      secret,
-      { algorithm: "HS256", expiresIn: "7d" }
-    );
+    const token = signUserJwt(user);
 
     return res.status(200).json({
       success: true,
@@ -661,16 +682,7 @@ export const googleLogin = async (req, res, next) => {
       });
     }
 
-    const secret = getJwtSecret();
-    const token = jwt.sign(
-      {
-        id: user._id.toString(),
-        role: user.role,
-        clubId: user.clubId ? user.clubId.toString() : null,
-      },
-      secret,
-      { algorithm: "HS256", expiresIn: "7d" }
-    );
+    const token = signUserJwt(user);
 
     return res.status(200).json({
       success: true,
@@ -785,6 +797,219 @@ export const completeProfile = async (req, res, next) => {
         user: sanitizeUser(user),
       },
       message: "Profile completed successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/auth/forgot-password
+ * Always returns the same neutral 200 message with equal-work dummy bcrypt compare.
+ * Only active student or club_lead accounts with a passwordHash set receive an email.
+ */
+export const forgotPassword = async (req, res, next) => {
+  try {
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request body",
+      });
+    }
+
+    const { email } = req.body;
+    if (typeof email !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Email must be a string",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const allowedDomain = getAllowedEmailDomain();
+    const emailParts = normalizedEmail.split("@");
+    const looksLikeDomainEmail =
+      emailParts.length === 2 &&
+      Boolean(emailParts[0]) &&
+      !emailParts[0].includes("+") &&
+      emailParts[1] === allowedDomain;
+
+    let candidate = null;
+    if (looksLikeDomainEmail) {
+      candidate = await User.findOne({ email: normalizedEmail }).select(
+        "+passwordHash +passwordResetTokenHash +passwordResetExpiresAt"
+      );
+    }
+
+    // Constant-time work regardless of account existence or eligibility
+    await bcrypt.compare(normalizedEmail || "reset-padding", DUMMY_HASH);
+
+    const isEligible =
+      Boolean(candidate) &&
+      ["student", "club_lead"].includes(candidate.role) &&
+      candidate.accountStatus === "active" &&
+      Boolean(candidate.passwordHash);
+
+    if (isEligible) {
+      const clientUrl = resolveResetClientUrl();
+      if (!clientUrl) {
+        if (process.env.NODE_ENV === "production") {
+          console.error("[CONFIG ERROR] Valid HTTPS CLIENT_URL is required in production.");
+        } else {
+          console.warn("[DEV ONLY] CLIENT_URL missing or invalid; reset email not dispatched.");
+        }
+      } else {
+        const rawToken = crypto.randomBytes(32).toString("base64url");
+        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+        const parsedTtl = Number(process.env.PASSWORD_RESET_TTL_MINUTES);
+        const ttlMinutes =
+          Number.isFinite(parsedTtl) && parsedTtl > 0 ? Math.floor(parsedTtl) : 30;
+        const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+
+        await User.findByIdAndUpdate(candidate._id, {
+          passwordResetTokenHash: tokenHash,
+          passwordResetExpiresAt: expiresAt,
+        });
+
+        const resetLink = `${clientUrl}/reset-password#token=${rawToken}`;
+        await sendPasswordResetEmail({
+          to: candidate.email,
+          resetLink,
+          ttlMinutes,
+        });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: NEUTRAL_FORGOT_PASSWORD_MESSAGE,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/auth/reset-password
+ * Validates single-use hashed token (constant-time compare + expiry), enforces registration
+ * password policy, clears lockouts, increments tokenVersion to revoke existing JWTs, writes
+ * AuditLog (without secrets), and sends best-effort notification.
+ */
+export const resetPassword = async (req, res, next) => {
+  try {
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request body",
+      });
+    }
+
+    const { token, password } = req.body;
+    const rawToken = typeof token === "string" ? token.trim() : "";
+
+    if (!rawToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired password reset token.",
+      });
+    }
+
+    const incomingHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    const now = new Date();
+
+    const user = await User.findOne({
+      passwordResetTokenHash: incomingHash,
+      role: { $in: ["student", "club_lead"] },
+      accountStatus: "active",
+      passwordHash: { $ne: null },
+    }).select("+passwordHash +passwordResetTokenHash +passwordResetExpiresAt +tokenVersion");
+
+    const storedHash =
+      typeof user?.passwordResetTokenHash === "string" ? user.passwordResetTokenHash : "";
+    const incomingBuf = Buffer.from(incomingHash, "hex");
+    const storedBuf = Buffer.from(storedHash, "hex");
+    const hashMatches =
+      storedBuf.length > 0 &&
+      storedBuf.length === incomingBuf.length &&
+      crypto.timingSafeEqual(incomingBuf, storedBuf);
+
+    if (
+      !user ||
+      !hashMatches ||
+      !user.passwordResetExpiresAt ||
+      user.passwordResetExpiresAt <= now
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired password reset token.",
+      });
+    }
+
+    if (typeof password !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be a string",
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters long",
+      });
+    }
+
+    if (password.length > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must not exceed 72 characters",
+      });
+    }
+
+    const newPasswordHash = await bcrypt.hash(password, 10);
+
+    const updatedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        passwordResetTokenHash: incomingHash,
+        passwordResetExpiresAt: { $gt: now },
+        accountStatus: "active",
+        role: { $in: ["student", "club_lead"] },
+      },
+      {
+        $set: {
+          passwordHash: newPasswordHash,
+          passwordResetTokenHash: null,
+          passwordResetExpiresAt: null,
+          failedLoginCount: 0,
+          lockedUntil: null,
+        },
+        $inc: { tokenVersion: 1 },
+      },
+      { new: true }
+    );
+
+    if (!updatedUser) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired password reset token.",
+      });
+    }
+
+    await AuditLog.create({
+      actorId: updatedUser._id,
+      role: updatedUser.role,
+      action: "PASSWORD_RESET",
+      targetType: "User",
+      targetId: updatedUser._id,
+      details: { method: "email_reset" },
+    });
+
+    await sendPasswordChangedEmail({ to: updatedUser.email });
+
+    return res.status(200).json({
+      success: true,
+      message: "Password has been reset successfully. Please sign in with your new password.",
     });
   } catch (error) {
     next(error);

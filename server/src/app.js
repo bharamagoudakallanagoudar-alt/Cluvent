@@ -42,6 +42,7 @@ if (process.env.TRUST_PROXY) {
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
+    referrerPolicy: { policy: "no-referrer" },
   })
 );
 

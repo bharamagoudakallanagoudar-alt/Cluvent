@@ -116,13 +116,9 @@ describe("helmet security headers", () => {
     expect(res.headers["x-frame-options"]).toBeDefined();
   });
 
-  it("sets X-DNS-Prefetch-Control or Referrer-Policy (helmet baseline)", async () => {
+  it("sets explicit Referrer-Policy: no-referrer and helmet security baseline", async () => {
     const res = await request(app).get("/api/health");
-    // helmet always sets one of these
-    const hasOne =
-      res.headers["referrer-policy"] !== undefined ||
-      res.headers["x-dns-prefetch-control"] !== undefined;
-    expect(hasOne).toBe(true);
+    expect(res.headers["referrer-policy"]).toBe("no-referrer");
   });
 });
 

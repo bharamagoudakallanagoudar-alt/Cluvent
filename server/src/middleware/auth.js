@@ -72,6 +72,16 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
+    // Reject tokens issued prior to password reset (legacy tokens without tv default to 0)
+    const tokenVersionClaim = typeof decoded.tv === "number" ? decoded.tv : 0;
+    const currentTokenVersion = typeof user.tokenVersion === "number" ? user.tokenVersion : 0;
+    if (tokenVersionClaim !== currentTokenVersion) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired token",
+      });
+    }
+
     // Fixed contract: req.user = { id, role, clubId } loaded from current DB values
     req.user = {
       id: user._id.toString(),

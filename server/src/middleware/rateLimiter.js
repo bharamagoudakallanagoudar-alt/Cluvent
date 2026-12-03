@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import rateLimit from "express-rate-limit";
 
 /**
@@ -217,6 +218,74 @@ export function createDashboardReadRateLimiter(options = {}) {
 }
 
 export const dashboardReadRateLimiter = createDashboardReadRateLimiter();
+
+/**
+ * Hashes normalized email with SHA-256 so rate-limit stores never retain raw email addresses.
+ */
+export function hashEmailForRateLimit(rawEmail) {
+  if (typeof rawEmail !== "string") return null;
+  const normalized = rawEmail.trim().toLowerCase();
+  if (!normalized) return null;
+  return crypto.createHash("sha256").update(normalized).digest("hex");
+}
+
+/**
+ * Per-IP limiter for POST /api/auth/forgot-password (default 20 requests per 15 minutes).
+ * Runs identically regardless of whether the submitted email exists.
+ */
+export function createForgotPasswordIpLimiter(options = {}) {
+  const windowMs =
+    options.windowMs || Number(process.env.FORGOT_PASSWORD_IP_WINDOW_MS) || 15 * 60 * 1000;
+  const max = options.max || Number(process.env.FORGOT_PASSWORD_IP_MAX) || 20;
+
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        message: "Too many password reset requests. Please try again later.",
+      });
+    },
+  });
+}
+
+/**
+ * Per-email limiter for POST /api/auth/forgot-password (default 5 requests per hour).
+ * Keys strictly on SHA-256(normalized email) — never logs or stores raw emails.
+ */
+export function createForgotPasswordEmailLimiter(options = {}) {
+  const windowMs =
+    options.windowMs || Number(process.env.FORGOT_PASSWORD_EMAIL_WINDOW_MS) || 60 * 60 * 1000;
+  const max = options.max || Number(process.env.FORGOT_PASSWORD_EMAIL_MAX) || 5;
+
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: false,
+    keyGenerator: (req) => {
+      const emailHash = hashEmailForRateLimit(req.body?.email);
+      if (emailHash) return `fp_em:${emailHash}`;
+      const ipHash = crypto
+        .createHash("sha256")
+        .update(String(req.ip || "unknown"))
+        .digest("hex");
+      return `fp_ip:${ipHash}`;
+    },
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        message: "Too many password reset requests. Please try again later.",
+      });
+    },
+  });
+}
 
 
 

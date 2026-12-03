@@ -160,6 +160,20 @@ const userSchema = new mongoose.Schema(
       default: 0,
       select: false,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    passwordResetTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -171,6 +185,9 @@ const userSchema = new mongoose.Schema(
         delete ret.registrationQuotaReservations;
         delete ret.registrationQuotaInitialized;
         delete ret.registrationQuotaVersion;
+        delete ret.tokenVersion;
+        delete ret.passwordResetTokenHash;
+        delete ret.passwordResetExpiresAt;
         return ret;
       },
     },
