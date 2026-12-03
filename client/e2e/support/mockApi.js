@@ -1217,6 +1217,62 @@ export async function installApiMocks(page, options = {}) {
       });
     }
 
+    // --- Password Reset Endpoints (FORGOT-PASSWORD) ---
+    if (path === "/api/auth/forgot-password" && method === "POST") {
+      if (options.onForgotPassword) {
+        let handled = false;
+        const res = await options.onForgotPassword({
+          route,
+          request,
+          json: (...args) => {
+            handled = true;
+            return json(...args);
+          },
+        });
+        if (handled || res === true) return res;
+      }
+      return json(route, {
+        success: true,
+        message:
+          "If an eligible account with that email exists, a password reset link has been sent.",
+      });
+    }
+
+    if (path === "/api/auth/reset-password" && method === "POST") {
+      const payload = request.postDataJSON();
+      if (options.onResetPassword) {
+        let handled = false;
+        const res = await options.onResetPassword({
+          route,
+          request,
+          payload,
+          json: (...args) => {
+            handled = true;
+            return json(...args);
+          },
+        });
+        if (handled || res === true) return res;
+      }
+      if (!payload?.token || payload.token === "expired-or-used-token") {
+        return json(
+          route,
+          { success: false, message: "Invalid or expired password reset token." },
+          400
+        );
+      }
+      if (typeof payload.password !== "string" || payload.password.length < 8) {
+        return json(
+          route,
+          { success: false, message: "Password must be at least 8 characters long" },
+          400
+        );
+      }
+      return json(route, {
+        success: true,
+        message: "Password has been reset successfully. Please sign in with your new password.",
+      });
+    }
+
     return json(route, { success: false, message: `Unmocked endpoint: ${method} ${path}` }, 404);
   });
 

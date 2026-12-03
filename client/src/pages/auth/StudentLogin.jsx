@@ -111,6 +111,12 @@ export default function StudentLogin() {
               <label className="block text-xs font-semibold text-ink" htmlFor="password">
                 Password
               </label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent rounded"
+              >
+                Forgot password?
+              </Link>
             </div>
             <div className="relative">
               <Lock className="w-4 h-4 text-muted absolute left-3.5 top-3" />

@@ -13,6 +13,8 @@ import CompleteProfile from "./pages/auth/CompleteProfile.jsx";
 import ClubLogin from "./pages/auth/ClubLogin.jsx";
 import ClubSignup from "./pages/auth/ClubSignup.jsx";
 import AdminLogin from "./pages/auth/AdminLogin.jsx";
+import ForgotPassword from "./pages/auth/ForgotPassword.jsx";
+import ResetPassword from "./pages/auth/ResetPassword.jsx";
 
 // Dashboards (Foundation Placeholders for T12)
 import StudentDashboard from "./pages/student/StudentDashboard.jsx";
@@ -75,6 +77,22 @@ export default function App() {
                 <Route path="/club/login" element={<ClubLogin />} />
                 <Route path="/club/signup" element={<ClubSignup />} />
                 <Route path="/admin/login" element={<AdminLogin />} />
+                <Route
+                  path="/forgot-password"
+                  element={
+                    <ErrorBoundary onReset={() => { window.location.href = "/forgot-password"; }}>
+                      <ForgotPassword />
+                    </ErrorBoundary>
+                  }
+                />
+                <Route
+                  path="/reset-password"
+                  element={
+                    <ErrorBoundary onReset={() => { window.location.href = "/forgot-password"; }}>
+                      <ResetPassword />
+                    </ErrorBoundary>
+                  }
+                />
 
                 {/* Role Protected Dashboards */}
                 <Route
