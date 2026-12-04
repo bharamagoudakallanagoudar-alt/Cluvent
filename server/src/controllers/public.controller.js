@@ -1,11 +1,31 @@
 import crypto from "crypto";
 import Event from "../models/Event.js";
+import Club from "../models/Club.js";
+import Registration from "../models/Registration.js";
+import Certificate from "../models/Certificate.js";
 
 // In-memory cache for public events list (TTL 30s, max 100 entries)
 const publicEventsCache = new Map();
 const CACHE_TTL_MS = 30 * 1000;
+const STATS_CLUBS_CACHE_TTL_MS = 60 * 1000;
 const MAX_CACHE_ENTRIES = 100;
 let cacheEnabledInTest = false;
+
+const publicStatsCache = new Map();
+const publicClubsCache = new Map();
+let statsClubsCacheEnabledInTest = false;
+
+export function clearPublicStatsCache() {
+  publicStatsCache.clear();
+}
+
+export function clearPublicClubsCache() {
+  publicClubsCache.clear();
+}
+
+export function setPublicStatsClubsCacheEnabledInTest(enabled) {
+  statsClubsCacheEnabledInTest = Boolean(enabled);
+}
 
 export function clearPublicEventsCache() {
   publicEventsCache.clear();
@@ -418,6 +438,116 @@ export async function getPublicCalendar(req, res) {
     }
 
     return res.status(200).json(responsePayload);
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+}
+
+async function handleCachedPublicJson(req, res, cacheMap, cacheKey, buildPayload) {
+  const isCacheActive = process.env.NODE_ENV !== "test" || statsClubsCacheEnabledInTest;
+  if (isCacheActive && cacheMap.has(cacheKey)) {
+    const cached = cacheMap.get(cacheKey);
+    if (Date.now() < cached.expiresAt) {
+      res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
+      res.setHeader("ETag", cached.etag);
+      if (req.headers["if-none-match"] === cached.etag) {
+        return res.status(304).end();
+      }
+      return res.status(200).json(cached.payload);
+    }
+    cacheMap.delete(cacheKey);
+  }
+
+  const responsePayload = {
+    success: true,
+    data: await buildPayload(),
+  };
+
+  const payloadString = JSON.stringify(responsePayload);
+  const etag = `"${crypto.createHash("md5").update(payloadString).digest("hex")}"`;
+
+  if (isCacheActive) {
+    cacheMap.set(cacheKey, {
+      payload: responsePayload,
+      etag,
+      expiresAt: Date.now() + STATS_CLUBS_CACHE_TTL_MS,
+    });
+  }
+
+  res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
+  res.setHeader("ETag", etag);
+
+  if (req.headers["if-none-match"] === etag) {
+    return res.status(304).end();
+  }
+
+  return res.status(200).json(responsePayload);
+}
+
+/**
+ * GET /api/public/stats
+ * Returns aggregate public counts for landing page stat strip.
+ */
+export async function getPublicStats(req, res) {
+  try {
+    return await handleCachedPublicJson(req, res, publicStatsCache, "stats", async () => {
+      const now = new Date();
+      const [upcomingEvents, clubs, registrations, certificatesIssued] = await Promise.all([
+        Event.countDocuments({
+          status: "approved",
+          archived: { $ne: true },
+          endTime: { $gt: now },
+        }),
+        Club.countDocuments({}),
+        Registration.countDocuments({
+          status: { $ne: "cancelled" },
+        }),
+        Certificate.countDocuments({
+          revokedAt: null,
+        }),
+      ]);
+
+      return {
+        upcomingEvents,
+        clubs,
+        registrations,
+        certificatesIssued,
+      };
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+}
+
+/**
+ * GET /api/public/clubs
+ * Returns up to 50 clubs sorted alphabetically with zero personal or lead fields.
+ */
+export async function getPublicClubs(req, res) {
+  try {
+    return await handleCachedPublicJson(req, res, publicClubsCache, "clubs", async () => {
+      const clubDocs = await Club.find({})
+        .collation({ locale: "en", strength: 2 })
+        .select("name logo description")
+        .sort({ name: 1 })
+        .limit(50)
+        .lean();
+
+      const clubs = clubDocs.map((club) => ({
+        id: String(club._id),
+        name: club.name || "",
+        logo: club.logo || "",
+        description: club.description || "",
+      }));
+
+      return { clubs };
+    });
   } catch {
     return res.status(500).json({
       success: false,
