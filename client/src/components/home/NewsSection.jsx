@@ -14,8 +14,8 @@ export default function NewsSection() {
             Announcements, results and notices posted by clubs and faculty.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted bg-muted/10 border border-line px-2.5 py-0.5 rounded-full select-none">
-          <span className="w-1.5 h-1.5 rounded-full bg-muted/60 shrink-0" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium cv-tint-muted px-2.5 py-0.5 rounded-full select-none">
+          <span className="w-1.5 h-1.5 rounded-full cv-muted-dot shrink-0" aria-hidden="true" />
           <span>Sample notices</span>
         </span>
       </div>
@@ -24,18 +24,18 @@ export default function NewsSection() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Large Featured Card (Spans 7 columns on desktop) */}
         {featuredPost && (
-          <article className="lg:col-span-7 glass-panel rounded-3xl p-6 sm:p-8 flex flex-col justify-between hover:border-accent/40 hover:-translate-y-1 hover:shadow-xl transition-all duration-200 border border-line">
+          <article className="lg:col-span-7 cv-card cv-card-interactive rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between text-small text-muted mb-4 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-small text-muted mb-4 tabular-nums">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-accent">{featuredPost.club}</span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent/10 text-accent border border-accent/20">
-                    <Sparkles className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full cv-tint-violet">
+                    <Sparkles className="w-3 h-3" aria-hidden="true" />
                     <span>Featured Notice</span>
                   </span>
                 </div>
                 <span className="flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5" />
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                   {featuredPost.date}
                 </span>
               </div>
@@ -50,12 +50,12 @@ export default function NewsSection() {
 
             <div className="mt-8 pt-4 border-t border-line text-small text-muted flex items-center justify-between">
               <span className="flex items-center gap-1.5 tabular-nums">
-                <MessageSquare className="w-3.5 h-3.5 text-accent" />
+                <MessageSquare className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 <span>
                   {featuredPost.commentsCount > 0 ? `${featuredPost.commentsCount} comments` : "Comments disabled"}
                 </span>
               </span>
-              <span className="text-accent hover:underline cursor-pointer font-semibold text-small">Read announcement →</span>
+              <span className="text-accent font-semibold text-small">Notice preview →</span>
             </div>
           </article>
         )}
@@ -65,13 +65,13 @@ export default function NewsSection() {
           {otherPosts.map((post) => (
             <article
               key={post.id}
-              className="glass-panel rounded-3xl p-6 flex-1 flex flex-col justify-between hover:border-accent/40 hover:-translate-y-1 hover:shadow-lg transition-all duration-200 border border-line"
+              className="cv-card cv-card-interactive rounded-3xl p-6 flex-1 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between text-small text-muted mb-3 tabular-nums">
                   <span className="font-semibold text-accent">{post.club}</span>
                   <span className="flex items-center gap-1 text-[11px]">
-                    <Calendar className="w-3 h-3" />
+                    <Calendar className="w-3 h-3" aria-hidden="true" />
                     {post.date}
                   </span>
                 </div>
@@ -81,12 +81,12 @@ export default function NewsSection() {
 
               <div className="mt-4 pt-3 border-t border-line text-small text-muted flex items-center justify-between">
                 <span className="flex items-center gap-1.5 tabular-nums text-[11px]">
-                  <MessageSquare className="w-3 h-3 text-accent" />
+                  <MessageSquare className="w-3 h-3 text-accent" aria-hidden="true" />
                   <span>
                     {post.commentsCount > 0 ? `${post.commentsCount} comments` : "Comments disabled"}
                   </span>
                 </span>
-                <span className="text-accent hover:underline cursor-pointer font-semibold text-small">Read post →</span>
+                <span className="text-accent font-semibold text-small">Notice preview →</span>
               </div>
             </article>
           ))}

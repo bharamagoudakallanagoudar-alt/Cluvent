@@ -2,9 +2,10 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { CATEGORY_CHIPS } from "../utils/categories.js";
-import { SAMPLE_FALLBACK_EVENTS } from "../mock/sampleData.js";
 import EventCard from "../components/home/EventCard.jsx";
 import EventDetailsModal from "../components/home/EventDetailsModal.jsx";
+import HeroMockup from "../components/home/HeroMockup.jsx";
+import StatsStrip from "../components/home/StatsStrip.jsx";
 import ClubsSection from "../components/home/ClubsSection.jsx";
 import NewsSection from "../components/home/NewsSection.jsx";
 import VerifySection from "../components/home/VerifySection.jsx";
@@ -14,17 +15,9 @@ import {
   Sparkles,
   Calendar,
   ArrowRight,
-  QrCode,
-  Award,
-  CheckCircle2,
   AlertTriangle,
   RefreshCw,
 } from "lucide-react";
-
-const SHOW_SAMPLE_FALLBACK =
-  import.meta.env.VITE_SHOW_SAMPLE_FALLBACK !== undefined
-    ? import.meta.env.VITE_SHOW_SAMPLE_FALLBACK === "true"
-    : import.meta.env.DEV;
 
 export default function Home() {
   const [events, setEvents] = useState([]);
@@ -33,7 +26,6 @@ export default function Home() {
   const [totalPages, setTotalPages] = useState(1);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [isSampleFallback, setIsSampleFallback] = useState(false);
   const [errorState, setErrorState] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [retryCountdown, setRetryCountdown] = useState(0);
@@ -98,21 +90,12 @@ export default function Home() {
         setPage(targetPage);
         setTotalPages(pagesCount);
       } else {
-        if (incomingEvents.length === 0 && targetCategory === "All" && SHOW_SAMPLE_FALLBACK) {
-          setEvents(SAMPLE_FALLBACK_EVENTS);
-          setIsSampleFallback(true);
-          setPage(1);
-          setTotalPages(1);
-        } else {
-          setEvents(incomingEvents);
-          setIsSampleFallback(false);
-          setPage(1);
-          setTotalPages(pagesCount);
-        }
+        setEvents(incomingEvents);
+        setPage(1);
+        setTotalPages(pagesCount);
       }
       setErrorState(null);
     } catch (err) {
-      // Quietly ignore aborted requests without setting error state
       if (err.name === "AbortError" || controller.signal.aborted) {
         return;
       }
@@ -133,18 +116,10 @@ export default function Home() {
           message: "Too many requests, please try again in a minute.",
         });
       } else {
-        if (targetCategory === "All" && SHOW_SAMPLE_FALLBACK && !isAppend) {
-          setEvents(SAMPLE_FALLBACK_EVENTS);
-          setIsSampleFallback(true);
-          setPage(1);
-          setTotalPages(1);
-          setErrorState(null);
-        } else {
-          setErrorState({
-            isRateLimit: false,
-            message: err.message || "Failed to load events. Please try again.",
-          });
-        }
+        setErrorState({
+          isRateLimit: false,
+          message: err.message || "Failed to load events. Please try again.",
+        });
       }
     } finally {
       if (abortControllerRef.current === controller) {
@@ -164,8 +139,7 @@ export default function Home() {
     };
   }, [activeCategory, fetchEvents]);
 
-  // ?event= auto-open: runs after the events list has loaded (spec item 4)
-  // Only attempts once per param to avoid infinite re-runs.
+  // ?event= auto-open: runs after the events list has loaded
   useEffect(() => {
     if (!autoOpenEventId || loadingInitial || autoOpenAttemptedRef.current) return;
     autoOpenAttemptedRef.current = true;
@@ -176,7 +150,6 @@ export default function Home() {
     if (found) {
       setSelectedEvent(found);
       setEventNotFound(false);
-      // Remove the param so refreshing the page doesn't re-open it
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
         next.delete("event");
@@ -187,7 +160,7 @@ export default function Home() {
     }
   }, [autoOpenEventId, events, loadingInitial, setSearchParams]);
 
-  // Update seatsLeft on a card after a successful registration (spec item 5)
+  // Update seatsLeft on a card after a successful registration
   const handleRegistered = useCallback((eventId, remainingSeats, reg) => {
     if (!eventId) return;
     setEvents((prev) =>
@@ -199,7 +172,6 @@ export default function Home() {
           : e;
       })
     );
-    // Also update the currently-open selectedEvent so the modal tile refreshes
     setSelectedEvent((prev) => {
       if (!prev) return prev;
       const eid = (prev._id ?? prev.id)?.toString();
@@ -208,7 +180,6 @@ export default function Home() {
         ? { ...prev, seatsLeft: remainingSeats }
         : prev;
     });
-    // Update the hook's registrations list if a registration object was returned
     if (reg) {
       upsertRegistration(reg);
       if (reg.status === "cancelled") {
@@ -220,11 +191,11 @@ export default function Home() {
   const handleCategorySelect = (cat) => {
     if (activeCategory === cat) return;
     setActiveCategory(cat);
-    autoOpenAttemptedRef.current = false; // allow re-attempt after category change
+    autoOpenAttemptedRef.current = false;
   };
 
   const handleLoadMore = () => {
-    if (loadingMore || page >= totalPages || isSampleFallback) return;
+    if (loadingMore || page >= totalPages) return;
     fetchEvents(activeCategory, page + 1, true);
   };
 
@@ -234,139 +205,73 @@ export default function Home() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      
-      {/* Soft Blurred Accent Light Blobs (Visible Through Real Glass) */}
-      <div
-        className="accent-blob bg-accent w-[34rem] h-[34rem] -top-32 -left-32"
-        aria-hidden="true"
-      ></div>
-      <div
-        className="accent-blob bg-tint-teal w-[28rem] h-[28rem] top-1/3 -right-28"
-        aria-hidden="true"
-      ></div>
-      <div
-        className="accent-blob bg-tint-violet w-[30rem] h-[30rem] bottom-1/4 left-1/4"
-        aria-hidden="true"
-      ></div>
-
+    <div className="relative min-h-screen overflow-x-clip">
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
-        
         {/* Hero Section */}
-        <div className="hero-glass rounded-3xl p-8 sm:p-12 mb-16 relative overflow-hidden reveal-on-scroll">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            
+        <section className="cv-hero-shell rounded-3xl p-6 sm:p-10 lg:p-12 mb-8">
+          <div className="cv-hero-mesh-layer" aria-hidden="true" />
+
+          {/* Crisp Geometric Wireframe Accent (Zero backdrop-filter) */}
+          <svg
+            viewBox="0 0 280 280"
+            className="hidden sm:block absolute -top-12 -right-10 w-64 h-64 pointer-events-none opacity-25"
+            aria-hidden="true"
+          >
+            <circle cx="140" cy="140" r="110" fill="none" stroke="var(--accent)" strokeWidth="1" />
+            <circle cx="140" cy="140" r="76" fill="none" stroke="var(--tint-violet)" strokeWidth="1" strokeDasharray="6 6" />
+            <rect x="62" y="62" width="156" height="156" rx="28" fill="none" stroke="var(--tint-teal)" strokeWidth="1" transform="rotate(15 140 140)" />
+          </svg>
+
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             {/* Left Content */}
-            <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-small font-semibold bg-accent/10 border border-accent/20 text-accent">
-                <Sparkles className="w-3.5 h-3.5" />
+            <div className="lg:col-span-7 space-y-5">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-small font-semibold cv-tint-accent">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Built for BMSCE students</span>
               </div>
-              
+
               <h1 className="text-display text-ink">
-                Every campus event. <span className="text-accent-gradient">One place.</span>
+                Every campus event. <span className="cv-hero-highlight">One place.</span>
               </h1>
-              
-              <p className="text-body text-muted max-w-[60ch]">
-                Find club events at BMSCE, register in a tap, walk in with a QR ticket, and collect certificates and activity points. No more hunting through group chats.
+
+              <p className="text-body text-muted max-w-[58ch]">
+                Discover approved club events at BMSCE, reserve your seat with a tap, check in using your door QR, and collect verified certificates and activity points.
               </p>
 
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <a
                   href="#events"
-                  className="px-5 py-2.5 rounded-2xl bg-accent text-white font-semibold text-small shadow hover:opacity-95 transition-opacity focus-visible:outline-2 focus-visible:outline-accent"
+                  className="px-6 py-3 rounded-2xl cv-btn-primary font-semibold text-small inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent"
                 >
-                  Explore events
+                  <span>Explore events</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </a>
                 <a
                   href="#how-it-works"
-                  className="px-5 py-2.5 rounded-2xl border border-line bg-glass text-ink font-semibold text-small hover:border-accent transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+                  className="px-6 py-3 rounded-2xl cv-btn-secondary font-semibold text-small focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   How it works
                 </a>
               </div>
             </div>
 
-            {/* Right Side: Floating Stack of Sample Glass Cards */}
-            <div className="lg:col-span-5 relative mt-8 lg:mt-0 select-none">
-              <div className="relative w-full max-w-md mx-auto h-[310px] sm:h-[330px]">
-                
-                {/* Sample Card 3 (Bottom Layer: Verifiable Certificate) */}
-                <div className="absolute inset-x-0 bottom-0 glass-panel rounded-2xl p-4 border border-line shadow-md transform translate-x-2 sm:translate-x-3 rotate-1 sm:rotate-2 opacity-95 hover:opacity-100 hover:rotate-0 transition-all duration-300 z-10">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-accent bg-accent/10 px-2 py-0.5 rounded-full">
-                      Sample Credential
-                    </span>
-                    <span className="text-[10px] text-muted tabular-nums">ID: 8f4a2b9c...</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
-                      <Award className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-small text-ink truncate">Certificate of Participation</div>
-                      <div className="text-[11px] text-muted">BMSCE • 40 Activity Points</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Sample Card 2 (Middle Layer: QR Door Pass) */}
-                <div className="absolute inset-x-0 top-20 glass-panel rounded-2xl p-4 border border-line shadow-xl transform -translate-x-2 sm:-translate-x-3 -rotate-1 sm:-rotate-2 hover:rotate-0 transition-all duration-300 bg-card/95 z-20">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                      Sample Ticket
-                    </span>
-                    <span className="text-[10px] text-muted flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                      <span>Ready to scan</span>
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center p-2 shrink-0 shadow-inner">
-                      <QrCode className="w-7 h-7 text-white" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-small text-ink truncate">Hack Night 2026</div>
-                      <div className="text-[11px] text-muted tabular-nums">Seat 42 • Door Check-in</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Sample Card 1 (Top Layer: Featured Snapshot) */}
-                <div className="absolute inset-x-0 top-0 glass-panel rounded-2xl p-4 border border-line shadow-2xl bg-card hover:-translate-y-1 transition-all duration-300 z-30">
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted bg-muted/10 px-2 py-0.5 rounded-full">
-                      Sample Preview
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-accent/10 text-accent">
-                      Protocol Club
-                    </span>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-bold text-small text-ink truncate">Hack Night 2026</div>
-                      <div className="text-[11px] text-muted truncate">Dr. B.S. Narayan Memorial Hall</div>
-                    </div>
-                    <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex flex-col items-center justify-center text-center tabular-nums shrink-0">
-                      <span className="text-[9px] font-bold text-accent uppercase leading-none">NOV</span>
-                      <span className="text-xs font-extrabold text-ink leading-tight">14</span>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
+            {/* Right Side: Clean Static Product Preview */}
+            <div className="lg:col-span-5 relative mt-4 lg:mt-0 select-none">
+              <HeroMockup />
             </div>
-
           </div>
-        </div>
+        </section>
+
+        {/* Live Public Stats Strip */}
+        <StatsStrip />
 
         {/* 1. EVENTS SECTION */}
-        <section id="events" className="py-6 scroll-mt-20 reveal-on-scroll">
+        <section id="events" className="py-6 scroll-mt-20">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
             <div>
               <span className="text-eyebrow text-accent block mb-1">Upcoming</span>
               <h2 className="text-h2 text-ink flex items-center gap-2">
-                <Calendar className="w-7 h-7 text-accent" />
+                <Calendar className="w-7 h-7 text-accent" aria-hidden="true" />
                 <span>What&apos;s happening on campus</span>
               </h2>
               <p className="text-small text-muted mt-1 max-w-[60ch]">
@@ -375,31 +280,26 @@ export default function Home() {
             </div>
 
             <div className="flex items-center gap-2">
-              {isSampleFallback ? (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted bg-muted/10 border border-line px-2.5 py-0.5 rounded-full select-none">
-                  <span className="w-1.5 h-1.5 rounded-full bg-muted/60 shrink-0" aria-hidden="true" />
-                  <span>Sample events</span>
-                </span>
-              ) : events.length > 0 ? (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full select-none">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+              {events.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium cv-pill-live px-2.5 py-0.5 rounded-full select-none">
+                  <span className="w-1.5 h-1.5 rounded-full cv-live-dot shrink-0" aria-hidden="true" />
                   <span>Live campus events</span>
                 </span>
-              ) : null}
+              )}
             </div>
           </div>
 
           {/* Category Filter Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none">
+          <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6">
             {CATEGORY_CHIPS.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => handleCategorySelect(cat)}
-                className={`px-3.5 py-1.5 rounded-full text-small font-medium transition-all focus-visible:outline-2 focus-visible:outline-accent shrink-0 ${
+                className={`px-3.5 py-1.5 rounded-full text-small font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent shrink-0 ${
                   activeCategory === cat
                     ? "bg-accent text-white shadow-sm"
-                    : "bg-card border border-line text-muted hover:text-ink hover:border-accent/40"
+                    : "cv-chip-idle"
                 }`}
               >
                 {cat}
@@ -413,33 +313,29 @@ export default function Home() {
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-full glass-panel rounded-3xl p-6 border border-line animate-pulse flex flex-col justify-between"
+                  className="h-full cv-card rounded-3xl p-6 flex flex-col justify-between"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <div className="h-4 w-24 bg-muted/20 rounded" />
-                      <div className="w-12 h-12 bg-muted/20 rounded-2xl" />
+                      <div className="h-4 w-24 cv-skeleton rounded" />
+                      <div className="w-12 h-12 cv-skeleton rounded-2xl" />
                     </div>
-                    <div className="h-6 w-3/4 bg-muted/20 rounded" />
-                    <div className="h-10 w-full bg-muted/10 rounded" />
-                    <div className="h-4 w-1/2 bg-muted/20 rounded" />
+                    <div className="h-6 w-3/4 cv-skeleton rounded" />
+                    <div className="h-10 w-full cv-skeleton rounded" />
+                    <div className="h-4 w-1/2 cv-skeleton rounded" />
                   </div>
                   <div className="mt-auto pt-4 space-y-4">
-                    <div className="h-2 w-full bg-muted/20 rounded-full" />
-                    <div className="h-10 w-full bg-muted/20 rounded-2xl" />
+                    <div className="h-2 w-full cv-skeleton rounded-full" />
+                    <div className="h-10 w-full cv-skeleton rounded-2xl" />
                   </div>
                 </div>
               ))}
             </div>
           ) : errorState ? (
             /* 2. Error / Rate Limit State */
-            <div className="p-8 rounded-3xl bg-card border border-line text-center space-y-3">
-              <div className="w-10 h-10 rounded-full bg-accent/10 text-accent mx-auto flex items-center justify-center">
-                {errorState.isRateLimit ? (
-                  <AlertTriangle className="w-5 h-5 text-amber-500" />
-                ) : (
-                  <AlertTriangle className="w-5 h-5 text-rose-500" />
-                )}
+            <div className="p-8 rounded-3xl cv-card text-center space-y-3">
+              <div className="w-10 h-10 rounded-full cv-tint-accent mx-auto flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="font-semibold text-ink text-base">
                 {errorState.isRateLimit ? "Rate limit reached" : "Unable to load events"}
@@ -452,9 +348,9 @@ export default function Home() {
                   type="button"
                   disabled={retryCountdown > 0}
                   onClick={handleRetry}
-                  className="px-5 py-2.5 rounded-2xl bg-accent text-white font-semibold text-small disabled:opacity-50 inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent"
+                  className="px-5 py-2.5 rounded-2xl cv-btn-primary font-semibold text-small disabled:opacity-50 inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent"
                 >
-                  <RefreshCw className="w-4 h-4" />
+                  <RefreshCw className="w-4 h-4" aria-hidden="true" />
                   <span>
                     {retryCountdown > 0 ? `Retry in ${retryCountdown}s` : "Retry"}
                   </span>
@@ -462,11 +358,30 @@ export default function Home() {
               </div>
             </div>
           ) : events.length === 0 ? (
-            /* 3. Empty State */
-            <div className="text-center py-12 text-muted text-small bg-card rounded-3xl border border-line p-8">
-              {activeCategory === "All"
-                ? "No upcoming events yet. Check back soon."
-                : `No ${activeCategory} events right now.`}
+            /* 3. Friendly Empty State (no sample event injection) */
+            <div className="cv-card rounded-3xl p-10 text-center space-y-3" data-testid="events-empty-state">
+              <div className="w-11 h-11 rounded-2xl cv-tint-muted mx-auto flex items-center justify-center">
+                <Calendar className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <h3 className="text-h3 text-ink">
+                {activeCategory === "All"
+                  ? "No upcoming campus events right now"
+                  : `No upcoming ${activeCategory} events right now`}
+              </h3>
+              <p className="text-small text-muted max-w-[52ch] mx-auto">
+                Approved events organized by BMSCE clubs appear here as soon as halls and schedules are confirmed.
+              </p>
+              {activeCategory !== "All" && (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleCategorySelect("All")}
+                    className="px-4 py-2 rounded-xl cv-btn-secondary text-xs font-semibold focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    Show all categories
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             /* 4. Events Grid */
@@ -486,23 +401,23 @@ export default function Home() {
               </div>
 
               {/* Load More Button */}
-              {!isSampleFallback && page < totalPages && (
+              {page < totalPages && (
                 <div className="mt-8 text-center">
                   <button
                     type="button"
                     onClick={handleLoadMore}
                     disabled={loadingMore}
-                    className="px-6 py-2.5 rounded-2xl bg-card hover:bg-glass border border-line text-small font-semibold text-ink shadow-sm hover:border-accent transition-all inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                    className="px-6 py-2.5 rounded-2xl cv-btn-secondary text-small font-semibold inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
                   >
                     {loadingMore ? (
                       <>
-                        <RefreshCw className="w-4 h-4 animate-spin text-accent" />
+                        <RefreshCw className="w-4 h-4 animate-spin text-accent" aria-hidden="true" />
                         <span>Loading more events...</span>
                       </>
                     ) : (
                       <>
                         <span>Load more events</span>
-                        <ArrowRight className="w-4 h-4" />
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
                       </>
                     )}
                   </button>
@@ -513,44 +428,36 @@ export default function Home() {
         </section>
 
         {/* 2. CLUBS SECTION */}
-        <div className="reveal-on-scroll">
-          <ClubsSection />
-        </div>
+        <ClubsSection />
 
         {/* 3. NEWS SECTION */}
-        <div className="reveal-on-scroll">
-          <NewsSection />
-        </div>
+        <NewsSection />
 
         {/* 4. VERIFY CERTIFICATE SECTION */}
-        <div className="reveal-on-scroll">
-          <VerifySection />
-        </div>
+        <VerifySection />
 
-        {/* 5. WHY CLUVENT SECTION */}
-        <div className="reveal-on-scroll">
-          <WhyCluvent />
-        </div>
+        {/* 5. HOW IT WORKS + TRUST BAND */}
+        <WhyCluvent />
 
         {/* CTA Band */}
-        <div className="hero-glass rounded-3xl p-8 sm:p-12 my-12 text-center relative overflow-hidden reveal-on-scroll">
-          <div className="max-w-xl mx-auto space-y-4">
+        <section className="cv-hero-shell rounded-3xl p-8 sm:p-12 my-12 text-center">
+          <div className="cv-hero-mesh-layer" aria-hidden="true" />
+          <div className="relative z-10 max-w-xl mx-auto space-y-4">
             <h2 className="text-h2 text-ink">Ready to join the next event?</h2>
             <p className="text-body text-muted max-w-[60ch] mx-auto">
-              Sign in to save seats, download passes, and track all your club activities in one verified trail.
+              Sign in with your BMSCE email to reserve seats, carry gate QR tickets, and track verified activity points.
             </p>
             <div className="pt-2">
               <Link
                 to="/signup"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-accent text-white font-semibold text-small shadow hover:opacity-95 transition-opacity focus-visible:outline-2 focus-visible:outline-accent"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl cv-btn-primary font-semibold text-small focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <span>Sign up with your college email</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
-        </div>
-
+        </section>
       </div>
 
       {/* Event Details Modal */}
@@ -566,8 +473,8 @@ export default function Home() {
 
       {/* ?event= not-found notice */}
       {eventNotFound && autoOpenEventId && !selectedEvent && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-5 py-3 rounded-2xl bg-card border border-line shadow-lg text-small text-muted flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-5 py-3 rounded-2xl cv-card shadow-lg text-small text-muted flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: "var(--accent)" }} aria-hidden="true" />
           <span>Event not found on this page — it may be on a different page or have ended.</span>
           <button
             type="button"
@@ -579,7 +486,6 @@ export default function Home() {
           </button>
         </div>
       )}
-
     </div>
   );
 }

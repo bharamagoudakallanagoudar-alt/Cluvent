@@ -485,6 +485,35 @@ export async function installApiMocks(page, options = {}) {
       return ok(route, { events: options.publicEvents ?? [] });
     }
 
+    if (path === "/api/public/stats") {
+      if (options.publicStatsError) {
+        return json(route, { success: false, message: "Stats unavailable" }, 500);
+      }
+      return ok(
+        route,
+        options.publicStats ?? {
+          upcomingEvents: 6,
+          clubs: 8,
+          registrations: 142,
+          certificatesIssued: 94,
+        }
+      );
+    }
+
+    if (path === "/api/public/clubs") {
+      if (options.publicClubsError) {
+        return json(route, { success: false, message: "Clubs unavailable" }, 500);
+      }
+      const defaultClubs = [
+        { id: "c1", name: "ACM Student Chapter", logo: "", description: "Competitive coding and systems talks." },
+        { id: "c2", name: "IEEE BMSCE", logo: "", description: "Robotics, hardware builds, and workshops." },
+        { id: "c3", name: "Ninaad Music Club", logo: "", description: "Campus concerts and acoustic evenings." },
+        { id: "c4", name: "Protocol Club", logo: "", description: "Hack nights and open-source sprints." },
+        { id: "c5", name: "Rotary Rotaract BMSCE", logo: "", description: "Community drives and blood donation camps." },
+      ];
+      return ok(route, { clubs: options.publicClubs ?? defaultClubs });
+    }
+
     if (path.match(/^\/api\/events\/([^/]+)\/register$/)) {
       const eventId = path.split("/")[3];
       if (method === "POST") {
