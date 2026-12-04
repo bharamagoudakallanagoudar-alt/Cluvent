@@ -22,6 +22,8 @@ export default function IntroOverlay() {
   useEffect(() => {
     if (!show) return;
 
+    let t2 = null;
+
     function finish() {
       setIsOut(true);
       try {
@@ -29,25 +31,16 @@ export default function IntroOverlay() {
       } catch {
         // ignore
       }
-      setTimeout(() => {
+      t2 = setTimeout(() => {
         setShow(false);
       }, 480);
     }
 
     const t1 = setTimeout(finish, 2200);
 
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        clearTimeout(t1);
-        finish();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
     return () => {
       clearTimeout(t1);
-      window.removeEventListener("keydown", handleKeyDown);
+      if (t2) clearTimeout(t2);
     };
   }, [show]);
 
@@ -108,23 +101,6 @@ export default function IntroOverlay() {
             </text>
           </g>
         </svg>
-
-        <button
-          id="skip"
-          type="button"
-          onClick={() => {
-            setIsOut(true);
-            try {
-              sessionStorage.setItem("cv-intro", "1");
-            } catch {
-              // ignore
-            }
-            setTimeout(() => setShow(false), 480);
-          }}
-          className="absolute -bottom-16 sm:-bottom-20 right-0 sm:right-auto px-4 py-1.5 rounded-full text-xs font-medium border border-line text-muted hover:text-ink hover:border-ink focus-visible:outline-2 focus-visible:outline-accent transition-colors"
-        >
-          Skip
-        </button>
       </div>
     </div>
   );

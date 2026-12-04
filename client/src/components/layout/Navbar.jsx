@@ -69,19 +69,19 @@ export default function Navbar() {
         {/* Brand Lockup */}
         <Link
           to="/"
-          className="flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent rounded-lg"
+          className="flex items-center gap-2 shrink-0 focus-visible:outline-2 focus-visible:outline-accent rounded-lg"
           aria-label="Cluvent Home"
         >
           <CluventLogo height={28} />
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+        <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
           {navLinks.map((link) => (
             <button
               key={link.label}
               onClick={() => handleNavClick(link.href)}
-              className="text-muted hover:text-ink transition-colors focus-visible:outline-2 focus-visible:outline-accent rounded px-1"
+              className="whitespace-nowrap shrink-0 text-muted hover:text-ink transition-colors focus-visible:outline-2 focus-visible:outline-accent rounded px-1"
             >
               {link.label}
             </button>
@@ -89,7 +89,7 @@ export default function Navbar() {
         </nav>
 
         {/* Actions (Theme Toggle + Auth State) */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-3 shrink-0">
           {/* Theme Toggle Button */}
           <button
             type="button"
@@ -131,13 +131,13 @@ export default function Navbar() {
             <div className="flex items-center gap-2">
               <Link
                 to="/login"
-                className="px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent rounded-lg transition-colors"
+                className="whitespace-nowrap px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent rounded-lg transition-colors"
               >
                 Log in
               </Link>
               <Link
                 to="/signup"
-                className="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-accent text-white hover:opacity-95 shadow-sm focus-visible:outline-2 focus-visible:outline-accent transition-opacity"
+                className="whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-accent text-white hover:opacity-95 shadow-sm focus-visible:outline-2 focus-visible:outline-accent transition-opacity"
               >
                 Sign up
               </Link>
@@ -146,7 +146,7 @@ export default function Navbar() {
         </div>
 
         {/* Mobile Hamburger Button */}
-        <div className="flex md:hidden items-center gap-2">
+        <div className="flex lg:hidden items-center gap-2">
           <button
             type="button"
             onClick={toggleTheme}
@@ -170,7 +170,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-line glass-panel px-4 py-4 space-y-3">
+        <div className="lg:hidden border-t border-line glass-panel px-4 py-4 space-y-3">
           <nav className="flex flex-col space-y-2">
             {navLinks.map((link) => (
               <button

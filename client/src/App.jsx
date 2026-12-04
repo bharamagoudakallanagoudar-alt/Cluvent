@@ -36,10 +36,10 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <BrowserRouter>
-          {/* Once-per-session skippable brand intro */}
+          {/* Once-per-session brand intro */}
           <IntroOverlay />
 
-          <div className="min-h-screen flex flex-col bg-bg text-ink relative overflow-hidden transition-colors duration-200">
+          <div className="min-h-screen flex flex-col bg-bg text-ink relative overflow-x-clip transition-colors duration-200">
             {/* Ambient Refraction Blobs behind glass cards */}
             <div 
               aria-hidden="true" 
