@@ -312,8 +312,8 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
 
           {isRegistered ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-2 py-2 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 text-small font-semibold">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+              <div className="flex items-center gap-2 py-2 px-3 rounded-xl border cv-badge-success cv-badge-pop-once text-small font-semibold">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{REGISTER_LABELS.REGISTERED}</span>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">

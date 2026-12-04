@@ -26,6 +26,7 @@ import {
   ListSkeleton,
   Skeleton,
 } from "../../components/common/AsyncState.jsx";
+import { CountUpValue, SuccessCelebration } from "../../components/common/MotionHelpers.jsx";
 import {
   ArrowLeft,
   Award,
@@ -49,22 +50,25 @@ function ProgressBar({ label, points, cap, percent }) {
         </span>
       </div>
       <div
-        className="h-2 w-full rounded-full bg-line/60 overflow-hidden"
+        className="h-2 w-full rounded-full cv-progress-track overflow-hidden"
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={safeCap}
         aria-valuenow={Math.min(points, safeCap)}
       >
-        <div className="h-full rounded-full bg-accent" style={{ width: `${safePercent}%` }} />
+        <div className="h-full rounded-full bg-accent cv-progress-fill" style={{ width: `${safePercent}%` }} />
       </div>
     </div>
   );
 }
 
-function SectionShell({ title, icon: Icon, children, action }) {
+function SectionShell({ title, icon: Icon, children, action, staggerIndex = 0 }) {
   return (
-    <section className="rounded-3xl border border-line bg-card/60 p-5 sm:p-6 space-y-4">
+    <section
+      className="rounded-3xl cv-card cv-stagger-item p-5 sm:p-6 space-y-4"
+      style={{ "--cv-stagger": staggerIndex }}
+    >
       <div className="flex items-center justify-between gap-3 pb-2 border-b border-line">
         <div className="flex items-center gap-2">
           {Icon && <Icon className="w-4 h-4 text-accent" aria-hidden="true" />}
@@ -93,6 +97,22 @@ export default function ProctorStudentDetail() {
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectNote, setRejectNote] = useState("");
   const [rejectError, setRejectError] = useState(null);
+  const [celebration, setCelebration] = useState(null);
+  const celebrationTimerRef = useRef(null);
+
+  const triggerCelebration = useCallback((title, subtitle) => {
+    if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+    setCelebration({ id: Date.now(), title, subtitle });
+    celebrationTimerRef.current = setTimeout(() => {
+      setCelebration(null);
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+    };
+  }, []);
 
   const abortRef = useRef(null);
   const requestRef = useRef(0);
@@ -154,6 +174,7 @@ export default function ProctorStudentDetail() {
     try {
       await verifyStudentProfile(studentId, { status: "verified", note: null });
       setNotice("Student profile marked verified.");
+      triggerCelebration("Profile verified!", `${student?.name || "Student"} record verified.`);
       await loadStudent();
     } catch (err) {
       setActionError(err?.message ?? "Failed to verify profile");
@@ -198,6 +219,7 @@ export default function ProctorStudentDetail() {
     try {
       await verifyPointsLedger(row._id, { status: "verified" });
       setNotice("Points entry verified.");
+      triggerCelebration("Points verified!", `${row.points ?? 0} points verified cleanly.`);
       await loadStudent();
     } catch (err) {
       if (err?.status === 409) {
@@ -317,19 +339,20 @@ export default function ProctorStudentDetail() {
       {notice && (
         <div
           role="status"
-          className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+          className="rounded-2xl border cv-badge-success p-3 text-xs font-semibold"
         >
           {notice}
         </div>
       )}
       {actionError && (
-        <div role="alert" className="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-3 text-xs font-semibold text-rose-700 dark:text-rose-300">
+        <div role="alert" className="rounded-2xl border cv-badge-danger p-3 text-xs font-semibold">
           {actionError}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <SectionShell
+          staggerIndex={1}
           title="Profile verification"
           icon={BadgeCheck}
           action={<span className="text-[10px] text-muted">Max note 500 chars</span>}
@@ -356,7 +379,7 @@ export default function ProctorStudentDetail() {
                 type="button"
                 onClick={handleVerifyProfile}
                 disabled={Boolean(profileAction) || loading}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:opacity-95 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:opacity-95 disabled:opacity-50 cv-pressable focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 {profileAction === "verified" ? "Verifying..." : "Verify profile"}
@@ -369,7 +392,7 @@ export default function ProctorStudentDetail() {
                   setProfileDialogError(null);
                 }}
                 disabled={Boolean(profileAction) || loading}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-500/15 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border cv-badge-warning text-xs font-bold hover:opacity-90 disabled:opacity-50 cv-pressable focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
                 Needs correction
@@ -378,11 +401,11 @@ export default function ProctorStudentDetail() {
           </div>
         </SectionShell>
 
-        <SectionShell title="Points by category" icon={Award}>
+        <SectionShell staggerIndex={2} title="Points by category" icon={Award}>
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-3xl font-black text-accent tabular-nums">
-                {points?.pointsTotal ?? 0}
+                <CountUpValue value={points?.pointsTotal ?? 0} loading={loading && !data} />
               </span>
               <span className="text-xs text-muted font-semibold ml-1">total points</span>
             </div>
@@ -658,11 +681,12 @@ export default function ProctorStudentDetail() {
           <span className="tabular-nums">{profileNoteInput.length}/{NOTE_MAX_LENGTH}</span>
         </div>
         {profileDialogError && (
-          <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+          <p role="alert" className="text-xs font-semibold" style={{ color: "var(--cat-cultural-text)" }}>
             {profileDialogError}
           </p>
         )}
       </ModalDialog>
+      <SuccessCelebration celebration={celebration} />
     </div>
   );
 }

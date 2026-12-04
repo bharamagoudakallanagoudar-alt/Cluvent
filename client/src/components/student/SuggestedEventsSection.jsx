@@ -17,7 +17,7 @@ export default function SuggestedEventsSection({ suggestedEvents = [], onSelectE
   }
 
   return (
-    <div className="glass-panel rounded-3xl p-6 sm:p-7 border border-line bg-card/60 space-y-4">
+    <div className="cv-card rounded-3xl p-6 sm:p-7 space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-line">
         <div className="flex items-center gap-2">
           <Compass className="w-4 h-4 text-accent" />
@@ -35,7 +35,7 @@ export default function SuggestedEventsSection({ suggestedEvents = [], onSelectE
           return (
             <div
               key={ev._id || ev.id}
-              className="p-4 rounded-2xl border border-line bg-card hover:border-accent/40 transition-all space-y-2.5"
+              className="p-4 rounded-2xl cv-card cv-card-interactive space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[11px] font-semibold text-accent">{clubName}</span>
@@ -57,7 +57,7 @@ export default function SuggestedEventsSection({ suggestedEvents = [], onSelectE
                 <button
                   type="button"
                   onClick={() => onSelectEvent(ev)}
-                  className="font-semibold text-accent hover:underline inline-flex items-center gap-1 text-xs focus-visible:outline-2 focus-visible:outline-accent"
+                  className="font-semibold text-accent hover:underline inline-flex items-center gap-1 text-xs cv-pressable focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <span>Details</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -69,7 +69,7 @@ export default function SuggestedEventsSection({ suggestedEvents = [], onSelectE
                   {ev.skillsTagged.slice(0, 2).map((skill) => (
                     <span
                       key={skill}
-                      className="text-[10px] px-2 py-0.5 rounded-md bg-glass border border-line text-muted flex items-center gap-1"
+                      className="text-[10px] px-2 py-0.5 rounded-md cv-surface-panel text-muted flex items-center gap-1"
                     >
                       <Award className="w-3 h-3 text-accent" />
                       <span>{skill}</span>

@@ -16,6 +16,7 @@ import { Link } from "react-router-dom";
 import { formatCountdown } from "../../utils/dashboardLogic.js";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
 import AddToCalendar from "../common/AddToCalendar.jsx";
+import { DashboardEmptyIllustration } from "../common/MotionHelpers.jsx";
 import { QrCode, MapPin, Calendar, Clock, ArrowRight, Radio } from "lucide-react";
 
 export default function NextUpSection({ activeItem, onOpenTicket }) {
@@ -45,21 +46,26 @@ export default function NextUpSection({ activeItem, onOpenTicket }) {
 
   if (!activeItem || !event) {
     return (
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-line flex flex-col sm:flex-row items-center justify-between gap-6">
-        <div className="space-y-1 text-center sm:text-left">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-accent block">
-            Next Up
-          </span>
-          <h2 className="text-lg sm:text-xl font-extrabold text-ink">
-            No upcoming events on your schedule
-          </h2>
-          <p className="text-xs text-muted max-w-md">
-            Explore club workshops, hackathons, and activities across BMSCE to secure your seat and earn activity points.
-          </p>
+      <div className="cv-card rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+        <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+          <div className="shrink-0">
+            <DashboardEmptyIllustration variant="events" />
+          </div>
+          <div className="space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-accent block">
+              Next Up
+            </span>
+            <h2 className="text-lg sm:text-xl font-extrabold text-ink">
+              No upcoming events on your schedule
+            </h2>
+            <p className="text-xs text-muted max-w-md">
+              Explore club workshops, hackathons, and activities across BMSCE to secure your seat and earn activity points.
+            </p>
+          </div>
         </div>
         <Link
           to="/"
-          className="shrink-0 px-5 py-2.5 rounded-2xl bg-accent text-white font-semibold text-xs flex items-center gap-2 hover:opacity-95 shadow transition-all focus-visible:outline-2 focus-visible:outline-accent"
+          className="shrink-0 px-5 py-2.5 rounded-2xl cv-btn-primary cv-pressable font-semibold text-xs flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent"
         >
           <span>Browse Campus Events</span>
           <ArrowRight className="w-4 h-4" />
@@ -74,17 +80,17 @@ export default function NextUpSection({ activeItem, onOpenTicket }) {
   const clubName = event.clubId?.name || event.clubName || "BMSCE Club";
 
   return (
-    <div className="glass-panel rounded-3xl p-6 sm:p-7 border border-line relative overflow-hidden shadow-lg bg-card/60">
+    <div className="cv-card cv-card-interactive rounded-3xl p-6 sm:p-7 relative overflow-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div className="flex items-center gap-2">
           {isHappeningNow ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-wide">
-              <Radio className="w-3.5 h-3.5 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border cv-badge-success cv-badge-pop-once uppercase tracking-wide">
+              <Radio className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Happening now</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-accent/10 text-accent border border-accent/20 uppercase tracking-wide">
-              <Clock className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold cv-tint-accent uppercase tracking-wide">
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Next Up</span>
             </span>
           )}
@@ -119,7 +125,7 @@ export default function NextUpSection({ activeItem, onOpenTicket }) {
           <button
             type="button"
             onClick={() => onOpenTicket(event)}
-            className="px-6 py-3 rounded-2xl bg-accent text-white font-bold text-xs flex items-center justify-center gap-2 hover:opacity-95 shadow-md hover:shadow-lg transition-all focus-visible:outline-2 focus-visible:outline-accent"
+            className="px-6 py-3 rounded-2xl cv-btn-primary cv-pressable font-bold text-xs flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-accent"
           >
             <QrCode className="w-4 h-4" />
             <span>Show Check-in Pass &amp; QR</span>

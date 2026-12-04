@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ThemeProvider } from "./context/ThemeContext.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import Navbar from "./components/layout/Navbar.jsx";
@@ -31,6 +31,15 @@ import ProctorStudentDetail from "./pages/proctor/ProctorStudentDetail.jsx";
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 
+function RouteStage({ children }) {
+  const { pathname } = useLocation();
+  return (
+    <div key={pathname} className="cv-route-enter">
+      {children}
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -59,6 +68,7 @@ export default function App() {
 
             {/* Main Application Routes */}
             <main className="flex-1 relative z-10">
+              <RouteStage>
               <Routes>
                 {/* Public Home Page */}
                 <Route path="/" element={<Home />} />
@@ -189,6 +199,7 @@ export default function App() {
                 {/* Catch-all redirect to Home */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </RouteStage>
             </main>
 
             {/* Global Footer */}

@@ -1020,5 +1020,151 @@ body,
   );
 }
 
+/* UI-POLISH-2: Dashboard Motion Primitives (transform/opacity only, zero forwards transform lock, calendar classes untouched) */
+.cv-route-enter {
+  /* Opacity-only enter animation avoids creating stacking/containing blocks for position:fixed modals and sticky navbars */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cv-route-enter {
+    animation: cv-route-opacity-in 200ms ease-out;
+  }
+}
+
+@keyframes cv-route-opacity-in {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.cv-stagger-item {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cv-stagger-item {
+    animation-name: cv-stagger-entrance;
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    animation-delay: calc(var(--cv-stagger, 0) * 45ms);
+  }
+}
+
+@keyframes cv-stagger-entrance {
+  from {
+    opacity: 0.25;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cv-pressable {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease, border-color 180ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cv-pressable:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+}
+
+/* Smooth CSS Skeleton Shimmer (compositor transform on ::after pseudo-element) */
+.cv-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--muted) 20%, var(--card-bg));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cv-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translate3d(-100%, 0, 0);
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--ink) 8%, transparent) 50%,
+      transparent 100%
+    );
+    animation: cv-shimmer 1.3s ease-in-out infinite;
+  }
+}
+
+@keyframes cv-shimmer {
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/* One-time badge entrance (never infinite pulse) */
+@media (prefers-reduced-motion: no-preference) {
+  .cv-badge-pop-once {
+    animation: cv-badge-pop 280ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+  }
+}
+
+@keyframes cv-badge-pop {
+  from {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Smooth Progress Fill on first mount */
+.cv-progress-fill {
+  transition: width 440ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* CSS-only confetti celebration toast (hidden automatically under prefers-reduced-motion) */
+@media (prefers-reduced-motion: no-preference) {
+  .cv-celebration-toast {
+    animation: cv-stagger-entrance 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .cv-confetti-burst {
+    position: absolute;
+    left: 1.5rem;
+    top: 1.5rem;
+    pointer-events: none;
+  }
+  .cv-confetti-dot {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    opacity: 0;
+    animation: cv-confetti-fly 480ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+  }
+  .cv-c1 { background-color: var(--accent); --tx: -18px; --ty: -26px; }
+  .cv-c2 { background-color: var(--tint-violet); --tx: 14px; --ty: -28px; animation-delay: 40ms; }
+  .cv-c3 { background-color: var(--tint-teal); --tx: -24px; --ty: 10px; animation-delay: 60ms; }
+  .cv-c4 { background-color: var(--cat-sports-dot); --tx: 24px; --ty: -8px; animation-delay: 80ms; }
+  .cv-c5 { background-color: var(--cat-social-dot); --tx: 4px; --ty: -34px; animation-delay: 100ms; }
+}
+
+@keyframes cv-confetti-fly {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(0.7);
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 0), var(--ty, -24px), 0) scale(1);
+  }
+}
+
 
 

@@ -12,7 +12,7 @@
  * 3. Strict IST timezone display and accurate real numbers.
  */
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useMyRegistrations } from "../../hooks/useMyRegistrations.js";
@@ -38,6 +38,7 @@ import EventDetailsModal from "../../components/home/EventDetailsModal.jsx";
 import { useCalendarMonth } from "../../hooks/useCalendarMonth.js";
 import VerificationBadge from "../../components/proctor/VerificationBadge.jsx";
 import { getProfileStatusMeta } from "../../utils/verification.js";
+import { SuccessCelebration } from "../../components/common/MotionHelpers.jsx";
 
 // Modular Student Dashboard Sections
 
@@ -112,6 +113,22 @@ export default function StudentDashboard() {
   // Modals state
   const [ticketEvent, setTicketEvent] = useState(null);
   const [selectedEventModal, setSelectedEventModal] = useState(null);
+  const [celebration, setCelebration] = useState(null);
+  const celebrationTimerRef = useRef(null);
+
+  const triggerCelebration = useCallback((title, subtitle) => {
+    if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+    setCelebration({ id: Date.now(), title, subtitle });
+    celebrationTimerRef.current = setTimeout(() => {
+      setCelebration(null);
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+    };
+  }, []);
 
   // Fetch points from /api/me/points
   const fetchPoints = useCallback(async () => {
@@ -241,7 +258,7 @@ export default function StudentDashboard() {
             <div data-testid="profile-verification-chip" className="flex flex-col sm:items-end gap-1">
               <VerificationBadge label={profileMeta.label} tone={profileMeta.tone} />
               {profileStatus === "needs_correction" && profileNote && (
-                <p className="max-w-xs text-[11px] text-rose-700 dark:text-rose-300 sm:text-right">
+                <p className="max-w-xs text-[11px] sm:text-right" style={{ color: "var(--cat-cultural-text)" }}>
                   <span className="font-bold">Proctor note:</span> {profileNote}
                 </p>
               )}
@@ -275,7 +292,7 @@ export default function StudentDashboard() {
       />
 
       {/* 3. Section: Next Up (Nearest upcoming or active event) */}
-      <div data-testid="section-next-up">
+      <div data-testid="section-next-up" className="cv-stagger-item" style={{ "--cv-stagger": 1 }}>
         <NextUpSection
           activeItem={activeNextUp}
           onOpenTicket={(ev) => setTicketEvent(ev)}
@@ -284,7 +301,7 @@ export default function StudentDashboard() {
 
       {/* 4 & 5. Row: Joined Summary & Points Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div data-testid="section-joined-summary">
+        <div data-testid="section-joined-summary" className="cv-stagger-item" style={{ "--cv-stagger": 2 }}>
           <JoinedSummarySection
             registeredCount={registeredCount}
             attendedCount={attendedCount}
@@ -293,7 +310,7 @@ export default function StudentDashboard() {
             onRetry={refreshRegs}
           />
         </div>
-        <div data-testid="section-points-progress">
+        <div data-testid="section-points-progress" className="cv-stagger-item" style={{ "--cv-stagger": 3 }}>
           <PointsProgressSection
             pointsData={pointsData}
             loading={pointsLoading}
@@ -304,7 +321,7 @@ export default function StudentDashboard() {
       </div>
 
       {/* 6. Section: My Registrations (Upcoming & Past tabs) */}
-      <div data-testid="section-my-registrations">
+      <div data-testid="section-my-registrations" className="cv-stagger-item" style={{ "--cv-stagger": 4 }}>
         <RegistrationsList
           upcoming={upcoming}
           happeningNow={happeningNow}
@@ -318,19 +335,19 @@ export default function StudentDashboard() {
       </div>
 
       {/* 7. Section: Your Trail (Timeline of attended events & skills; hidden inner if empty) */}
-      <div data-testid="section-your-trail">
+      <div data-testid="section-your-trail" className="cv-stagger-item" style={{ "--cv-stagger": 5 }}>
         <YourTrailSection trail={yourTrail} />
       </div>
 
       {/* 8 & 9. Row: Suggested Events & Certificates */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div data-testid="section-suggested-events">
+        <div data-testid="section-suggested-events" className="cv-stagger-item" style={{ "--cv-stagger": 6 }}>
           <SuggestedEventsSection
             suggestedEvents={suggestedEvents}
             onSelectEvent={(ev) => setSelectedEventModal(ev)}
           />
         </div>
-        <div data-testid="section-certificates">
+        <div data-testid="section-certificates" className="cv-stagger-item" style={{ "--cv-stagger": 6 }}>
           <CertificatesSection
             certificates={certificates}
             loading={certsLoading}
@@ -340,33 +357,38 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      {/* Ticket Modal */}
-      {ticketEvent && (
-        <TicketModal event={ticketEvent} onClose={() => setTicketEvent(null)} />
-      )}
+      <div className="!mt-0">
+        {/* Ticket Modal */}
+        {ticketEvent && (
+          <TicketModal event={ticketEvent} onClose={() => setTicketEvent(null)} />
+        )}
 
-      {/* Event Details Modal (when opening suggested event or calendar event) */}
-      {selectedEventModal && (
-        <EventDetailsModal
-          event={selectedEventModal}
-          onClose={() => setSelectedEventModal(null)}
-          registration={getRegistration(selectedEventModal._id || selectedEventModal.id)}
-          onRegistered={(eventId, remaining, reg) => {
-            if (reg) {
-              upsertRegistration(reg);
-              if (reg.status === "cancelled") {
-                handleRegistrationCancelled(reg, reg);
+        {/* Event Details Modal (when opening suggested event or calendar event) */}
+        {selectedEventModal && (
+          <EventDetailsModal
+            event={selectedEventModal}
+            onClose={() => setSelectedEventModal(null)}
+            registration={getRegistration(selectedEventModal._id || selectedEventModal.id)}
+            onRegistered={(eventId, remaining, reg) => {
+              if (reg) {
+                upsertRegistration(reg);
+                if (reg.status === "cancelled") {
+                  handleRegistrationCancelled(reg, reg);
+                } else {
+                  triggerCelebration("Seat confirmed!", "Your gate QR ticket is ready.");
+                }
               }
-            }
-            if (eventId) updateCalSeats(eventId, remaining);
-            fetchPoints();
-          }}
-          onCancelled={(eventId, remaining, reg) => {
-            handleRegistrationCancelled({ _id: eventId, eventId: selectedEventModal }, reg);
-          }}
-        />
-      )}
+              if (eventId) updateCalSeats(eventId, remaining);
+              fetchPoints();
+            }}
+            onCancelled={(eventId, remaining, reg) => {
+              handleRegistrationCancelled({ _id: eventId, eventId: selectedEventModal }, reg);
+            }}
+          />
+        )}
 
+        <SuccessCelebration celebration={celebration} />
+      </div>
     </div>
   );
 }

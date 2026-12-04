@@ -16,6 +16,7 @@ import { formatEventSchedule } from "../../utils/dateFormatter.js";
 import { cancelRegistration } from "../../api/registrations.js";
 import { mapRegistrationError } from "../../utils/registrationErrors.js";
 import CancelConfirmDialog from "../common/CancelConfirmDialog.jsx";
+import { DashboardEmptyIllustration } from "../common/MotionHelpers.jsx";
 import { Calendar, Clock, MapPin, QrCode, AlertCircle, Loader2 } from "lucide-react";
 
 export default function RegistrationsList({
@@ -68,7 +69,7 @@ export default function RegistrationsList({
 
   if (error) {
     return (
-      <div className="glass-panel p-6 rounded-3xl border border-rose-500/20 bg-rose-500/5 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between">
+      <div className="p-6 rounded-3xl border cv-error-state text-xs flex items-center justify-between">
         <div className="flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>Couldn&apos;t load your registrations.</span>
@@ -76,7 +77,7 @@ export default function RegistrationsList({
         <button
           type="button"
           onClick={onRetry}
-          className="font-bold underline hover:opacity-80"
+          className="px-3 py-1 rounded-lg border cv-error-retry font-bold cv-pressable"
         >
           Retry
         </button>
@@ -89,7 +90,7 @@ export default function RegistrationsList({
   const currentList = tab === "upcoming" ? activeUpcoming : past;
 
   return (
-    <div className="glass-panel rounded-3xl p-6 sm:p-7 border border-line bg-card/60 space-y-6">
+    <div className="cv-card rounded-3xl p-6 sm:p-7 space-y-6">
       {/* Header & Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-line">
         <div className="flex items-center gap-2">
@@ -97,11 +98,11 @@ export default function RegistrationsList({
           <h2 className="text-base font-extrabold text-ink">My Registrations</h2>
         </div>
 
-        <div className="flex items-center gap-1.5 p-1 bg-line/40 rounded-xl self-start sm:self-auto">
+        <div className="flex items-center gap-1.5 p-1 cv-surface-panel rounded-xl self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setTab("upcoming")}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cv-pressable ${
               tab === "upcoming"
                 ? "bg-accent text-white shadow-sm"
                 : "text-muted hover:text-ink"
@@ -112,7 +113,7 @@ export default function RegistrationsList({
           <button
             type="button"
             onClick={() => setTab("past")}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cv-pressable ${
               tab === "past"
                 ? "bg-accent text-white shadow-sm"
                 : "text-muted hover:text-ink"
@@ -130,8 +131,8 @@ export default function RegistrationsList({
           <span className="text-xs text-muted">Loading registrations...</span>
         </div>
       ) : currentList.length === 0 ? (
-        <div className="p-8 text-center rounded-2xl border border-dashed border-line bg-glass/30">
-          <Calendar className="w-8 h-8 text-muted mx-auto mb-2 opacity-50" />
+        <div className="p-8 text-center rounded-2xl border border-dashed border-line cv-empty-state">
+          <DashboardEmptyIllustration variant="registrations" />
           <p className="text-xs font-bold text-ink">
             {tab === "upcoming" ? "No upcoming registrations" : "No past event registrations"}
           </p>
@@ -143,7 +144,7 @@ export default function RegistrationsList({
           {tab === "upcoming" && (
             <Link
               to="/"
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:opacity-95 shadow transition-all"
+              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl cv-btn-primary cv-pressable text-xs font-semibold"
             >
               Browse Campus Events
             </Link>
@@ -164,21 +165,21 @@ export default function RegistrationsList({
             return (
               <div
                 key={reg._id}
-                className="p-4 rounded-2xl border border-line bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-accent/40 transition-colors"
+                className="p-4 rounded-2xl cv-card cv-card-interactive flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-semibold text-accent">{clubName}</span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-line text-muted">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full cv-badge-neutral">
                       Participant
                     </span>
                     <span
                       className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
                         reg.attended
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                          ? "cv-badge-success"
                           : reg.status === "cancelled"
-                          ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                          : "bg-accent/10 text-accent border-accent/20"
+                          ? "cv-badge-danger"
+                          : "cv-tint-accent"
                       }`}
                     >
                       {reg.attended ? "Attended" : reg.status}

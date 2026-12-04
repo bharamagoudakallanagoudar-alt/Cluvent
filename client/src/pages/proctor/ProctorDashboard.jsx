@@ -19,16 +19,22 @@ import {
   ListSkeleton,
   Skeleton,
 } from "../../components/common/AsyncState.jsx";
+import { CountUpValue } from "../../components/common/MotionHelpers.jsx";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 
-function StatCard({ label, value, hint, loading, children }) {
+function StatCard({ label, value, hint, loading, index = 0, children }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-4 space-y-1.5">
+    <div
+      className="rounded-2xl cv-card cv-card-interactive cv-stagger-item p-4 space-y-1.5"
+      style={{ "--cv-stagger": index }}
+    >
       <div className="text-[11px] font-semibold text-muted">{label}</div>
       {loading ? (
         <Skeleton className="h-7 w-14" />
       ) : (
-        <div className="text-2xl font-black text-ink tabular-nums">{value}</div>
+        <div className="text-2xl font-black text-ink tabular-nums">
+          {typeof value === "number" ? <CountUpValue value={value} loading={loading} /> : value}
+        </div>
       )}
       {children}
       {hint && <div className="text-[10px] text-muted leading-tight">{hint}</div>}
@@ -220,24 +226,28 @@ export default function ProctorDashboard() {
       <section aria-label="Proctor summary" className="space-y-3">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatCard
+            index={0}
             label="Total students"
             value={summary?.totalAssigned ?? 0}
             loading={summaryLoading && !summary}
             hint="Active assignments only"
           />
           <StatCard
+            index={1}
             label="Profiles verified"
             value={summaryProfiles?.verified ?? 0}
             loading={summaryLoading && !summary}
             hint={`${summaryProfiles?.unverified ?? 0} awaiting · ${summaryProfiles?.needs_correction ?? 0} need correction`}
           />
           <StatCard
+            index={2}
             label="Average points"
             value={summaryPoints?.averagePoints ?? 0}
             loading={summaryLoading && !summary}
             hint="Across assigned students"
           />
           <StatCard
+            index={3}
             label="Pending points verifications"
             value={summaryPoints?.pendingPointsVerifications ?? 0}
             loading={summaryLoading && !summary}
@@ -245,11 +255,11 @@ export default function ProctorDashboard() {
           />
         </div>
 
-        <div className="rounded-2xl border border-line bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl cv-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="text-[11px] font-semibold text-muted">Below threshold</div>
             <div className="text-2xl font-black text-ink tabular-nums">
-              {summaryLoading && !summary ? "--" : summaryPoints?.belowThresholdCount ?? 0}
+              {summaryLoading && !summary ? "--" : <CountUpValue value={summaryPoints?.belowThresholdCount ?? 0} loading={summaryLoading && !summary} />}
             </div>
             <div className="text-[10px] text-muted">
               Students with fewer than {filters.threshold} points
@@ -281,14 +291,14 @@ export default function ProctorDashboard() {
             <button
               type="button"
               onClick={commitThreshold}
-              className="px-3 py-2 rounded-xl border border-line text-xs font-bold text-ink hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+              className="px-3 py-2 rounded-xl border border-line text-xs font-bold text-ink hover:border-accent cv-pressable focus-visible:outline-2 focus-visible:outline-accent"
             >
               Apply
             </button>
           </div>
         </div>
         {thresholdError && (
-          <p role="alert" className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+          <p role="alert" className="text-[11px] font-semibold" style={{ color: "var(--cat-cultural-text)" }}>
             {thresholdError}
           </p>
         )}
@@ -297,7 +307,7 @@ export default function ProctorDashboard() {
         )}
       </section>
 
-      <section className="rounded-3xl border border-line bg-card/60 p-4 sm:p-5 space-y-4">
+      <section className="rounded-3xl cv-card p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-end gap-3">
           <div className="flex-1 min-w-0">
             <label htmlFor="proctor-search" className="block text-[11px] font-semibold text-ink mb-1">

@@ -38,6 +38,7 @@ import { formatIstChipTime, getIstDateParts } from "../../utils/calendarBucketin
 import RejectReasonModal from "../../components/admin/RejectReasonModal.jsx";
 import ModalDialog from "../../components/common/ModalDialog.jsx";
 import VenueClashCalendar from "../../components/common/VenueClashCalendar.jsx";
+import { CountUpValue } from "../../components/common/MotionHelpers.jsx";
 import {
   AlertCircle,
   AlertTriangle,
@@ -55,14 +56,19 @@ import {
 
 const PAGE_LIMIT = 10;
 
-function AdminKpiCard({ label, value, hint, loading }) {
+function AdminKpiCard({ label, value, hint, loading, index = 0 }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-4 sm:p-5 space-y-1.5">
+    <div
+      className="rounded-2xl cv-card cv-card-interactive cv-stagger-item p-4 sm:p-5 space-y-1.5"
+      style={{ "--cv-stagger": index }}
+    >
       <div className="text-[11px] font-semibold text-muted">{label}</div>
       {loading ? (
-        <div className="h-7 w-16 rounded-lg cv-skeleton animate-pulse" />
+        <div className="h-7 w-16 rounded-lg cv-skeleton" />
       ) : (
-        <div className="text-2xl font-black text-ink tabular-nums">{value}</div>
+        <div className="text-2xl font-black text-ink tabular-nums">
+          {typeof value === "number" ? <CountUpValue value={value} loading={loading} /> : value}
+        </div>
       )}
       {hint && <div className="text-[11px] text-muted leading-tight">{hint}</div>}
     </div>
@@ -548,6 +554,7 @@ export default function AdminDashboard() {
           className="grid grid-cols-2 lg:grid-cols-4 gap-3"
         >
           <AdminKpiCard
+            index={0}
             label="Pending approvals"
             value={totalPendingApprovals}
             hint={
@@ -558,18 +565,21 @@ export default function AdminDashboard() {
             loading={summaryLoading}
           />
           <AdminKpiCard
+            index={1}
             label="Approved this month"
             value={summary?.approvedThisMonth ?? 0}
             hint="Current IST month"
             loading={summaryLoading}
           />
           <AdminKpiCard
+            index={2}
             label="Upcoming events"
             value={summary?.upcomingEvents ?? 0}
             hint="Approved future schedule"
             loading={summaryLoading}
           />
           <AdminKpiCard
+            index={3}
             label="Venues in use"
             value={`${summary?.venuesInUse ?? 0} / ${summary?.activeVenuesTotal ?? 0}`}
             hint={`${summary?.activeVenuesTotal ?? 0} active halls total`}

@@ -1,14 +1,15 @@
-import { AlertCircle, Inbox } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import { DashboardEmptyIllustration } from "./MotionHelpers.jsx";
 
 export function Skeleton({ className = "" }) {
-  return <div aria-hidden="true" className={`animate-pulse rounded-xl cv-skeleton ${className}`} />;
+  return <div aria-hidden="true" className={`rounded-xl cv-skeleton ${className}`} />;
 }
 
 export function ListSkeleton({ rows = 4, className = "" }) {
   return (
     <div role="status" aria-label="Loading" className={`space-y-3 ${className}`}>
       {Array.from({ length: rows }).map((_, index) => (
-        <div key={index} className="rounded-2xl border border-line bg-card p-4 space-y-2">
+        <div key={index} className="rounded-2xl cv-card p-4 space-y-2">
           <Skeleton className="h-3.5 w-1/3" />
           <Skeleton className="h-3 w-2/3" />
           <Skeleton className="h-3 w-1/2" />
@@ -24,7 +25,7 @@ export function EmptyState({ title, message, className = "" }) {
       role="status"
       className={`rounded-2xl border border-dashed border-line cv-empty-state p-8 text-center ${className}`}
     >
-      <Inbox className="w-6 h-6 text-muted mx-auto mb-2" aria-hidden="true" />
+      <DashboardEmptyIllustration />
       <p className="text-sm font-bold text-ink">{title}</p>
       {message && <p className="text-xs text-muted mt-1 max-w-md mx-auto">{message}</p>}
     </div>
