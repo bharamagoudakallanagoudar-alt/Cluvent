@@ -1310,16 +1310,19 @@ export async function installApiMocks(page, options = {}) {
 
 export async function seedSession(page, { user, theme = "light" }) {
   await page.addInitScript(
-    ({ sessionUser, sessionTheme, token }) => {
+    ({ sessionRole, sessionTheme, token }) => {
       try {
         sessionStorage.setItem("cv-intro", "1");
         localStorage.setItem("cluvent_theme", sessionTheme);
-        if (sessionUser) localStorage.setItem("cluvent_token", token);
+        if (sessionRole) {
+          localStorage.setItem(`cluvent_token_${sessionRole}`, token);
+          sessionStorage.setItem("cluvent_active_panel", sessionRole);
+        }
       } catch {
         // ignore
       }
     },
-    { sessionUser: Boolean(user), sessionTheme: theme, token: TOKEN }
+    { sessionRole: user?.role || null, sessionTheme: theme, token: TOKEN }
   );
 }
 

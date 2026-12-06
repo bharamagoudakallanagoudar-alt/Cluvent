@@ -1,3 +1,8 @@
+import {
+  getEffectiveToken,
+  removeTokenIfMatches,
+} from "../utils/authStorage.js";
+
 // Normalize VITE_API_URL so callers never get double-slashes or a missing /api:
 //   "https://api.example.com"      → "https://api.example.com/api"
 //   "https://api.example.com/api"  → "https://api.example.com/api"
@@ -18,7 +23,15 @@ export function setUnauthorizedHandler(handler) {
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  const token = localStorage.getItem("cluvent_token");
+  const pathname =
+    typeof window !== "undefined" ? window.location.pathname : "/";
+
+  // Capture panel and exact token at request start so late 401s or route changes
+  // cannot remove a newer login or affect another role panel.
+  const { panel: requestPanel, token: sentToken } = options.skipAuth
+    ? { panel: null, token: null }
+    : getEffectiveToken(pathname, options.panel || null);
+
   const headers = {
     ...(options.headers || {}),
   };
@@ -29,8 +42,8 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   // Omit Authorization header if skipAuth is explicitly set
-  if (token && !options.skipAuth) {
-    headers["Authorization"] = `Bearer ${token}`;
+  if (sentToken && !options.skipAuth) {
+    headers["Authorization"] = `Bearer ${sentToken}`;
   }
 
   const url = endpoint.startsWith("http")
@@ -59,10 +72,10 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   if (!res.ok) {
-    if (res.status === 401) {
-      localStorage.removeItem("cluvent_token");
-      if (typeof onUnauthorizedHandler === "function") {
-        onUnauthorizedHandler();
+    if (res.status === 401 && requestPanel && sentToken) {
+      const removed = removeTokenIfMatches(requestPanel, sentToken);
+      if (removed && typeof onUnauthorizedHandler === "function") {
+        onUnauthorizedHandler(requestPanel, sentToken);
       }
     }
 

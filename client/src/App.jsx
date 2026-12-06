@@ -43,8 +43,8 @@ function RouteStage({ children }) {
 export default function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <BrowserRouter>
+      <BrowserRouter>
+        <AuthProvider>
           {/* Once-per-session brand intro */}
           <IntroOverlay />
 
@@ -205,8 +205,8 @@ export default function App() {
             {/* Global Footer */}
             <Footer />
           </div>
-        </BrowserRouter>
-      </AuthProvider>
+        </AuthProvider>
+      </BrowserRouter>
     </ThemeProvider>
   );
 }

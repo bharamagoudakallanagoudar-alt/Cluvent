@@ -1,64 +1,200 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { api, setUnauthorizedHandler } from "../api/client.js";
+import {
+  PANEL_TOKEN_KEYS,
+  clearLegacyAuthToken,
+  clearTabActivePanel,
+  getTokenForPanel,
+  removeTokenForPanel,
+  removeTokenIfMatches,
+  resolveEffectivePanel,
+  resolvePanelFromPath,
+  setTabActivePanel,
+  setTokenForPanel,
+  isAuthDoorPath,
+} from "../utils/authStorage.js";
 
 const AuthContext = createContext(null);
 
+// Remove any pre-migration shared key cleanly on module init without migrating it.
+clearLegacyAuthToken();
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => {
-    try {
-      return localStorage.getItem("cluvent_token") || null;
-    } catch {
-      return null;
-    }
+  const { pathname } = useLocation();
+  const routePanel = resolvePanelFromPath(pathname);
+  const targetPanel = resolveEffectivePanel(pathname);
+
+  const [authState, setAuthState] = useState(() => {
+    const initialToken = targetPanel ? getTokenForPanel(targetPanel) : null;
+    return {
+      resolvedPanel: targetPanel,
+      user: null,
+      token: initialToken,
+      loading: Boolean(targetPanel && initialToken),
+    };
   });
-  const [loading, setLoading] = useState(true);
+  const [authTick, setAuthTick] = useState(0);
+
+  const latestPanelRef = useRef(targetPanel);
+  latestPanelRef.current = targetPanel;
+  const authCheckIdRef = useRef(0);
 
   const logout = useCallback(() => {
-    try {
-      localStorage.removeItem("cluvent_token");
-    } catch {
-      // ignore
+    const activePanel = latestPanelRef.current;
+    if (activePanel) {
+      removeTokenForPanel(activePanel);
+      clearTabActivePanel(activePanel);
+    } else {
+      clearTabActivePanel();
     }
-    setToken(null);
-    setUser(null);
+    authCheckIdRef.current += 1;
+    setAuthState({
+      resolvedPanel: latestPanelRef.current,
+      user: null,
+      token: null,
+      loading: false,
+    });
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(logout);
-  }, [logout]);
-
-  // Validate existing token on mount
-  useEffect(() => {
-    async function checkAuth() {
-      if (!token) {
-        setLoading(false);
+    setUnauthorizedHandler((failedPanel) => {
+      if (!failedPanel || failedPanel !== latestPanelRef.current) {
         return;
       }
+      clearTabActivePanel(failedPanel);
+      authCheckIdRef.current += 1;
+      setAuthState((prev) => {
+        if (prev.resolvedPanel !== failedPanel) return prev;
+        return {
+          resolvedPanel: failedPanel,
+          user: null,
+          token: null,
+          loading: false,
+        };
+      });
+    });
+  }, []);
 
+  // Re-sync only if another tab signs out or changes the SAME panel's token key
+  useEffect(() => {
+    const onStorage = (e) => {
+      const current = latestPanelRef.current;
+      if (!current || !e?.key) return;
+      if (e.key === PANEL_TOKEN_KEYS[current]) {
+        setAuthTick((t) => t + 1);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Validate active panel's token whenever panel or authTick changes
+  useEffect(() => {
+    const checkId = ++authCheckIdRef.current;
+    const capturedPanel = targetPanel;
+    const capturedRoutePanel = routePanel;
+    const capturedToken = capturedPanel ? getTokenForPanel(capturedPanel) : null;
+
+    if (!capturedPanel || !capturedToken) {
+      setAuthState({
+        resolvedPanel: capturedPanel,
+        user: null,
+        token: null,
+        loading: false,
+      });
+      return;
+    }
+
+    setAuthState((prev) => ({
+      resolvedPanel: capturedPanel,
+      user: prev.resolvedPanel === capturedPanel && prev.token === capturedToken ? prev.user : null,
+      token: capturedToken,
+      loading: true,
+    }));
+
+    async function checkAuth() {
       try {
-        const res = await api.get("/auth/me");
-        if (res.success && res.data?.user) {
-          setUser(res.data.user);
-        } else {
-          logout();
+        const res = await api.get("/auth/me", { panel: capturedPanel });
+
+        // Discard stale response if route/panel switched or a newer login/logout replaced the token
+        if (
+          checkId !== authCheckIdRef.current ||
+          capturedPanel !== latestPanelRef.current ||
+          getTokenForPanel(capturedPanel) !== capturedToken
+        ) {
+          return;
         }
+
+        const loadedUser = res.success ? res.data?.user : null;
+        if (!loadedUser) {
+          removeTokenIfMatches(capturedPanel, capturedToken);
+          clearTabActivePanel(capturedPanel);
+          setAuthState({
+            resolvedPanel: capturedPanel,
+            user: null,
+            token: null,
+            loading: false,
+          });
+          return;
+        }
+
+        // Strict panel-role check: never accept another role's token on a panel
+        if (loadedUser.role !== capturedPanel) {
+          removeTokenIfMatches(capturedPanel, capturedToken);
+          clearTabActivePanel(capturedPanel);
+          setAuthState({
+            resolvedPanel: capturedPanel,
+            user: null,
+            token: null,
+            loading: false,
+          });
+          return;
+        }
+
+        // Keep tab active panel sticky on shared routes when visiting that role's dashboard
+        if (
+          capturedRoutePanel &&
+          !isAuthDoorPath(pathname) &&
+          loadedUser.role === capturedRoutePanel
+        ) {
+          setTabActivePanel(loadedUser.role);
+        }
+
+        setAuthState({
+          resolvedPanel: capturedPanel,
+          user: loadedUser,
+          token: capturedToken,
+          loading: false,
+        });
       } catch {
-        logout();
-      } finally {
-        setLoading(false);
+        if (
+          checkId !== authCheckIdRef.current ||
+          capturedPanel !== latestPanelRef.current ||
+          getTokenForPanel(capturedPanel) !== capturedToken
+        ) {
+          return;
+        }
+        removeTokenIfMatches(capturedPanel, capturedToken);
+        clearTabActivePanel(capturedPanel);
+        setAuthState({
+          resolvedPanel: capturedPanel,
+          user: null,
+          token: null,
+          loading: false,
+        });
       }
     }
 
     checkAuth();
-  }, [token, logout]);
+  }, [targetPanel, routePanel, pathname, authTick]);
 
   /**
-   * Unified login with strict wrong-door enforcement
+   * Unified login with strict wrong-door enforcement.
    * expectedDoor: 'student' | 'club_lead' | 'admin'
    */
   const login = async ({ email, password, expectedDoor }) => {
-    const res = await api.post("/auth/login", { email, password });
+    const res = await api.post("/auth/login", { email, password }, { skipAuth: true });
 
     if (!res.success || !res.data?.token || !res.data?.user) {
       throw new Error(res.message || "Login failed");
@@ -67,10 +203,8 @@ export function AuthProvider({ children }) {
     const authenticatedUser = res.data.user;
     const jwtToken = res.data.token;
 
-    // Door vs Role validation
     if (expectedDoor === "admin") {
       if (authenticatedUser.role !== "admin") {
-        // Must never reveal that the admin page exists or accept other roles
         throw new Error("Invalid credentials");
       }
     } else if (expectedDoor === "club_lead") {
@@ -83,14 +217,16 @@ export function AuthProvider({ children }) {
       }
     }
 
-    try {
-      localStorage.setItem("cluvent_token", jwtToken);
-    } catch {
-      // ignore
-    }
-
-    setToken(jwtToken);
-    setUser(authenticatedUser);
+    const rolePanel = authenticatedUser.role;
+    setTokenForPanel(rolePanel, jwtToken);
+    setTabActivePanel(rolePanel);
+    authCheckIdRef.current += 1;
+    setAuthState({
+      resolvedPanel: rolePanel,
+      user: authenticatedUser,
+      token: jwtToken,
+      loading: false,
+    });
     return authenticatedUser;
   };
 
@@ -112,27 +248,29 @@ export function AuthProvider({ children }) {
       rollNo: rollNo || undefined,
     };
 
-    const res = await api.post("/auth/register", payload);
+    const res = await api.post("/auth/register", payload, { skipAuth: true });
 
-    // If active (students), server returns token and user
     if (res.data?.token && res.data?.user) {
-      try {
-        localStorage.setItem("cluvent_token", res.data.token);
-      } catch {
-        // ignore
-      }
-      setToken(res.data.token);
-      setUser(res.data.user);
+      const rolePanel = res.data.user.role;
+      setTokenForPanel(rolePanel, res.data.token);
+      setTabActivePanel(rolePanel);
+      authCheckIdRef.current += 1;
+      setAuthState({
+        resolvedPanel: rolePanel,
+        user: res.data.user,
+        token: res.data.token,
+        loading: false,
+      });
     }
 
     return res.data;
   };
 
   /**
-   * Google Sign-In with ID token
+   * Google Sign-In with ID token (supports student and proctor via /login).
    */
   const loginWithGoogle = async (idToken) => {
-    const res = await api.post("/auth/google", { idToken });
+    const res = await api.post("/auth/google", { idToken }, { skipAuth: true });
 
     if (!res.success || !res.data?.token || !res.data?.user) {
       throw new Error(res.message || "Google sign-in failed");
@@ -140,45 +278,62 @@ export function AuthProvider({ children }) {
 
     const authenticatedUser = res.data.user;
     const jwtToken = res.data.token;
+    const rolePanel = authenticatedUser.role;
 
-    try {
-      localStorage.setItem("cluvent_token", jwtToken);
-    } catch {
-      // ignore
-    }
-
-    setToken(jwtToken);
-    setUser(authenticatedUser);
+    setTokenForPanel(rolePanel, jwtToken);
+    setTabActivePanel(rolePanel);
+    authCheckIdRef.current += 1;
+    setAuthState({
+      resolvedPanel: rolePanel,
+      user: authenticatedUser,
+      token: jwtToken,
+      loading: false,
+    });
     return authenticatedUser;
   };
 
   /**
-   * Complete student profile with USN, branch, year, section
+   * Complete student profile with USN, branch, year, section.
    */
   const completeProfile = async ({ usn, branch, year, section }) => {
-    const res = await api.post("/auth/complete-profile", {
-      usn,
-      branch,
-      year: Number(year),
-      section,
-    });
+    const res = await api.post(
+      "/auth/complete-profile",
+      {
+        usn,
+        branch,
+        year: Number(year),
+        section,
+      },
+      { panel: "student" }
+    );
 
     if (!res.success || !res.data?.user) {
       throw new Error(res.message || "Profile completion failed");
     }
 
     const updatedUser = res.data.user;
-    setUser(updatedUser);
+    setAuthState((prev) => ({
+      ...prev,
+      user: updatedUser,
+    }));
     return updatedUser;
   };
+
+  // Prevent exposing an old panel's user while switching panels inside the same tab
+  const panelMismatch = authState.resolvedPanel !== targetPanel;
+  const effectiveUser = panelMismatch ? null : authState.user;
+  const effectiveToken = panelMismatch
+    ? (targetPanel ? getTokenForPanel(targetPanel) : null)
+    : authState.token;
+  const effectiveLoading = authState.loading || panelMismatch;
 
   return (
     <AuthContext.Provider
       value={{
-        user,
-        token,
-        loading,
-        isAuthenticated: !!user,
+        user: effectiveUser,
+        token: effectiveToken,
+        loading: effectiveLoading,
+        isAuthenticated: Boolean(effectiveUser),
         login,
         loginWithGoogle,
         completeProfile,
@@ -198,4 +353,3 @@ export function useAuth() {
   }
   return context;
 }
-
