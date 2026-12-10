@@ -13,6 +13,7 @@
     "normalize-categories": "node src/scripts/normalizeCategories.js",
     "seed-demo-events": "node src/scripts/seedDemoEvents.js",
     "seed-activity-categories": "node src/scripts/seedActivityCategories.js",
+    "load-test": "node src/scripts/loadTest.js",
     "backfill-points-fields": "node src/scripts/backfillUserPointFields.js",
     "reconcile-points": "node src/scripts/reconcilePointsTotals.js",
     "reconcile-registered-count": "node src/scripts/reconcileRegisteredCount.js",
