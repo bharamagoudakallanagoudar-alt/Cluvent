@@ -2,38 +2,37 @@ import CluventLogo from "../brand/CluventLogo.jsx";
 
 export default function Footer() {
   return (
-    <footer className="w-full border-t border-line glass-panel mt-16 transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-small text-muted">
-        
-        <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-          <CluventLogo height={22} variant="symbol" />
-          <div>
-            <div className="font-semibold text-ink">Cluvent</div>
-            <div className="text-[11px] text-muted">
-              Cluvent, a student project at BMS College of Engineering.
+    <footer className="cluvent-footer w-full mt-16 border-t border-line transition-colors duration-200">
+      <div className="cluvent-footer-accent" aria-hidden="true" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-9 pb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr] items-start gap-8 pb-8">
+          <div className="flex items-start gap-4">
+            <span className="mt-1 shrink-0"><CluventLogo height={24} variant="symbol" /></span>
+            <div>
+              <div className="font-bold text-ink text-base tracking-tight">Cluvent</div>
+              <p className="mt-1 max-w-sm text-[12px] leading-relaxed text-muted">
+                One campus space for discovering events, connecting with clubs, and celebrating student achievements.
+              </p>
+              <span className="cluvent-footer-tag mt-3 inline-flex">Built for BMSCE campus life</span>
             </div>
           </div>
+
+          <nav aria-label="Footer navigation" className="sm:justify-self-end">
+            <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Explore Cluvent</div>
+            <div className="flex flex-wrap gap-x-5 gap-y-3 text-[12px] font-medium text-muted">
+              <a href="/#events" className="hover:text-accent transition-colors">Events</a>
+              <a href="/#clubs" className="hover:text-accent transition-colors">Clubs</a>
+              <a href="/#news" className="hover:text-accent transition-colors">Campus news</a>
+              <a href="/#verify" className="hover:text-accent transition-colors">Verify certificate</a>
+              <a href="/#why-cluvent" className="hover:text-accent transition-colors">About the project</a>
+            </div>
+          </nav>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-6 text-small">
-          <a href="/#events" className="hover:text-ink transition-colors">
-            Events
-          </a>
-          <a href="/#clubs" className="hover:text-ink transition-colors">
-            Clubs
-          </a>
-          <a href="/#news" className="hover:text-ink transition-colors">
-            News
-          </a>
-          <a href="/#verify" className="hover:text-ink transition-colors">
-            Verify Certificate
-          </a>
-          <a href="/#why-cluvent" className="hover:text-ink transition-colors">
-            Why Cluvent
-          </a>
-          <span className="text-[11px] text-muted tabular-nums">© {new Date().getFullYear()}</span>
+        <div className="cluvent-footer-bottom flex flex-col sm:flex-row items-center justify-between gap-2 pt-4 text-[10px] text-muted">
+          <span>© {new Date().getFullYear()} Cluvent · BMS College of Engineering student project</span>
+          <span>Campus events, all in one place.</span>
         </div>
-
       </div>
     </footer>
   );

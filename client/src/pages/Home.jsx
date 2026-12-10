@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
+  MapPin,
 } from "lucide-react";
 
 const SHOW_SAMPLE_FALLBACK =
@@ -254,25 +255,27 @@ export default function Home() {
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
         
         {/* Hero Section */}
-        <div className="hero-glass rounded-3xl p-8 sm:p-12 mb-16 relative overflow-hidden reveal-on-scroll">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="home-hero hero-glass rounded-3xl p-8 sm:p-12 mb-16 relative overflow-hidden reveal-on-scroll">
+          <div className="home-hero-glow" aria-hidden="true" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
             
             {/* Left Content */}
-            <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-small font-semibold bg-accent/10 border border-accent/20 text-accent">
+            <div className="home-hero-copy lg:col-span-7 space-y-4">
+              <div className="home-hero-enter inline-flex items-center gap-2 px-3 py-1 rounded-full text-small font-semibold bg-accent/10 border border-accent/20 text-accent">
+                <span className="home-hero-live-dot" aria-hidden="true" />
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Built for BMSCE students</span>
               </div>
               
-              <h1 className="text-display text-ink">
+              <h1 className="home-hero-enter text-display text-ink">
                 Every campus event. <span className="text-accent-gradient">One place.</span>
               </h1>
               
-              <p className="text-body text-muted max-w-[60ch]">
+              <p className="home-hero-enter text-body text-muted max-w-[60ch]">
                 Find club events at BMSCE, register in a tap, walk in with a QR ticket, and collect certificates and activity points. No more hunting through group chats.
               </p>
 
-              <div className="pt-2 flex flex-wrap items-center gap-3">
+              <div className="home-hero-enter pt-2 flex flex-wrap items-center gap-3">
                 <a
                   href="#events"
                   className="px-5 py-2.5 rounded-2xl bg-accent text-white font-semibold text-small shadow hover:opacity-95 transition-opacity focus-visible:outline-2 focus-visible:outline-accent"
@@ -289,11 +292,11 @@ export default function Home() {
             </div>
 
             {/* Right Side: Floating Stack of Sample Glass Cards */}
-            <div className="lg:col-span-5 relative mt-8 lg:mt-0 select-none">
-              <div className="relative w-full max-w-md mx-auto h-[310px] sm:h-[330px]">
+            <div className="home-hero-visual lg:col-span-5 relative mt-8 lg:mt-0 select-none">
+              <div className="relative w-full max-w-md mx-auto h-[340px] sm:h-[350px]">
                 
                 {/* Sample Card 3 (Bottom Layer: Verifiable Certificate) */}
-                <div className="absolute inset-x-0 bottom-0 glass-panel rounded-2xl p-4 border border-line shadow-md transform translate-x-2 sm:translate-x-3 rotate-1 sm:rotate-2 opacity-95 hover:opacity-100 hover:rotate-0 transition-all duration-300 z-10">
+                <div className="home-hero-float home-hero-float-slow absolute inset-x-0 bottom-0 glass-panel rounded-2xl p-4 border border-line shadow-md transform translate-x-2 sm:translate-x-3 rotate-1 sm:rotate-2 opacity-95 hover:opacity-100 hover:rotate-0 transition-all duration-300 z-10">
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-accent bg-accent/10 px-2 py-0.5 rounded-full">
                       Sample Credential
@@ -312,7 +315,7 @@ export default function Home() {
                 </div>
 
                 {/* Sample Card 2 (Middle Layer: QR Door Pass) */}
-                <div className="absolute inset-x-0 top-20 glass-panel rounded-2xl p-4 border border-line shadow-xl transform -translate-x-2 sm:-translate-x-3 -rotate-1 sm:-rotate-2 hover:rotate-0 transition-all duration-300 bg-card/95 z-20">
+                <div className="home-hero-float home-hero-float-mid absolute inset-x-0 top-[10rem] glass-panel rounded-2xl p-4 border border-line shadow-xl transform -translate-x-2 sm:-translate-x-3 -rotate-1 sm:-rotate-2 hover:rotate-0 transition-all duration-300 bg-card/95 z-20">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                       Sample Ticket
@@ -333,24 +336,33 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* Sample Card 1 (Top Layer: Featured Snapshot) */}
-                <div className="absolute inset-x-0 top-0 glass-panel rounded-2xl p-4 border border-line shadow-2xl bg-card hover:-translate-y-1 transition-all duration-300 z-30">
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted bg-muted/10 px-2 py-0.5 rounded-full">
-                      Sample Preview
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-accent/10 text-accent">
-                      Protocol Club
-                    </span>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-bold text-small text-ink truncate">Hack Night 2026</div>
-                      <div className="text-[11px] text-muted truncate">Dr. B.S. Narayan Memorial Hall</div>
+                {/* Featured event poster: a stronger visual anchor than a third plain preview card */}
+                <div className="home-hero-float home-hero-float-fast home-hero-featured-card absolute inset-x-0 top-0 rounded-2xl p-4 sm:p-5 shadow-2xl z-30">
+                  <div className="home-hero-poster-glow" aria-hidden="true" />
+                  <div className="relative z-10">
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-100/80">
+                        Campus spotlight · Sample
+                      </span>
+                      <span className="home-hero-poster-club">Protocol Club</span>
                     </div>
-                    <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex flex-col items-center justify-center text-center tabular-nums shrink-0">
-                      <span className="text-[9px] font-bold text-accent uppercase leading-none">NOV</span>
-                      <span className="text-xs font-extrabold text-ink leading-tight">14</span>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="home-hero-poster-title">Hack Night</div>
+                        <div className="home-hero-poster-subtitle">Turn ideas into something real.</div>
+                      </div>
+                      <div className="home-hero-poster-date">
+                        <span>DEC</span>
+                        <strong>18</strong>
+                      </div>
+                    </div>
+                    <div className="home-hero-poster-meta mt-4">
+                      <span><Calendar className="w-3.5 h-3.5" /> Evening meetup</span>
+                      <span><MapPin className="w-3.5 h-3.5" /> BMSCE campus</span>
+                    </div>
+                    <div className="home-hero-poster-bottom mt-4">
+                      <span>Discover · Build · Share</span>
+                      <span className="inline-flex items-center gap-1">Explore <ArrowRight className="w-3.5 h-3.5" /></span>
                     </div>
                   </div>
                 </div>
