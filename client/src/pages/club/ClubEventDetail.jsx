@@ -30,7 +30,6 @@ import {
 import EventFormModal from "../../components/club/EventFormModal.jsx";
 import CancelEventDialog from "../../components/club/CancelEventDialog.jsx";
 import ModalDialog from "../../components/common/ModalDialog.jsx";
-import { CountUpValue } from "../../components/common/MotionHelpers.jsx";
 import {
   AlertCircle,
   AlertTriangle,
@@ -49,19 +48,14 @@ import {
   Users,
 } from "lucide-react";
 
-function StatTile({ label, value, hint, loading, index = 0 }) {
+function StatTile({ label, value, hint, loading }) {
   return (
-    <div
-      className="rounded-2xl cv-card cv-card-interactive cv-stagger-item p-4 space-y-1"
-      style={{ "--cv-stagger": index }}
-    >
+    <div className="rounded-2xl border border-line bg-card p-4 space-y-1">
       <div className="text-[11px] font-semibold text-muted">{label}</div>
       {loading ? (
-        <div className="h-7 w-14 rounded-lg cv-skeleton" />
+        <div className="h-7 w-14 rounded-lg cv-skeleton animate-pulse" />
       ) : (
-        <div className="text-2xl font-black text-ink tabular-nums">
-          {typeof value === "number" ? <CountUpValue value={value} loading={loading} /> : value}
-        </div>
+        <div className="text-2xl font-black text-ink tabular-nums">{value}</div>
       )}
       {hint && <div className="text-[10px] text-muted leading-tight">{hint}</div>}
     </div>
@@ -539,20 +533,17 @@ export default function ClubEventDetail() {
       {/* Overview Stats */}
       <section aria-label="Event overview statistics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <StatTile
-          index={0}
           label="Active Registrations"
           value={stats?.registrationsCount ?? 0}
           hint={event?.seatLimit ? `Seat limit ${event.seatLimit}` : "No fixed seat cap"}
           loading={loading}
         />
         <StatTile
-          index={1}
           label="Cancelled Registrations"
           value={stats?.cancelledRegistrationsCount ?? 0}
           loading={loading}
         />
         <StatTile
-          index={2}
           label="Attendance Checked In"
           value={stats?.attendanceCount ?? 0}
           hint={
@@ -563,15 +554,11 @@ export default function ClubEventDetail() {
           loading={loading}
         />
         <StatTile
-          index={3}
           label="Certificates Issued"
           value={stats?.certificatesIssuedCount ?? 0}
           loading={loading}
         />
-        <div
-          className="rounded-2xl cv-card cv-card-interactive cv-stagger-item p-4 space-y-1.5 col-span-2 sm:col-span-1"
-          style={{ "--cv-stagger": 4 }}
-        >
+        <div className="rounded-2xl border border-line bg-card p-4 space-y-1.5 col-span-2 sm:col-span-1">
           <div className="text-[11px] font-semibold text-muted">Proctor Points Summary</div>
           <div className="text-sm font-black text-ink">
             {pointsSummary.status === "submitted" ? "Submitted" : "Not submitted"}

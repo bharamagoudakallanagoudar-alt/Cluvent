@@ -6,13 +6,12 @@ const TONE_CLASSES = {
 };
 
 export default function VerificationBadge({ label, tone = "neutral", title, className = "" }) {
-  const popClass = tone === "success" || tone === "warning" ? "cv-badge-pop-once" : "";
   return (
     <span
       title={title}
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold leading-tight ${
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold leading-tight cv-badge-pop-once ${
         TONE_CLASSES[tone] || TONE_CLASSES.neutral
-      } ${popClass} ${className}`}
+      } ${className}`}
     >
       {label}
     </span>

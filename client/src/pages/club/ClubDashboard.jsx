@@ -30,7 +30,6 @@ import { formatIstChipTime, getIstDateParts } from "../../utils/calendarBucketin
 import VenueClashCalendar from "../../components/common/VenueClashCalendar.jsx";
 import EventFormModal from "../../components/club/EventFormModal.jsx";
 import CancelEventDialog from "../../components/club/CancelEventDialog.jsx";
-import { CountUpValue, DashboardEmptyIllustration } from "../../components/common/MotionHelpers.jsx";
 import {
   AlertCircle,
   Calendar,
@@ -46,26 +45,14 @@ import {
   Trash2,
 } from "lucide-react";
 
-function KpiCard({ label, value, suffix = "", hint, loading, index = 0 }) {
+function KpiCard({ label, value, hint, loading }) {
   return (
-    <div
-      className="rounded-2xl cv-card cv-card-interactive cv-stagger-item p-4 space-y-1.5"
-      style={{ "--cv-stagger": index }}
-    >
+    <div className="rounded-2xl border border-line bg-card p-4 space-y-1.5">
       <div className="text-[11px] font-semibold text-muted">{label}</div>
       {loading ? (
-        <div className="h-7 w-14 rounded-lg cv-skeleton" />
+        <div className="h-7 w-14 rounded-lg cv-skeleton animate-pulse" />
       ) : (
-        <div className="text-2xl font-black text-ink tabular-nums">
-          {typeof value === "number" ? (
-            <>
-              <CountUpValue value={value} loading={loading} />
-              {suffix}
-            </>
-          ) : (
-            value
-          )}
-        </div>
+        <div className="text-2xl font-black text-ink tabular-nums">{value}</div>
       )}
       {hint && <div className="text-[10px] text-muted leading-tight">{hint}</div>}
     </div>
@@ -360,22 +347,19 @@ export default function ClubDashboard() {
           data-testid="club-kpi-grid"
           className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"
         >
-          <KpiCard index={0} label="Pending" value={counts.pending ?? 0} hint="Awaiting Admin" loading={summaryLoading} />
-          <KpiCard index={1} label="Approved" value={counts.approved ?? 0} hint="Live / completed" loading={summaryLoading} />
-          <KpiCard index={2} label="Rejected" value={counts.rejected ?? 0} hint="Needs revision" loading={summaryLoading} />
-          <KpiCard index={3} label="Cancelled" value={counts.cancelled ?? 0} hint="Archived events" loading={summaryLoading} />
+          <KpiCard label="Pending" value={counts.pending ?? 0} hint="Awaiting Admin" loading={summaryLoading} />
+          <KpiCard label="Approved" value={counts.approved ?? 0} hint="Live / completed" loading={summaryLoading} />
+          <KpiCard label="Rejected" value={counts.rejected ?? 0} hint="Needs revision" loading={summaryLoading} />
+          <KpiCard label="Cancelled" value={counts.cancelled ?? 0} hint="Archived events" loading={summaryLoading} />
           <KpiCard
-            index={4}
             label="Upcoming registrations"
             value={summary?.upcomingRegistrations ?? 0}
             hint="Active seats filled"
             loading={summaryLoading}
           />
           <KpiCard
-            index={5}
             label="Attendance rate"
-            value={summary?.attendanceRate ?? 0}
-            suffix="%"
+            value={`${summary?.attendanceRate ?? 0}%`}
             hint="Ended approved events"
             loading={summaryLoading}
           />
@@ -444,17 +428,16 @@ export default function ClubDashboard() {
             <div role="status" aria-label="Loading events" className="space-y-3">
               {Array.from({ length: 3 }).map((_, idx) => (
                 <div key={idx} className="rounded-2xl border border-line bg-raised p-4 space-y-2">
-                  <div className="h-4 w-1/3 rounded cv-skeleton" />
-                  <div className="h-3 w-2/3 rounded cv-skeleton" />
+                  <div className="h-4 w-1/3 rounded cv-skeleton animate-pulse" />
+                  <div className="h-3 w-2/3 rounded cv-skeleton animate-pulse" />
                 </div>
               ))}
             </div>
           ) : events.length === 0 ? (
             <div
               role="status"
-              className="rounded-2xl border border-dashed border-line cv-empty-state p-8 text-center space-y-2"
+              className="rounded-2xl border border-dashed border-line bg-raised p-8 text-center space-y-2"
             >
-              <DashboardEmptyIllustration variant="events" />
               <p className="text-sm font-bold text-ink">
                 No {queryState.status === "all" ? "" : `${queryState.status} `}events found
               </p>

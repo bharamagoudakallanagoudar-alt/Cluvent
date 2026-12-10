@@ -119,15 +119,11 @@ export default function StudentDashboard() {
   const triggerCelebration = useCallback((title, subtitle) => {
     if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
     setCelebration({ id: Date.now(), title, subtitle });
-    celebrationTimerRef.current = setTimeout(() => {
-      setCelebration(null);
-    }, 3200);
+    celebrationTimerRef.current = setTimeout(() => setCelebration(null), 3200);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
-    };
+  useEffect(() => () => {
+    if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
   }, []);
 
   // Fetch points from /api/me/points
@@ -258,7 +254,7 @@ export default function StudentDashboard() {
             <div data-testid="profile-verification-chip" className="flex flex-col sm:items-end gap-1">
               <VerificationBadge label={profileMeta.label} tone={profileMeta.tone} />
               {profileStatus === "needs_correction" && profileNote && (
-                <p className="max-w-xs text-[11px] sm:text-right" style={{ color: "var(--cat-cultural-text)" }}>
+                <p className="max-w-xs text-[11px] text-rose-700 dark:text-rose-300 sm:text-right">
                   <span className="font-bold">Proctor note:</span> {profileNote}
                 </p>
               )}
@@ -292,7 +288,7 @@ export default function StudentDashboard() {
       />
 
       {/* 3. Section: Next Up (Nearest upcoming or active event) */}
-      <div data-testid="section-next-up" className="cv-stagger-item" style={{ "--cv-stagger": 1 }}>
+      <div data-testid="section-next-up">
         <NextUpSection
           activeItem={activeNextUp}
           onOpenTicket={(ev) => setTicketEvent(ev)}
@@ -301,7 +297,7 @@ export default function StudentDashboard() {
 
       {/* 4 & 5. Row: Joined Summary & Points Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div data-testid="section-joined-summary" className="cv-stagger-item" style={{ "--cv-stagger": 2 }}>
+        <div data-testid="section-joined-summary">
           <JoinedSummarySection
             registeredCount={registeredCount}
             attendedCount={attendedCount}
@@ -310,7 +306,7 @@ export default function StudentDashboard() {
             onRetry={refreshRegs}
           />
         </div>
-        <div data-testid="section-points-progress" className="cv-stagger-item" style={{ "--cv-stagger": 3 }}>
+        <div data-testid="section-points-progress">
           <PointsProgressSection
             pointsData={pointsData}
             loading={pointsLoading}
@@ -321,7 +317,7 @@ export default function StudentDashboard() {
       </div>
 
       {/* 6. Section: My Registrations (Upcoming & Past tabs) */}
-      <div data-testid="section-my-registrations" className="cv-stagger-item" style={{ "--cv-stagger": 4 }}>
+      <div data-testid="section-my-registrations">
         <RegistrationsList
           upcoming={upcoming}
           happeningNow={happeningNow}
@@ -335,19 +331,19 @@ export default function StudentDashboard() {
       </div>
 
       {/* 7. Section: Your Trail (Timeline of attended events & skills; hidden inner if empty) */}
-      <div data-testid="section-your-trail" className="cv-stagger-item" style={{ "--cv-stagger": 5 }}>
+      <div data-testid="section-your-trail">
         <YourTrailSection trail={yourTrail} />
       </div>
 
       {/* 8 & 9. Row: Suggested Events & Certificates */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div data-testid="section-suggested-events" className="cv-stagger-item" style={{ "--cv-stagger": 6 }}>
+        <div data-testid="section-suggested-events">
           <SuggestedEventsSection
             suggestedEvents={suggestedEvents}
             onSelectEvent={(ev) => setSelectedEventModal(ev)}
           />
         </div>
-        <div data-testid="section-certificates" className="cv-stagger-item" style={{ "--cv-stagger": 6 }}>
+        <div data-testid="section-certificates">
           <CertificatesSection
             certificates={certificates}
             loading={certsLoading}
@@ -357,38 +353,37 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      <div className="!mt-0">
-        {/* Ticket Modal */}
-        {ticketEvent && (
-          <TicketModal event={ticketEvent} onClose={() => setTicketEvent(null)} />
-        )}
+      {/* Ticket Modal */}
+      {ticketEvent && (
+        <TicketModal event={ticketEvent} onClose={() => setTicketEvent(null)} />
+      )}
 
-        {/* Event Details Modal (when opening suggested event or calendar event) */}
-        {selectedEventModal && (
-          <EventDetailsModal
-            event={selectedEventModal}
-            onClose={() => setSelectedEventModal(null)}
-            registration={getRegistration(selectedEventModal._id || selectedEventModal.id)}
-            onRegistered={(eventId, remaining, reg) => {
-              if (reg) {
-                upsertRegistration(reg);
-                if (reg.status === "cancelled") {
-                  handleRegistrationCancelled(reg, reg);
-                } else {
-                  triggerCelebration("Seat confirmed!", "Your gate QR ticket is ready.");
-                }
+      {/* Event Details Modal (when opening suggested event or calendar event) */}
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={selectedEventModal}
+          onClose={() => setSelectedEventModal(null)}
+          registration={getRegistration(selectedEventModal._id || selectedEventModal.id)}
+          onRegistered={(eventId, remaining, reg) => {
+            if (reg) {
+              upsertRegistration(reg);
+              if (reg.status === "cancelled") {
+                handleRegistrationCancelled(reg, reg);
+              } else {
+                triggerCelebration("Seat confirmed!", "Your gate QR ticket is ready.");
               }
-              if (eventId) updateCalSeats(eventId, remaining);
-              fetchPoints();
-            }}
-            onCancelled={(eventId, remaining, reg) => {
-              handleRegistrationCancelled({ _id: eventId, eventId: selectedEventModal }, reg);
-            }}
-          />
-        )}
+            }
+            if (eventId) updateCalSeats(eventId, remaining);
+            fetchPoints();
+          }}
+          onCancelled={(eventId, remaining, reg) => {
+            handleRegistrationCancelled({ _id: eventId, eventId: selectedEventModal }, reg);
+          }}
+        />
+      )}
 
-        <SuccessCelebration celebration={celebration} />
-      </div>
+      <SuccessCelebration celebration={celebration} />
+
     </div>
   );
 }

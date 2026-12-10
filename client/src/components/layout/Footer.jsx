@@ -2,10 +2,7 @@ import CluventLogo from "../brand/CluventLogo.jsx";
 
 export default function Footer() {
   return (
-    <footer
-      className="w-full border-t border-line mt-16 transition-colors duration-200"
-      style={{ backgroundColor: "var(--card-bg)" }}
-    >
+    <footer className="w-full border-t border-line glass-panel mt-16 transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-small text-muted">
         
         <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">

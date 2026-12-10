@@ -20,6 +20,7 @@ export default defineConfig({
     timeout: 120000,
     env: {
       VITE_GOOGLE_CLIENT_ID: "test-client-id.apps.googleusercontent.com",
+      VITE_SHOW_SAMPLE_FALLBACK: "false",
     },
   },
 });

@@ -39,10 +39,10 @@ export default function VerifySection() {
 
   return (
     <section id="verify" className="py-12 scroll-mt-20">
-      <div className="cv-card rounded-3xl p-6 sm:p-10">
+      <div className="glass-panel rounded-3xl p-6 sm:p-10 shadow-xl border border-line">
         <div className="max-w-2xl mx-auto text-center">
-          <div className="w-12 h-12 rounded-2xl cv-tint-accent flex items-center justify-center mx-auto mb-3">
-            <Award className="w-6 h-6" aria-hidden="true" />
+          <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center mx-auto mb-3">
+            <Award className="w-6 h-6" />
           </div>
           <span className="text-eyebrow text-accent block mb-1">Verify</span>
           <h2 className="text-h2 text-ink">Check a certificate</h2>
@@ -56,23 +56,22 @@ export default function VerifySection() {
               value={verificationId}
               onChange={(e) => setVerificationId(e.target.value)}
               placeholder="e.g. 8f4a2b9c7e1d4f6a9b8c0e2d4f6a8b1c"
-              aria-label="Certificate verification ID"
-              className="flex-1 px-4 py-2.5 rounded-xl cv-surface-raised text-ink text-xs font-mono placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent"
+              className="flex-1 px-4 py-2.5 rounded-xl border border-line bg-glass text-ink text-xs font-mono placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent"
               disabled={loading}
             />
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2.5 rounded-xl cv-btn-primary font-semibold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
+              className="px-5 py-2.5 rounded-xl bg-accent text-white font-semibold text-xs flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50 transition-opacity focus-visible:outline-2 focus-visible:outline-accent"
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Verifying...</span>
                 </>
               ) : (
                 <>
-                  <Search className="w-4 h-4" aria-hidden="true" />
+                  <Search className="w-4 h-4" />
                   <span>Verify</span>
                 </>
               )}
@@ -81,16 +80,16 @@ export default function VerifySection() {
 
           {/* Verification Results */}
           {error && (
-            <div className="mt-6 p-4 rounded-2xl border cv-badge-danger text-xs flex items-center gap-2 max-w-lg mx-auto text-left">
-              <XCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <div className="mt-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2 max-w-lg mx-auto text-left">
+              <XCircle className="w-5 h-5 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           {result && (
-            <div className="mt-6 p-5 rounded-2xl border cv-badge-success text-ink text-xs max-w-lg mx-auto text-left">
-              <div className="flex items-center gap-2 font-bold mb-3">
-                <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+            <div className="mt-6 p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-ink text-xs max-w-lg mx-auto text-left">
+              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold mb-3">
+                <CheckCircle2 className="w-5 h-5" />
                 <span>Verified BMSCE Certificate</span>
               </div>
 
@@ -117,11 +116,7 @@ export default function VerifySection() {
                 </div>
                 <div>
                   <span className="text-muted">Status:</span>{" "}
-                  <strong
-                    style={{
-                      color: result.valid ? "var(--cat-social-text)" : "var(--cat-cultural-text)",
-                    }}
-                  >
+                  <strong className={result.valid ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600"}>
                     {result.valid ? "Valid & Active" : "Revoked"}
                   </strong>
                 </div>

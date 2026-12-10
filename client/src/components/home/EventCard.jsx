@@ -40,11 +40,11 @@ export default function EventCard({ event, onViewDetails, isRegistered = false }
     !imgFailed;
 
   return (
-    <article className="h-full cv-card cv-card-interactive rounded-3xl p-6 flex flex-col justify-between">
+    <article className="h-full glass-panel rounded-3xl p-6 flex flex-col justify-between hover:-translate-y-1.5 hover:shadow-xl transition-all duration-200 border border-line">
       <div className="flex-1 flex flex-col">
         {/* Optional Poster Image with lazy loading & fallback */}
         {hasValidHttpsPoster && (
-          <div className="relative w-full h-36 rounded-2xl overflow-hidden mb-4 cv-surface-panel shrink-0">
+          <div className="relative w-full h-36 rounded-2xl overflow-hidden mb-4 bg-muted/10 border border-line shrink-0">
             <img
               src={event.posterUrl.trim()}
               alt={event.title}
@@ -71,8 +71,8 @@ export default function EventCard({ event, onViewDetails, isRegistered = false }
           </div>
 
           {/* Date Badge strictly computed in Asia/Kolkata */}
-          <div className="w-12 h-12 rounded-2xl cv-tint-accent flex flex-col items-center justify-center text-center shrink-0 tabular-nums">
-            <span className="text-[10px] font-bold uppercase leading-none">{dateBadge.month}</span>
+          <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20 flex flex-col items-center justify-center text-center shrink-0 tabular-nums shadow-sm">
+            <span className="text-[10px] font-bold text-accent uppercase leading-none">{dateBadge.month}</span>
             <span className="text-base font-extrabold text-ink leading-tight">{dateBadge.day}</span>
           </div>
         </div>
@@ -118,7 +118,7 @@ export default function EventCard({ event, onViewDetails, isRegistered = false }
               </>
             )}
           </div>
-          <div className="w-full cv-progress-track rounded-full h-1.5 overflow-hidden">
+          <div className="w-full bg-muted/20 rounded-full h-1.5 overflow-hidden">
             <div
               className="bg-accent h-full rounded-full transition-all duration-300"
               style={{ width: `${fillPercentage !== null ? fillPercentage : 0}%` }}
@@ -132,8 +132,8 @@ export default function EventCard({ event, onViewDetails, isRegistered = false }
           onClick={() => onViewDetails(event)}
           className={`w-full py-2.5 rounded-2xl border text-small font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-accent flex items-center justify-center gap-1.5 ${
             isRegistered
-              ? "cv-badge-success hover:opacity-90"
-              : "cv-btn-secondary"
+              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+              : "bg-glass hover:border-accent border-line text-ink"
           }`}
         >
           {isRegistered ? "Registered · View details →" : "View details →"}

@@ -17,10 +17,10 @@ export default function CertificatesSection({ certificates = [] }) {
   }
 
   return (
-    <div className="cv-card rounded-3xl p-6 sm:p-7 space-y-4">
+    <div className="glass-panel rounded-3xl p-6 sm:p-7 border border-line bg-card/60 space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-line">
         <div className="flex items-center gap-2">
-          <Award className="w-4 h-4" style={{ color: "var(--tint-violet)" }} />
+          <Award className="w-4 h-4 text-indigo-500" />
           <h2 className="text-base font-extrabold text-ink">Certificates</h2>
         </div>
         <span className="text-xs text-muted font-bold tabular-nums">
@@ -35,7 +35,7 @@ export default function CertificatesSection({ certificates = [] }) {
           return (
             <div
               key={cert._id || cert.verificationId}
-              className="p-4 rounded-2xl cv-card cv-card-interactive space-y-2"
+              className="p-4 rounded-2xl border border-line bg-card space-y-2 hover:border-indigo-500/40 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-accent">
@@ -52,14 +52,13 @@ export default function CertificatesSection({ certificates = [] }) {
               </h3>
 
               <div className="pt-1 flex items-center justify-between gap-2 text-xs">
-                <span className="text-[11px] text-muted font-mono cv-surface-panel px-2 py-0.5 rounded-md truncate max-w-[18ch]">
+                <span className="text-[11px] text-muted font-mono bg-line/40 px-2 py-0.5 rounded-md truncate max-w-[18ch]">
                   {cert.verificationId}
                 </span>
 
                 <a
                   href={`/#verify`}
-                  className="font-semibold hover:underline inline-flex items-center gap-1 text-[11px]"
-                  style={{ color: "var(--tint-violet)" }}
+                  className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 text-[11px]"
                 >
                   <span>Verify</span>
                   <ExternalLink className="w-3 h-3" />

@@ -23,5 +23,5 @@ test("student is blocked from the admin proctors page", async ({ page }) => {
   await seedSession(page, { user: USERS.student });
 
   await page.goto("/admin/proctors");
-  await expect(page).toHaveURL(/\/student$/);
+  await expect(page).toHaveURL(/\/student(?:\?.*)?$/);
 });

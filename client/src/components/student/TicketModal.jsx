@@ -8,6 +8,7 @@
  * - Closes on Escape key or clicking the backdrop.
  */
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getEventQr } from "../../api/registrations.js";
@@ -86,7 +87,7 @@ export default function TicketModal({ event, onClose }) {
   const schedule = formatEventSchedule(event);
   const venueName = event.venueName ?? event.venueId?.name ?? "Campus Venue";
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70"
       role="dialog"
@@ -215,6 +216,7 @@ export default function TicketModal({ event, onClose }) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
