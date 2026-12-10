@@ -1,6 +1,9 @@
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
-import { runDemoEventsSeed } from "../scripts/seedDemoEvents.js";
+import {
+  buildDemoEventDefinitions,
+  runDemoEventsSeed,
+} from "../scripts/seedDemoEvents.js";
 import User from "../models/User.js";
 import Club from "../models/Club.js";
 import Venue from "../models/Venue.js";
@@ -71,6 +74,17 @@ describe("seedDemoEvents Script Suite", () => {
       await Venue.create(v);
     }
   });
+
+  const seedPastDemoEvents = async () => {
+    const pastBaseTime = Date.now() - 45 * 24 * 60 * 60 * 1000;
+    await runDemoEventsSeed({
+      isApply: true,
+      mongoUri,
+      log: false,
+      baseTime: pastBaseTime,
+    });
+    return pastBaseTime;
+  };
 
   it("performs dry-run by default and inserts 0 events", async () => {
     const res = await runDemoEventsSeed({
@@ -143,6 +157,195 @@ describe("seedDemoEvents Script Suite", () => {
 
     const countSecond = await Event.countDocuments({ createdBy: adminUser._id });
     expect(countSecond).toBe(9);
+  });
+
+  it("refreshes past demo dates while preserving registrations, counters, status and other fields", async () => {
+    await seedPastDemoEvents();
+    const target = await Event.findOne({ title: /^\[Demo\] / }).sort({ startTime: 1 });
+    expect(target.startTime.getTime()).toBeLessThan(Date.now());
+
+    const students = await User.create(
+      Array.from({ length: 5 }, (_, i) => ({
+        name: `Refresh Student ${i + 1}`,
+        email: `refresh.student.${i + 1}@bmsce.ac.in`,
+        passwordHash: "test-hash",
+        role: "student",
+        accountStatus: "active",
+      }))
+    );
+    await Registration.create(
+      students.map((student) => ({
+        eventId: target._id,
+        userId: student._id,
+        status: "registered",
+      }))
+    );
+    await Event.updateOne({ _id: target._id }, { $set: { registeredCount: 5 } });
+    const before = await Event.findById(target._id).lean();
+    const registrationsBefore = await Registration.find({ eventId: target._id }).sort({ userId: 1 }).lean();
+    const refreshBaseTime = Date.now();
+
+    const result = await runDemoEventsSeed({
+      isRefreshDates: true,
+      isApply: true,
+      mongoUri,
+      log: false,
+      baseTime: refreshBaseTime,
+    });
+
+    const after = await Event.findById(target._id).lean();
+    const registrationsAfter = await Registration.find({ eventId: target._id }).sort({ userId: 1 }).lean();
+    expect(result).toMatchObject({ action: "refresh-dates", updated: 9, skipped: 0, applied: true });
+    expect(after.startTime.getTime()).toBeGreaterThan(refreshBaseTime);
+    expect(after.endTime.getTime()).toBeGreaterThan(after.startTime.getTime());
+    expect(after.registrationDeadline.getTime()).toBeLessThanOrEqual(after.startTime.getTime());
+    expect(after.registeredCount).toBe(5);
+    expect(after.seatLimit).toBe(before.seatLimit);
+    expect(after.status).toBe("approved");
+    expect(after.createdBy.toString()).toBe(before.createdBy.toString());
+    expect(after.clubId.toString()).toBe(before.clubId.toString());
+    expect(after.venueId.toString()).toBe(before.venueId.toString());
+    expect(after.approvedAt).toEqual(before.approvedAt);
+    expect(after.updatedAt).toEqual(before.updatedAt);
+    expect(registrationsAfter).toEqual(registrationsBefore);
+  });
+
+  it("keeps dates unchanged in --refresh-dates dry-run", async () => {
+    await seedPastDemoEvents();
+    const before = await Event.find({ title: /^\[Demo\] / }).sort({ _id: 1 }).lean();
+
+    const result = await runDemoEventsSeed({
+      isRefreshDates: true,
+      isApply: false,
+      mongoUri,
+      log: false,
+    });
+
+    const after = await Event.find({ title: /^\[Demo\] / }).sort({ _id: 1 }).lean();
+    expect(result).toMatchObject({ action: "refresh-dates", updated: 0, skipped: 0, eligible: 9, applied: false });
+    expect(after.map((event) => [event.startTime, event.endTime, event.registrationDeadline, event.updatedAt]))
+      .toEqual(before.map((event) => [event.startTime, event.endTime, event.registrationDeadline, event.updatedAt]));
+  });
+
+  it("ignores non-demo titles and demo-prefixed events created by another user", async () => {
+    await seedPastDemoEvents();
+    const otherUser = await User.create({
+      name: "Other Club Lead",
+      email: "refresh.other.lead@bmsce.ac.in",
+      passwordHash: "test-hash",
+      role: "club_lead",
+      accountStatus: "active",
+    });
+    const venue = await Venue.findOne();
+    const club = await Club.findOne();
+    const pastStart = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    const untouchedEvents = await Event.create([
+      {
+        title: "Regular Admin Event",
+        category: "Technical",
+        clubId: club._id,
+        venueId: venue._id,
+        startTime: pastStart,
+        endTime: new Date(pastStart.getTime() + 60 * 60 * 1000),
+        createdBy: adminUser._id,
+        status: "approved",
+      },
+      {
+        title: "[Demo] Other User Event",
+        category: "Technical",
+        clubId: club._id,
+        venueId: venue._id,
+        startTime: pastStart,
+        endTime: new Date(pastStart.getTime() + 60 * 60 * 1000),
+        createdBy: otherUser._id,
+        status: "approved",
+      },
+    ]);
+    const before = untouchedEvents.map((event) => ({
+      id: event._id.toString(),
+      startTime: event.startTime,
+      endTime: event.endTime,
+      registrationDeadline: event.registrationDeadline,
+      updatedAt: event.updatedAt,
+    }));
+
+    const result = await runDemoEventsSeed({ isRefreshDates: true, isApply: true, mongoUri, log: false });
+    const after = await Event.find({ _id: { $in: untouchedEvents.map((event) => event._id) } }).sort({ _id: 1 }).lean();
+
+    expect(result.updated).toBe(9);
+    expect(after.map((event) => ({
+      id: event._id.toString(),
+      startTime: event.startTime,
+      endTime: event.endTime,
+      registrationDeadline: event.registrationDeadline,
+      updatedAt: event.updatedAt,
+    })).sort((a, b) => a.id.localeCompare(b.id))).toEqual(before.sort((a, b) => a.id.localeCompare(b.id)));
+  });
+
+  it("skips a demo event with a venue clash and continues refreshing others", async () => {
+    await seedPastDemoEvents();
+    const refreshBaseTime = Date.now();
+    const clubs = await Club.find();
+    const venues = await Venue.find({ active: true });
+    const definitions = buildDemoEventDefinitions({
+      clubsMap: new Map(clubs.map((club) => [club.name, club])),
+      venuesMap: new Map(venues.map((venue) => [venue.name, venue])),
+      adminId: adminUser._id,
+      baseTime: refreshBaseTime,
+    });
+    const targetDefinition = definitions[0];
+    const blocker = await Event.create({
+      title: "Existing venue booking",
+      category: targetDefinition.category,
+      clubId: targetDefinition.clubId,
+      venueId: targetDefinition.venueId,
+      startTime: targetDefinition.startTime,
+      endTime: targetDefinition.endTime,
+      createdBy: adminUser._id,
+      status: "approved",
+    });
+    const target = await Event.findOne({ title: targetDefinition.title, createdBy: adminUser._id });
+    const oldStartTime = target.startTime;
+
+    const result = await runDemoEventsSeed({
+      isRefreshDates: true,
+      isApply: true,
+      mongoUri,
+      log: false,
+      baseTime: refreshBaseTime,
+    });
+
+    const refreshedTarget = await Event.findById(target._id);
+    expect(result).toMatchObject({ action: "refresh-dates", updated: 8, skipped: 1, applied: true });
+    expect(refreshedTarget.startTime).toEqual(oldStartTime);
+    expect(await Event.findById(blocker._id)).not.toBeNull();
+  });
+
+  it("is idempotent: a second refresh on the same base date changes nothing", async () => {
+    await seedPastDemoEvents();
+    const refreshBaseTime = Date.now();
+    const first = await runDemoEventsSeed({
+      isRefreshDates: true,
+      isApply: true,
+      mongoUri,
+      log: false,
+      baseTime: refreshBaseTime,
+    });
+    const beforeSecondRun = await Event.find({ title: /^\[Demo\] / }).sort({ _id: 1 }).lean();
+
+    const second = await runDemoEventsSeed({
+      isRefreshDates: true,
+      isApply: true,
+      mongoUri,
+      log: false,
+      baseTime: refreshBaseTime,
+    });
+    const afterSecondRun = await Event.find({ title: /^\[Demo\] / }).sort({ _id: 1 }).lean();
+
+    expect(first.updated).toBe(9);
+    expect(second).toMatchObject({ action: "refresh-dates", updated: 0, skipped: 9, applied: true });
+    expect(afterSecondRun.map((event) => [event.startTime, event.endTime, event.registrationDeadline, event.updatedAt]))
+      .toEqual(beforeSecondRun.map((event) => [event.startTime, event.endTime, event.registrationDeadline, event.updatedAt]));
   });
 
   it("handles --remove dry-run without deleting events", async () => {

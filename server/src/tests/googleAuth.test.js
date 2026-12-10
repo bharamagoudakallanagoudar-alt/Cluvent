@@ -355,11 +355,19 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
     expect(resAdminPortal.status).toBe(200);
     expect(resAdminPortal.body.data.user.role).toBe("admin");
 
+    jest.spyOn(OAuth2Client.prototype, "verifyIdToken").mockResolvedValue({
+      getPayload: () => ({
+        email: "unregistered.admin@bmsce.ac.in",
+        email_verified: true,
+        sub: "sub_unregistered_admin",
+        name: "Unregistered Admin",
+      }),
+    });
     const resUnknownAdmin = await request(app)
       .post("/api/auth/google")
-      .send({ idToken: "token-lead", expectedDoor: "admin" });
+      .send({ idToken: "token-unregistered-admin", expectedDoor: "admin" });
     expect(resUnknownAdmin.status).toBe(403);
-    expect(resUnknownAdmin.body.message).toMatch(/not registered for this login portal/i);
+    expect(resUnknownAdmin.body.message).toMatch(/Privileged accounts must already exist/i);
   });
 
   // --------------------------------------------------------------------------

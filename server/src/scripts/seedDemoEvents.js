@@ -6,6 +6,7 @@ import Venue from "../models/Venue.js";
 import User from "../models/User.js";
 import Registration from "../models/Registration.js";
 import Certificate from "../models/Certificate.js";
+import { findVenueConflicts } from "../services/venueConflict.js";
 
 /**
  * Demo events definition factory.
@@ -198,10 +199,15 @@ export function buildDemoEventDefinitions({ clubsMap, venuesMap, adminId, baseTi
 export async function runDemoEventsSeed({
   isApply = false,
   isRemove = false,
+  isRefreshDates = false,
   mongoUri = null,
   log = true,
   baseTime = Date.now(),
 } = {}) {
+  if (isRemove && isRefreshDates) {
+    throw new Error("Use either '--remove' or '--refresh-dates', not both.");
+  }
+
   if (process.env.NODE_ENV === "production") {
     throw new Error("Refusing to run demo events seed script in production environment!");
   }
@@ -319,6 +325,99 @@ export async function runDemoEventsSeed({
     baseTime,
   });
 
+  if (isRefreshDates) {
+    logger(`Refreshing dates for demo events (${isApply ? "APPLY" : "DRY-RUN"}).`);
+    const demoQuery = {
+      title: /^\[Demo\] /,
+      createdBy: adminUser._id,
+    };
+    const existingDemoEvents = await Event.find(demoQuery, null, { includeArchived: true }).sort({ title: 1 });
+    const definitionsByTitle = new Map(demoDefinitions.map((definition) => [definition.title, definition]));
+    let updatedCount = 0;
+    let skippedCount = 0;
+    let eligibleCount = 0;
+
+    logger(`Found ${existingDemoEvents.length} matching demo event(s).`);
+    for (const event of existingDemoEvents) {
+      const definition = definitionsByTitle.get(event.title);
+      if (!definition) {
+        skippedCount++;
+        logger(`  - Skipped "${event.title}": no current seed schedule definition exists.`);
+        continue;
+      }
+
+      logger(
+        `  - "${event.title}"` +
+          `\n     Start: ${event.startTime.toISOString()} -> ${definition.startTime.toISOString()}` +
+          `\n     End: ${event.endTime.toISOString()} -> ${definition.endTime.toISOString()}` +
+          `\n     Registration deadline: ${event.registrationDeadline?.toISOString() || "none"} -> ${definition.registrationDeadline.toISOString()}`
+      );
+
+      const datesAlreadyMatch =
+        event.startTime.getTime() === definition.startTime.getTime() &&
+        event.endTime.getTime() === definition.endTime.getTime() &&
+        event.registrationDeadline?.getTime() === definition.registrationDeadline.getTime();
+      if (datesAlreadyMatch) {
+        skippedCount++;
+        logger("     Skipped: dates already match the current seed schedule (no-op).");
+        continue;
+      }
+
+      const conflicts = await findVenueConflicts({
+        venueId: event.venueId,
+        startTime: definition.startTime,
+        endTime: definition.endTime,
+        excludeEventId: event._id,
+      });
+      if (conflicts.length > 0) {
+        skippedCount++;
+        const conflict = conflicts[0];
+        logger(
+          `     Skipped: venue clash with "${conflict.title}" ` +
+            `(${conflict.startTime.toISOString()} - ${conflict.endTime.toISOString()}).`
+        );
+        continue;
+      }
+
+      if (!isApply) {
+        eligibleCount++;
+        continue;
+      }
+
+      const updateResult = await Event.updateOne(
+        { ...demoQuery, _id: event._id },
+        {
+          $set: {
+            startTime: definition.startTime,
+            endTime: definition.endTime,
+            registrationDeadline: definition.registrationDeadline,
+          },
+        },
+        { runValidators: true, timestamps: false, includeArchived: true }
+      );
+
+      if (updateResult.modifiedCount === 1) {
+        updatedCount++;
+      } else {
+        skippedCount++;
+        logger("     Skipped: event no longer matched the refresh query.");
+      }
+    }
+
+    logger(
+      `\nSummary: updated ${updatedCount}, skipped ${skippedCount}` +
+        (!isApply ? `; ${eligibleCount} eligible (dry-run, no writes)` : ".")
+    );
+    if (shouldDisconnect) await mongoose.disconnect();
+    return {
+      action: "refresh-dates",
+      updated: updatedCount,
+      skipped: skippedCount,
+      eligible: eligibleCount,
+      applied: isApply,
+    };
+  }
+
   logger(`Generated ${demoDefinitions.length} demo event definition(s):`);
   demoDefinitions.forEach((d, idx) => {
     const isMultiDay = d.startTime.toDateString() !== d.endTime.toDateString();
@@ -364,8 +463,9 @@ if (process.argv[1]?.endsWith("seedDemoEvents.js")) {
 
   const isApply = process.argv.includes("--apply");
   const isRemove = process.argv.includes("--remove");
+  const isRefreshDates = process.argv.includes("--refresh-dates");
 
-  runDemoEventsSeed({ isApply, isRemove })
+  runDemoEventsSeed({ isApply, isRemove, isRefreshDates })
     .then(() => process.exit(0))
     .catch((err) => {
       console.error("\n[Seed Demo Events Error]:", err.message);

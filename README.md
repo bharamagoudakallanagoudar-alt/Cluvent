@@ -11,3 +11,5 @@ College event management platform for BMSCE.
 See `AGENTS.md` for rules, `API.md` for the shared API contract, `TASKS.md` for the build order and `TEAM_PLAN.md` for who builds what.
 
 For a concise overview of the system, database, architecture and workflows, see [`docs/PROJECT-SUMMARY.md`](docs/PROJECT-SUMMARY.md).
+
+Refresh only the dates of admin-created `[Demo] ` events with `cd server && npm run seed-demo-events -- --refresh-dates`; add `--apply` to write the date changes after reviewing the dry-run output.
