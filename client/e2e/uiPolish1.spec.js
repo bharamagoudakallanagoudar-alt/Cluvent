@@ -29,7 +29,7 @@ test.describe("UI-POLISH-1 Landing Page Redesign", () => {
     await expect(reducedPage.getByTestId("stat-tile-clubs")).toContainText("14");
     await expect(reducedPage.getByTestId("stat-tile-registrations")).toContainText("320");
     await expect(reducedPage.getByTestId("stat-tile-certificatesIssued")).toContainText("198");
-    await expect(reducedPage.getByText("Sample preview")).toBeVisible();
+    await expect(reducedPage.getByText(/Campus spotlight.*Sample/)).toBeVisible();
     await expect(reducedPage.getByRole("heading", { name: "Built to be fair under load" })).toBeVisible();
     await expect(reducedPage.getByText("Venue overlap check")).toBeVisible();
     await expect(reducedPage.getByText("One registration & atomic seats")).toBeVisible();

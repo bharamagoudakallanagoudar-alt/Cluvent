@@ -527,7 +527,7 @@ export async function installApiMocks(page, options = {}) {
               success: false,
               code: "ACTIVE_REGISTRATION_LIMIT",
               message:
-                "You already have 5 active upcoming registrations. Cancel one or wait for an event to end before registering again.",
+                "You already have 10 active upcoming registrations. Cancel one or wait for an event to end before registering again.",
             },
             409
           );

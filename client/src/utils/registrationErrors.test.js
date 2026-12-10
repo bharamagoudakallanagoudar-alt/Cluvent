@@ -13,7 +13,7 @@ describe("registrationErrors utility", () => {
         success: false,
         code: "ACTIVE_REGISTRATION_LIMIT",
         message:
-          "You already have 5 active upcoming registrations. Cancel one or wait for an event to end before registering again.",
+          "You already have 10 active upcoming registrations. Cancel one or wait for an event to end before registering again.",
       },
     };
 
@@ -25,7 +25,7 @@ describe("registrationErrors utility", () => {
     assert.equal(res.isRateLimited, false);
     assert.equal(
       res.message,
-      "You already have 5 active upcoming registrations. Cancel one or wait for an event to end before registering again."
+      "You already have 10 active upcoming registrations. Cancel one or wait for an event to end before registering again."
     );
   });
 

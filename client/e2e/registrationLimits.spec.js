@@ -74,7 +74,7 @@ test.describe("SEC-2b: Registration Limits and Cancellation Flows", () => {
     await registerBtn.click();
 
     // Verify limit message is shown
-    const alertBox = dialog.getByText(/You already have 5 active upcoming registrations/i);
+    const alertBox = dialog.getByText(/You already have 10 active upcoming registrations/i);
     await expect(alertBox).toBeVisible();
 
     // Verify link to My Registrations is displayed
@@ -375,7 +375,7 @@ test.describe("SEC-2b: Registration Limits and Cancellation Flows", () => {
 
           const registerBtn = dialog.getByRole("button", { name: "Register as Participant" });
           await registerBtn.click();
-          await expect(dialog.getByText(/You already have 5 active upcoming registrations/i)).toBeVisible();
+          await expect(dialog.getByText(/You already have 10 active upcoming registrations/i)).toBeVisible();
 
           await page.screenshot({
             path: `${SCREENSHOT_DIR}/sec2b_limit_reached_${vp.label}_${theme}.png`,
