@@ -291,53 +291,22 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Right Side: Floating Stack of Sample Glass Cards */}
+            {/* Right Side: Straight, aligned campus activity preview */}
             <div className="home-hero-visual lg:col-span-5 relative mt-8 lg:mt-0 select-none">
-              <div className="relative w-full max-w-md mx-auto h-[340px] sm:h-[350px]">
-                
-                {/* Sample Card 3 (Bottom Layer: Verifiable Certificate) */}
-                <div className="home-hero-float home-hero-float-slow absolute inset-x-0 bottom-0 glass-panel rounded-2xl p-4 border border-line shadow-md transform translate-x-2 sm:translate-x-3 rotate-1 sm:rotate-2 opacity-95 hover:opacity-100 hover:rotate-0 transition-all duration-300 z-10">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-accent bg-accent/10 px-2 py-0.5 rounded-full">
-                      Sample Credential
-                    </span>
-                    <span className="text-[10px] text-muted tabular-nums">ID: 8f4a2b9c...</span>
+              <div className="home-hero-dashboard w-full max-w-md mx-auto">
+                <div className="home-hero-dashboard-header">
+                  <div>
+                    <div className="home-hero-dashboard-eyebrow">STUDENT DASHBOARD</div>
+                    <div className="text-sm font-semibold text-ink mt-1">Your campus activity</div>
                   </div>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
-                      <Award className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-small text-ink truncate">Certificate of Participation</div>
-                      <div className="text-[11px] text-muted">BMSCE • 40 Activity Points</div>
-                    </div>
-                  </div>
+                  <span className="home-hero-dashboard-status">
+                    <span className="home-hero-live-dot" aria-hidden="true" />
+                    Sample view
+                  </span>
                 </div>
 
-                {/* Sample Card 2 (Middle Layer: QR Door Pass) */}
-                <div className="home-hero-float home-hero-float-mid absolute inset-x-0 top-[10rem] glass-panel rounded-2xl p-4 border border-line shadow-xl transform -translate-x-2 sm:-translate-x-3 -rotate-1 sm:-rotate-2 hover:rotate-0 transition-all duration-300 bg-card/95 z-20">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                      Sample Ticket
-                    </span>
-                    <span className="text-[10px] text-muted flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                      <span>Ready to scan</span>
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center p-2 shrink-0 shadow-inner">
-                      <QrCode className="w-7 h-7 text-white" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-small text-ink truncate">Hack Night 2026</div>
-                      <div className="text-[11px] text-muted tabular-nums">Seat 42 • Door Check-in</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Featured event poster: a stronger visual anchor than a third plain preview card */}
-                <div className="home-hero-float home-hero-float-fast home-hero-featured-card absolute inset-x-0 top-0 rounded-2xl p-4 sm:p-5 shadow-2xl z-30">
+                {/* Featured event card */}
+                <div className="home-hero-featured-card home-hero-preview-item rounded-2xl p-4 sm:p-5">
                   <div className="home-hero-poster-glow" aria-hidden="true" />
                   <div className="relative z-10">
                     <div className="flex items-center justify-between gap-2 mb-4">
@@ -367,6 +336,30 @@ export default function Home() {
                   </div>
                 </div>
 
+                <div className="home-hero-detail-grid">
+                  <div className="home-hero-detail-card home-hero-preview-item">
+                    <div className="home-hero-detail-icon home-hero-ticket-icon">
+                      <QrCode className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="home-hero-detail-label">DOOR CHECK-IN</div>
+                      <div className="home-hero-detail-title">QR ticket</div>
+                      <div className="home-hero-detail-copy">Seat 42 · Ready to scan</div>
+                    </div>
+                    <CheckCircle2 className="home-hero-detail-check" aria-hidden="true" />
+                  </div>
+
+                  <div className="home-hero-detail-card home-hero-preview-item">
+                    <div className="home-hero-detail-icon home-hero-award-icon">
+                      <Award className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="home-hero-detail-label">YOUR ACHIEVEMENT</div>
+                      <div className="home-hero-detail-title">Certificate</div>
+                      <div className="home-hero-detail-copy">+40 activity points</div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
