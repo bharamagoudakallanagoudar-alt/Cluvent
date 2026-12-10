@@ -1,5 +1,5 @@
-import "dotenv/config";
 import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server";
 import {
   User,
   Club,
@@ -14,61 +14,25 @@ import {
 } from "../models/index.js";
 
 describe("T1 Models and Indexes Suite", () => {
-  let isDbConnected = false;
-  let testUri = null;
+  let mongoServer;
 
   beforeAll(async () => {
-    const mainUri = process.env.MONGO_URI;
-    if (!mainUri) {
-      return;
-    }
+    mongoServer = await MongoMemoryServer.create();
+    await mongoose.connect(`${mongoServer.getUri()}cluvent_models_test`);
 
-    // Strictly ensure test database name
-    if (process.env.TEST_MONGO_URI) {
-      testUri = process.env.TEST_MONGO_URI;
-    } else if (mainUri.includes("/cluvent")) {
-      testUri = mainUri.replace(/\/cluvent(\?|$)/, "/cluvent_test$1");
-    } else {
-      testUri = mainUri.replace(/\/?(\?|$)/, "/cluvent_test$1");
-    }
-
-    try {
-      await mongoose.connect(testUri, { serverSelectionTimeoutMS: 5000 });
-      const dbName = mongoose.connection.name;
-
-      // Safety guard: NEVER run on production or main DB
-      if (dbName === "cluvent" || !dbName.includes("test")) {
-        await mongoose.disconnect();
-        throw new Error(`CRITICAL TEST ABORT: Connected to '${dbName}'. Tests must only target cluvent_test!`);
-      }
-
-      isDbConnected = true;
-
-      // Ensure indexes for tested models are created in test DB
-      await Promise.all([
-        Event.init(),
-        Registration.init(),
-        Certificate.init(),
-        PointsLedger.init(),
-        LoginLog.init(),
-        AuditLog.init(),
-      ]);
-    } catch (err) {
-      console.warn(
-        "\n⚠️ Note: MongoDB connection skipped for live queries (Atlas IP whitelist / offline):",
-        err.message
-      );
-    }
-  }, 30000);
+    await Promise.all([
+      Event.init(),
+      Registration.init(),
+      Certificate.init(),
+      PointsLedger.init(),
+      LoginLog.init(),
+      AuditLog.init(),
+    ]);
+  }, 60000);
 
   afterAll(async () => {
-    if (isDbConnected && mongoose.connection.readyState === 1) {
-      const dbName = mongoose.connection.name;
-      if (dbName.includes("test") && dbName !== "cluvent") {
-        await mongoose.connection.dropDatabase();
-      }
-      await mongoose.disconnect();
-    }
+    await mongoose.disconnect();
+    await mongoServer?.stop();
   });
 
   describe("1. Schema & Model Loading", () => {
@@ -240,13 +204,8 @@ describe("T1 Models and Indexes Suite", () => {
     });
   });
 
-  describe("5. Live Database Integration (cluvent_test)", () => {
+  describe("5. In-Memory Database Integration", () => {
     it("should hide archived events by default in find queries", async () => {
-      if (!isDbConnected) {
-        console.warn("Skipping live query test: Database not connected.");
-        return;
-      }
-
       const dummyClubId = new mongoose.Types.ObjectId();
       const dummyVenueId = new mongoose.Types.ObjectId();
       const dummyUserId = new mongoose.Types.ObjectId();
@@ -300,11 +259,6 @@ describe("T1 Models and Indexes Suite", () => {
     }, 15000);
 
     it("should allow saving two registrations with undefined qrToken", async () => {
-      if (!isDbConnected) {
-        console.warn("Skipping live query test: Database not connected.");
-        return;
-      }
-
       const eventId1 = new mongoose.Types.ObjectId();
       const eventId2 = new mongoose.Types.ObjectId();
       const userId1 = new mongoose.Types.ObjectId();
@@ -322,11 +276,6 @@ describe("T1 Models and Indexes Suite", () => {
     });
 
     it("should reject duplicate qrToken when qrToken string is identical", async () => {
-      if (!isDbConnected) {
-        console.warn("Skipping live query test: Database not connected.");
-        return;
-      }
-
       const eventId = new mongoose.Types.ObjectId();
       const user1 = new mongoose.Types.ObjectId();
       const user2 = new mongoose.Types.ObjectId();
@@ -352,11 +301,6 @@ describe("T1 Models and Indexes Suite", () => {
     });
 
     it("should reject duplicate registration for the same event and user", async () => {
-      if (!isDbConnected) {
-        console.warn("Skipping live query test: Database not connected.");
-        return;
-      }
-
       const eventId = new mongoose.Types.ObjectId();
       const userId = new mongoose.Types.ObjectId();
 
@@ -375,12 +319,7 @@ describe("T1 Models and Indexes Suite", () => {
       await Registration.deleteMany({ eventId, userId });
     });
 
-    it("should have verified TTL index on loggedInAt in live database", async () => {
-      if (!isDbConnected) {
-        console.warn("Skipping live query test: Database not connected.");
-        return;
-      }
-
+    it("should have a verified TTL index on loggedInAt in the in-memory database", async () => {
       const indexes = await LoginLog.collection.indexes();
       const ttlIndex = indexes.find(
         (idx) => idx.key && idx.key.loggedInAt === 1 && idx.expireAfterSeconds !== undefined
