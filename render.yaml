@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: cluvent-demo-api-2026
+    runtime: node
+    plan: free
+    branch: dev
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ALLOWED_EMAIL_DOMAIN
+        value: bmsce.ac.in
+      - key: ALLOW_PASSWORD_SIGNUP
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        value: https://cluvent-demo-site-2026.onrender.com
+      - key: CLIENT_URL
+        value: https://cluvent-demo-site-2026.onrender.com
+
+  - type: web
+    name: cluvent-demo-site-2026
+    runtime: static
+    branch: dev
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://cluvent-demo-api-2026.onrender.com
+      - key: VITE_SHOW_SAMPLE_FALLBACK
+        value: "true"
+      - key: VITE_ALLOWED_EMAIL_DOMAIN
+        value: bmsce.ac.in
+    routes:
+      - type: rewrite
+        source: "/*"
+        destination: /index.html
