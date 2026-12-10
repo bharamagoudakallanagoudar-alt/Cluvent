@@ -536,7 +536,10 @@ export const googleLogin = async (req, res, next) => {
       });
     }
 
-    const { idToken } = req.body;
+    const { idToken, expectedDoor = "student" } = req.body;
+    if (!["student", "club_lead", "admin"].includes(expectedDoor)) {
+      return res.status(400).json({ success: false, message: "Invalid login portal" });
+    }
     if (!idToken || typeof idToken !== "string") {
       return res.status(400).json({
         success: false,
@@ -619,11 +622,14 @@ export const googleLogin = async (req, res, next) => {
     let user = await User.findOne({ email });
 
     if (user) {
-      // Disallow club leads and admins from using Google Sign-In
-      if (user.role === "club_lead" || user.role === "admin") {
+      // The requested portal must match the pre-existing account role. Never trust
+      // the client to elevate a student or create privileged accounts.
+      const roleMatchesPortal =
+        user.role === expectedDoor || (expectedDoor === "student" && user.role === "proctor");
+      if (!roleMatchesPortal) {
         return res.status(403).json({
           success: false,
-          message: "This portal is for students only. Please use your official password login.",
+          message: "This Google account is not registered for this login portal.",
         });
       }
 
@@ -670,7 +676,7 @@ export const googleLogin = async (req, res, next) => {
           },
         });
       }
-    } else {
+    } else if (expectedDoor === "student") {
       // Create new active student without password
       user = await User.create({
         name: payload.name ? payload.name.trim() : localPart,
@@ -679,6 +685,11 @@ export const googleLogin = async (req, res, next) => {
         accountStatus: "active",
         googleSub,
         passwordHash: null,
+      });
+    } else {
+      return res.status(403).json({
+        success: false,
+        message: "Privileged accounts must already exist. Use the approved college account for this portal.",
       });
     }
 

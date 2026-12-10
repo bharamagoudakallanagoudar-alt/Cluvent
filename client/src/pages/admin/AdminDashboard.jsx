@@ -502,6 +502,12 @@ export default function AdminDashboard() {
             <ShieldCheck className="w-4 h-4 text-accent" aria-hidden="true" />
             <span>Manage Proctors</span>
           </Link>
+          <Link
+            to="/admin/catalog"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-line bg-raised text-ink text-xs font-bold hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <span>Venues &amp; Categories</span>
+          </Link>
         </div>
       </div>
 

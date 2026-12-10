@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton.jsx";
 import { AlertCircle, Lock, Mail, ArrowRight, Loader2, Award } from "lucide-react";
 
 export default function ClubLogin() {
@@ -12,6 +13,8 @@ export default function ClubLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  const handleGoogleSuccess = () => navigate("/club");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -67,6 +70,11 @@ export default function ClubLogin() {
             <div className="leading-relaxed">{error}</div>
           </div>
         )}
+
+        <div className="mb-5">
+          <GoogleSignInButton expectedDoor="club_lead" onSuccess={handleGoogleSuccess} />
+          {import.meta.env.VITE_GOOGLE_CLIENT_ID && <p className="mt-3 text-center text-[10px] text-muted">Use the Google account already approved for your club lead profile.</p>}
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

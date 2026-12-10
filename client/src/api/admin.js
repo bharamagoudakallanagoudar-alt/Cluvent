@@ -53,5 +53,12 @@ export function suspendClubLead(leadId) {
 }
 
 export function getAdminVenues({ signal } = {}) {
-  return api.get("/venues?active=true", { signal });
+  return api.get("/venues", { signal });
 }
+
+export function createAdminVenue(payload) { return api.post("/venues", payload); }
+export function updateAdminVenue(id, payload) { return api.put(`/venues/${encodeURIComponent(id)}`, payload); }
+export function deactivateAdminVenue(id) { return api.delete(`/venues/${encodeURIComponent(id)}`); }
+export function getAdminActivityCategories({ signal } = {}) { return api.get("/admin/activity-categories", { signal }); }
+export function createAdminActivityCategory(payload) { return api.post("/admin/activity-categories", payload); }
+export function updateAdminActivityCategory(id, payload) { return api.put(`/admin/activity-categories/${encodeURIComponent(id)}`, payload); }

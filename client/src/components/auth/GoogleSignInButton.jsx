@@ -10,7 +10,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
  * Restricted to @bmsce.ac.in college domain.
  * If VITE_GOOGLE_CLIENT_ID is not configured, silently renders null (no broken UI).
  */
-export default function GoogleSignInButton({ onSuccess, onError, disabled = false }) {
+export default function GoogleSignInButton({ onSuccess, onError, disabled = false, expectedDoor = "student" }) {
   const { loginWithGoogle } = useAuth();
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -69,7 +69,7 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled = fals
           setError(null);
 
           try {
-            const user = await loginWithGoogle(response.credential);
+            const user = await loginWithGoogle(response.credential, expectedDoor);
             if (onSuccess) {
               onSuccess(user);
             }
@@ -100,7 +100,7 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled = fals
     } catch (initErr) {
       console.error("Google Sign-In initialization error:", initErr);
     }
-  }, [clientId, scriptLoaded, isDark, allowedDomain, loginWithGoogle, onSuccess, onError]);
+  }, [clientId, scriptLoaded, isDark, allowedDomain, loginWithGoogle, onSuccess, onError, expectedDoor]);
 
   // If Client ID is not configured, do not render anything
   if (!clientId) {

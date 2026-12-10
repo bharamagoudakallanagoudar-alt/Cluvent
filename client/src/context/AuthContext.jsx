@@ -269,8 +269,8 @@ export function AuthProvider({ children }) {
   /**
    * Google Sign-In with ID token (supports student and proctor via /login).
    */
-  const loginWithGoogle = async (idToken) => {
-    const res = await api.post("/auth/google", { idToken }, { skipAuth: true });
+  const loginWithGoogle = async (idToken, expectedDoor = "student") => {
+    const res = await api.post("/auth/google", { idToken, expectedDoor }, { skipAuth: true });
 
     if (!res.success || !res.data?.token || !res.data?.user) {
       throw new Error(res.message || "Google sign-in failed");

@@ -24,18 +24,37 @@ import ClubEventDetail from "./pages/club/ClubEventDetail.jsx";
 import ClubDoorScan from "./pages/club/ClubDoorScan.jsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import AdminProctors from "./pages/admin/AdminProctors.jsx";
+import AdminCatalog from "./pages/admin/AdminCatalog.jsx";
 import ProctorDashboard from "./pages/proctor/ProctorDashboard.jsx";
 import ProctorStudentDetail from "./pages/proctor/ProctorStudentDetail.jsx";
 
 // Route Guard
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
+import { Activity, CalendarDays, ShieldCheck, Sparkles } from "lucide-react";
 
 function RouteStage({ children }) {
   const { pathname } = useLocation();
+  const isAuthPage = /^\/(login|signup|club\/login|club\/signup|admin\/login|forgot-password|reset-password|complete-profile)/.test(pathname);
   return (
-    <div key={pathname} className="cv-route-enter">
-      {children}
+    <div key={pathname} className={`cv-route-enter ${isAuthPage ? "mx-auto w-full max-w-7xl px-4 lg:grid lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-8 lg:px-8" : ""}`}>
+      {isAuthPage && (
+        <aside className="relative hidden min-h-[560px] overflow-hidden rounded-[2rem] border border-blue-200/70 bg-gradient-to-br from-[#12234f] via-[#1d3f96] to-[#2d5bff] p-10 text-white shadow-xl lg:flex lg:flex-col lg:justify-between">
+          <div aria-hidden="true" className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-2xl" />
+          <div className="relative">
+            <div className="mb-12 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-blue-50"><Sparkles className="h-4 w-4" />BMSCE campus events</div>
+            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-blue-200">Find your next campus moment</p>
+            <h2 className="max-w-lg text-4xl font-bold leading-tight">One place to discover, join and celebrate.</h2>
+            <p className="mt-5 max-w-md text-sm leading-6 text-blue-100">Explore club events, keep your entry ticket ready and build a record of what you learn and contribute.</p>
+          </div>
+          <div className="relative grid gap-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur"><CalendarDays className="h-5 w-5 text-blue-200" /><div><p className="text-sm font-bold">Events across campus</p><p className="mt-0.5 text-xs text-blue-100">Browse schedules and available seats.</p></div></div>
+            <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur"><Activity className="h-5 w-5 text-blue-200" /><div><p className="text-sm font-bold">Your participation, together</p><p className="mt-0.5 text-xs text-blue-100">Keep registrations, points and certificates in view.</p></div></div>
+            <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur"><ShieldCheck className="h-5 w-5 text-blue-200" /><div><p className="text-sm font-bold">Role-based access</p><p className="mt-0.5 text-xs text-blue-100">Separate spaces for students, club leads and admins.</p></div></div>
+          </div>
+        </aside>
+      )}
+      <div className={isAuthPage ? "min-w-0" : ""}>{children}</div>
     </div>
   );
 }
@@ -172,6 +191,14 @@ export default function App() {
                       <ErrorBoundary>
                         <AdminProctors />
                       </ErrorBoundary>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/catalog"
+                  element={
+                    <ProtectedRoute allowedRoles={["admin"]}>
+                      <ErrorBoundary><AdminCatalog /></ErrorBoundary>
                     </ProtectedRoute>
                   }
                 />

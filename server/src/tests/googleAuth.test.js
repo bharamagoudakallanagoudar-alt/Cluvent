@@ -301,7 +301,7 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
   });
 
   // --------------------------------------------------------------------------
-  // 8. Rejection of club_lead and admin emails
+  // 8. Role-safe Google portal matching
   // --------------------------------------------------------------------------
   it("rejects club_lead and admin accounts from using student Google Sign-In with 403", async () => {
     const passwordHash = await bcrypt.hash("leadpass123", 10);
@@ -324,7 +324,42 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
 
     const resLead = await request(app).post("/api/auth/google").send({ idToken: "token-lead" });
     expect(resLead.status).toBe(403);
-    expect(resLead.body.message).toMatch(/portal is for students only/i);
+    expect(resLead.body.message).toMatch(/not registered for this login portal/i);
+
+    const resLeadPortal = await request(app)
+      .post("/api/auth/google")
+      .send({ idToken: "token-lead", expectedDoor: "club_lead" });
+    expect(resLeadPortal.status).toBe(200);
+    expect(resLeadPortal.body.data.user.role).toBe("club_lead");
+
+    const adminGoogleSub = "sub_existing_admin";
+    await User.create({
+      name: "Existing Admin",
+      email: "admin.existing@bmsce.ac.in",
+      passwordHash: null,
+      googleSub: adminGoogleSub,
+      role: "admin",
+      accountStatus: "active",
+    });
+    jest.spyOn(OAuth2Client.prototype, "verifyIdToken").mockResolvedValue({
+      getPayload: () => ({
+        email: "admin.existing@bmsce.ac.in",
+        email_verified: true,
+        sub: adminGoogleSub,
+        name: "Existing Admin",
+      }),
+    });
+    const resAdminPortal = await request(app)
+      .post("/api/auth/google")
+      .send({ idToken: "token-admin", expectedDoor: "admin" });
+    expect(resAdminPortal.status).toBe(200);
+    expect(resAdminPortal.body.data.user.role).toBe("admin");
+
+    const resUnknownAdmin = await request(app)
+      .post("/api/auth/google")
+      .send({ idToken: "token-lead", expectedDoor: "admin" });
+    expect(resUnknownAdmin.status).toBe(403);
+    expect(resUnknownAdmin.body.message).toMatch(/not registered for this login portal/i);
   });
 
   // --------------------------------------------------------------------------
