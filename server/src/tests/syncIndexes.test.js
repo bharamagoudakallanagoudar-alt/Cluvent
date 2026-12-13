@@ -97,10 +97,11 @@ describe("syncIndexes Script Scope & Behavior", () => {
 
     // Verify T15 specific indexes are live in the database
     const pointsLedgerIndexes = await PointsLedger.collection.indexes();
-    const hasUniqueUserEvent = pointsLedgerIndexes.some(
-      (idx) => idx.key?.userId === 1 && idx.key?.eventId === 1 && idx.unique === true
+    const hasUniqueUserEventSource = pointsLedgerIndexes.some(
+      (idx) => idx.key?.userId === 1 && idx.key?.eventId === 1 &&
+        idx.key?.sourceType === 1 && idx.unique === true
     );
-    expect(hasUniqueUserEvent).toBe(true);
+    expect(hasUniqueUserEventSource).toBe(true);
 
     const activityCategoryIndexes = await ActivityCategory.collection.indexes();
     const hasUniqueCategoryCode = activityCategoryIndexes.some(

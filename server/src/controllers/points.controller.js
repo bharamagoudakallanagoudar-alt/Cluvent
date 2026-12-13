@@ -7,6 +7,7 @@ import User from "../models/User.js";
 import AuditLog from "../models/AuditLog.js";
 import {
   creditPointsAtomically,
+  summarizePointsBySource,
   adjustPointsAtomically,
   revokePointsAtomically,
   getCurrentAcademicYearRange,
@@ -692,6 +693,7 @@ export async function getMyPoints(req, res, next) {
     const pointsPendingVerification = activeLedger
       .filter((row) => !row.verification || row.verification?.status === "pending")
       .reduce((sum, r) => sum + r.points, 0);
+    const sourceTallies = summarizePointsBySource(activeLedger);
 
     const sanitizedLedger = ledger.map((row) => {
       const { verification, ...rest } = row;
@@ -713,6 +715,7 @@ export async function getMyPoints(req, res, next) {
         pointsTotal: user.pointsTotal || 0,
         pointsVerified,
         pointsPendingVerification,
+        sourceTallies,
         profileVerification: user.profileVerification || {
           status: "unverified",
           verifiedBy: null,

@@ -19,6 +19,22 @@ const pointsLedgerSchema = new mongoose.Schema(
       ref: "Registration",
       default: null,
     },
+    sourceType: {
+      type: String,
+      enum: ["attendee", "volunteer"],
+      default: "attendee",
+      required: true,
+    },
+    volunteerApplicationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "VolunteerApplication",
+      default: null,
+    },
+    hoursWorkedSnapshot: {
+      type: Number,
+      min: [0, "Hours worked cannot be negative"],
+      default: null,
+    },
     role: {
       type: String,
       required: [true, "Role is required"],
@@ -106,8 +122,8 @@ const pointsLedgerSchema = new mongoose.Schema(
   }
 );
 
-// Unique index so a student cannot get points twice for the same event (Item 7)
-pointsLedgerSchema.index({ userId: 1, eventId: 1 }, { unique: true });
+// One attendee and one volunteer ledger entry can exist per student/event.
+pointsLedgerSchema.index({ userId: 1, eventId: 1, sourceType: 1 }, { unique: true });
 pointsLedgerSchema.index({ userId: 1, "verification.status": 1, status: 1 });
 
 const PointsLedger = mongoose.models.PointsLedger || mongoose.model("PointsLedger", pointsLedgerSchema);

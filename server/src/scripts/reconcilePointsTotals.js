@@ -70,6 +70,16 @@ export async function runReconcilePointsTotals(options = {}) {
             points: "$points",
           },
         },
+        attendeePoints: {
+          $sum: {
+            $cond: [{ $eq: [{ $ifNull: ["$sourceType", "attendee"] }, "attendee"] }, "$points", 0],
+          },
+        },
+        volunteerPoints: {
+          $sum: {
+            $cond: [{ $eq: ["$sourceType", "volunteer"] }, "$points", 0],
+          },
+        },
       },
     },
   ]);
@@ -85,6 +95,10 @@ export async function runReconcilePointsTotals(options = {}) {
       collegePoints: entry.collegePoints,
       ngoPoints: entry.ngoPoints,
       categoryTotals,
+      sourceTotals: {
+        attendee: entry.attendeePoints,
+        volunteer: entry.volunteerPoints,
+      },
     });
   }
 
@@ -99,6 +113,7 @@ export async function runReconcilePointsTotals(options = {}) {
       collegePoints: 0,
       ngoPoints: 0,
       categoryTotals: {},
+      sourceTotals: { attendee: 0, volunteer: 0 },
     };
 
     const currentTotal = student.pointsTotal || 0;
@@ -137,6 +152,7 @@ export async function runReconcilePointsTotals(options = {}) {
           college: ledgerData.collegePoints,
           ngo: ledgerData.ngoPoints,
           byCategory: ledgerData.categoryTotals,
+          sourceTotals: ledgerData.sourceTotals,
         },
       });
     }
@@ -151,6 +167,7 @@ export async function runReconcilePointsTotals(options = {}) {
       logger(`    Total: Current=${d.current.total} | Expected=${d.expected.total}`);
       logger(`    College: Current=${d.current.college} | Expected=${d.expected.college}`);
       logger(`    NGO: Current=${d.current.ngo} | Expected=${d.expected.ngo}`);
+      logger(`    Sources: Attendee=${d.expected.sourceTotals.attendee} | Volunteer=${d.expected.sourceTotals.volunteer}`);
     });
   }
 

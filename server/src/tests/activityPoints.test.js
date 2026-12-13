@@ -13,7 +13,7 @@ import Registration from "../models/Registration.js";
 import PointsLedger from "../models/PointsLedger.js";
 import ActivityCategory from "../models/ActivityCategory.js";
 import AuditLog from "../models/AuditLog.js";
-import { creditPointsAtomically } from "../services/points.service.js";
+import { creditPointsAtomically, summarizePointsBySource } from "../services/points.service.js";
 import { seedActivityCategories } from "../scripts/seedActivityCategories.js";
 import { backfillUserPointFields } from "../scripts/backfillUserPointFields.js";
 import { reconcilePointsTotals } from "../scripts/reconcilePointsTotals.js";
@@ -1087,6 +1087,65 @@ describe("T15 Activity Points Decoupling & Atomic Caps Test Suite", () => {
       expect(res.status).toBe(200);
       expect(res.body.data.degreeTarget).toBe(75);
       expect(res.body.data.isLateralEntry).toBe(true);
+    });
+
+    it("allows attendee and volunteer ledgers for one event and summarizes each source", async () => {
+      const eventId = new mongoose.Types.ObjectId();
+      const common = {
+        userId: student1._id,
+        eventId,
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
+        categoryGroup: "college_events",
+        categoryMaxPoints: 20,
+        nominalPoints: 10,
+      };
+
+      const attendee = await creditPointsAtomically(common);
+      const volunteer = await creditPointsAtomically({
+        ...common,
+        sourceType: "volunteer",
+        volunteerApplicationId: new mongoose.Types.ObjectId(),
+        hoursWorkedSnapshot: 2.5,
+      });
+      await PointsLedger.updateOne(
+        { _id: attendee.ledgerEntry._id },
+        { $set: { "verification.status": "verified" } }
+      );
+
+      const res = await request(app)
+        .get("/api/me/points")
+        .set("Authorization", `Bearer ${student1Token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.pointsTotal).toBe(20);
+      expect(res.body.data.sourceTallies).toEqual({
+        attendee: { total: 10, verified: 10, pending: 0 },
+        volunteer: { total: 10, verified: 0, pending: 10 },
+      });
+      expect(volunteer.ledgerEntry.sourceType).toBe("volunteer");
+      expect(volunteer.ledgerEntry.hoursWorkedSnapshot).toBe(2.5);
+      expect(await PointsLedger.countDocuments({ userId: student1._id, eventId })).toBe(2);
+
+      const repeatedVolunteer = await creditPointsAtomically({
+        ...common,
+        sourceType: "volunteer",
+        volunteerApplicationId: new mongoose.Types.ObjectId(),
+        hoursWorkedSnapshot: 2.5,
+      });
+      expect(repeatedVolunteer.isDuplicate).toBe(true);
+      expect(await PointsLedger.countDocuments({ userId: student1._id, eventId })).toBe(2);
+    });
+
+    it("source summary treats old rows without a source as attendee points", () => {
+      expect(summarizePointsBySource([
+        { status: "credited", points: 4, verification: { status: "pending" } },
+        { status: "adjusted", points: 3, sourceType: "volunteer", verification: { status: "verified" } },
+        { status: "revoked", points: 9, sourceType: "volunteer", verification: { status: "verified" } },
+      ])).toEqual({
+        attendee: { total: 4, verified: 0, pending: 4 },
+        volunteer: { total: 3, verified: 3, pending: 0 },
+      });
     });
   });
 

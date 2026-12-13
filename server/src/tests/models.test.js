@@ -51,6 +51,13 @@ describe("T1 Models and Indexes Suite", () => {
   });
 
   describe("2. Schema Index Definitions (Mongoose Schemas)", () => {
+    it("PointsLedger uniquely identifies a row by user, event, and source", () => {
+      const indexes = PointsLedger.schema.indexes();
+      expect(indexes.some(([fields, options]) =>
+        fields.userId === 1 && fields.eventId === 1 && fields.sourceType === 1 && options.unique === true
+      )).toBe(true);
+    });
+
     it("Event should define { venueId, startTime, endTime } and { venueId, status, startTime, endTime } indexes", () => {
       const indexes = Event.schema.indexes();
       const hasConflictIndex1 = indexes.some(

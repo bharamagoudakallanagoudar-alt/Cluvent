@@ -46,6 +46,9 @@ export async function creditPointsAtomically({
   userId,
   eventId,
   registrationId = null,
+  sourceType = "attendee",
+  volunteerApplicationId = null,
+  hoursWorkedSnapshot = null,
   role,
   categoryCode,
   categoryGroup,
@@ -62,6 +65,9 @@ export async function creditPointsAtomically({
       userId,
       eventId,
       registrationId,
+      sourceType,
+      volunteerApplicationId,
+      hoursWorkedSnapshot,
       role,
       categoryCode,
       categoryGroup,
@@ -71,9 +77,9 @@ export async function creditPointsAtomically({
       creditedBy: actorId,
     });
   } catch (err) {
-    // E11000 Duplicate key on { userId: 1, eventId: 1 }
+    // E11000 Duplicate key on { userId: 1, eventId: 1, sourceType: 1 }
     if (err.code === 11000) {
-      const existingRow = await PointsLedger.findOne({ userId, eventId });
+      const existingRow = await PointsLedger.findOne({ userId, eventId, sourceType });
       if (!existingRow) {
         throw err;
       }
@@ -240,6 +246,28 @@ export async function creditPointsAtomically({
     await PointsLedger.deleteOne({ _id: pendingRow._id });
   }
   throw new Error("Unable to credit points due to concurrent cap contention; please retry.");
+}
+
+/** Summarizes active points by source without changing the published total semantics. */
+export function summarizePointsBySource(ledgerRows = []) {
+  const summary = {
+    attendee: { total: 0, verified: 0, pending: 0 },
+    volunteer: { total: 0, verified: 0, pending: 0 },
+  };
+
+  for (const row of ledgerRows) {
+    if (!["credited", "adjusted"].includes(row.status)) continue;
+    const source = row.sourceType === "volunteer" ? "volunteer" : "attendee";
+    const points = Number(row.points) || 0;
+    summary[source].total += points;
+    if (row.verification?.status === "verified") {
+      summary[source].verified += points;
+    } else {
+      summary[source].pending += points;
+    }
+  }
+
+  return summary;
 }
 
 /**

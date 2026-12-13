@@ -15,7 +15,7 @@ import ProctorAssignment from "../models/ProctorAssignment.js";
  * 1. Registration (partial unique on active statuses, partial unique on qrToken)
  * 2. Venue (case-insensitive unique index on name)
  * 3. Certificate (unique verificationId, unique registrationId)
- * 4. PointsLedger (unique compound index on userId + eventId, status index)
+ * 4. PointsLedger (unique compound index on userId + eventId + sourceType, status index)
  * 5. ActivityCategory (unique categoryCode, compound group + active index)
  * 6. Event (venue conflict compound indexes, pointsStatus index from T15)
  *
@@ -70,6 +70,27 @@ export async function syncAllIndexes(options = {}) {
 
     if (isApply) {
       logger(`  Applying index synchronization...`);
+      if (model === PointsLedger) {
+        const desiredName = "userId_1_eventId_1_sourceType_1";
+        const indexes = await PointsLedger.collection.indexes();
+        const hasDesiredIndex = indexes.some((index) => index.name === desiredName);
+        if (!hasDesiredIndex) {
+          logger("  Creating source-aware unique index before removing the legacy index...");
+          await PointsLedger.collection.createIndex(
+            { userId: 1, eventId: 1, sourceType: 1 },
+            { unique: true, name: desiredName }
+          );
+        }
+
+        const legacyIndex = indexes.find(
+          (index) => index.key?.userId === 1 && index.key?.eventId === 1 &&
+            Object.keys(index.key).length === 2 && index.unique === true
+        );
+        if (legacyIndex) {
+          logger(`  Dropping legacy unique index ${legacyIndex.name} after new index creation...`);
+          await PointsLedger.collection.dropIndex(legacyIndex.name);
+        }
+      }
       const result = await model.syncIndexes();
       logger(`  Result:`, result || "Already in sync");
       results[model.modelName] = { action: "sync", result };
