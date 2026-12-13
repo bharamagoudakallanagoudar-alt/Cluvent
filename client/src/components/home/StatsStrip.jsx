@@ -137,7 +137,7 @@ export default function StatsStrip() {
               className="cv-card rounded-2xl p-5 min-h-[112px] flex flex-col justify-between"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted">{item.label}</span>
+                <span className="min-w-0 break-words text-xs font-medium leading-tight text-muted">{item.label}</span>
                 <span
                   className={`w-2.5 h-2.5 rounded-full shrink-0 ${badgeClassMap[item.accent]}`}
                   aria-hidden="true"

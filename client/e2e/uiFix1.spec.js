@@ -48,20 +48,20 @@ test.describe("UI-FIX-1 Intro, Sticky Navbar & Club Lead Reset Return", () => {
     await reducedCtx.close();
   });
 
-  test("navbar switches cleanly at lg (1024px) with single-line items and remains sticky on scroll", async ({
+  test("navbar switches cleanly at xl (1280px) with single-line items and remains sticky on scroll", async ({
     browser,
   }) => {
-    // 1024px: Desktop horizontal nav visible, zero link wrapping, sticky on scroll
-    const ctx1024 = await browser.newContext({ viewport: { width: 1024, height: 800 } });
-    const p1024 = await ctx1024.newPage();
-    await installApiMocks(p1024, {});
-    await seedSession(p1024, { user: null, theme: "light" });
-    await p1024.goto("/");
+    // 1280px: Desktop horizontal nav visible, zero link wrapping, sticky on scroll
+    const ctx1280 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const p1280 = await ctx1280.newPage();
+    await installApiMocks(p1280, {});
+    await seedSession(p1280, { user: null, theme: "light" });
+    await p1280.goto("/");
 
-    const navButtons = p1024.locator("header nav button");
+    const navButtons = p1280.locator("header nav button");
     await expect(navButtons).toHaveCount(5);
     await expect(navButtons.first()).toBeVisible();
-    await expect(p1024.getByRole("button", { name: "Toggle navigation menu" })).toBeHidden();
+    await expect(p1280.getByRole("button", { name: "Toggle navigation menu" })).toBeHidden();
 
     const heights = await navButtons.evaluateAll((els) =>
       els.map((el) => Math.round(el.getBoundingClientRect().height))
@@ -69,14 +69,14 @@ test.describe("UI-FIX-1 Intro, Sticky Navbar & Club Lead Reset Return", () => {
     expect(heights.every((h) => h <= 34)).toBe(true);
 
     // Verify sticky top-0 navbar stays pinned at y === 0 after scrolling
-    await p1024.evaluate(() => window.scrollTo(0, 600));
-    const headerTop = await p1024
+    await p1280.evaluate(() => window.scrollTo(0, 600));
+    const headerTop = await p1280
       .locator("header")
       .evaluate((el) => Math.round(el.getBoundingClientRect().top));
     expect(headerTop).toBe(0);
-    await ctx1024.close();
+    await ctx1280.close();
 
-    // 768px: Desktop nav hidden, mobile hamburger visible & drawer opens
+    // 768px: Desktop nav hidden, mobile Log in remains visible beside the menu
     const ctx768 = await browser.newContext({ viewport: { width: 768, height: 800 } });
     const p768 = await ctx768.newPage();
     await installApiMocks(p768, {});
@@ -84,7 +84,8 @@ test.describe("UI-FIX-1 Intro, Sticky Navbar & Club Lead Reset Return", () => {
     await p768.goto("/");
 
     await expect(p768.locator("header nav button").first()).toBeHidden();
-    const toggleBtn = p768.getByRole("button", { name: "Toggle navigation menu" });
+    await expect(p768.getByRole("button", { name: "Log in" })).toBeVisible();
+    const toggleBtn = p768.getByRole("button", { name: "Open navigation menu" });
     await expect(toggleBtn).toBeVisible();
     await toggleBtn.click();
     await expect(p768.getByRole("button", { name: "Events" }).last()).toBeVisible();

@@ -257,10 +257,10 @@ export default function Home() {
         {/* Hero Section */}
         <div className="home-hero hero-glass rounded-3xl p-8 sm:p-12 mb-16 relative overflow-hidden reveal-on-scroll">
           <div className="home-hero-glow" aria-hidden="true" />
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-center relative z-10">
             
             {/* Left Content */}
-            <div className="home-hero-copy lg:col-span-7 space-y-4">
+            <div className="home-hero-copy min-w-0 xl:col-span-7 space-y-4">
               <div className="home-hero-enter inline-flex items-center gap-2 px-3 py-1 rounded-full text-small font-semibold bg-accent/10 border border-accent/20 text-accent">
                 <span className="home-hero-live-dot" aria-hidden="true" />
                 <Sparkles className="w-3.5 h-3.5" />
@@ -292,7 +292,7 @@ export default function Home() {
             </div>
 
             {/* Right Side: Straight, aligned campus activity preview */}
-            <div className="home-hero-visual lg:col-span-5 relative mt-8 lg:mt-0 select-none">
+            <div className="home-hero-visual min-w-0 xl:col-span-5 relative mt-8 xl:mt-0 select-none">
               <div className="home-hero-dashboard w-full max-w-md mx-auto">
                 <div className="home-hero-dashboard-header">
                   <div>

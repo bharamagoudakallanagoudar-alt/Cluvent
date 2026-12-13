@@ -354,7 +354,7 @@ test.describe("Multi-Role Tab Isolation & Auth Safety", () => {
 
     const freshHomeGuest = await context.newPage();
     await freshHomeGuest.goto("/");
-    await expect(freshHomeGuest.getByRole("link", { name: "Log in" })).toBeVisible();
+    await expect(freshHomeGuest.getByRole("button", { name: "Log in" })).toBeVisible();
     await expect(freshHomeGuest.getByTitle("Open Dashboard")).toHaveCount(0);
     await freshHomeGuest.close();
 

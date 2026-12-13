@@ -37,9 +37,9 @@ function RouteStage({ children }) {
   const { pathname } = useLocation();
   const isAuthPage = /^\/(login|signup|club\/login|club\/signup|admin\/login|forgot-password|reset-password|complete-profile)/.test(pathname);
   return (
-    <div key={pathname} className={`cv-route-enter ${isAuthPage ? "mx-auto w-full max-w-7xl px-4 lg:grid lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-8 lg:px-8" : ""}`}>
+    <div key={pathname} className={`cv-route-enter min-w-0 w-full ${isAuthPage ? "mx-auto max-w-7xl px-4 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-center xl:gap-8 xl:px-8" : ""}`}>
       {isAuthPage && (
-        <aside className="relative hidden min-h-[560px] overflow-hidden rounded-[2rem] border border-blue-200/70 bg-gradient-to-br from-[#12234f] via-[#1d3f96] to-[#2d5bff] p-10 text-white shadow-xl lg:flex lg:flex-col lg:justify-between">
+        <aside className="relative hidden min-h-[560px] min-w-0 overflow-hidden rounded-[2rem] border border-blue-200/70 bg-gradient-to-br from-[#12234f] via-[#1d3f96] to-[#2d5bff] p-10 text-white shadow-xl xl:flex xl:flex-col xl:justify-between">
           <div aria-hidden="true" className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-2xl" />
           <div className="relative">
             <div className="mb-12 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-blue-50"><Sparkles className="h-4 w-4" />BMSCE campus events</div>
@@ -54,7 +54,7 @@ function RouteStage({ children }) {
           </div>
         </aside>
       )}
-      <div className={isAuthPage ? "min-w-0" : ""}>{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
