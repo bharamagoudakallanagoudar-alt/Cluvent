@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { CATEGORY_CHIPS } from "../utils/categories.js";
@@ -11,6 +11,7 @@ import NewsSection from "../components/home/NewsSection.jsx";
 import VerifySection from "../components/home/VerifySection.jsx";
 import WhyCluvent from "../components/home/WhyCluvent.jsx";
 import { useMyRegistrations } from "../hooks/useMyRegistrations.js";
+import { getTrendingEvents, getUpcomingWeekendEvents, groupEventsByIstMonth } from "../utils/eventSections.js";
 import {
   Sparkles,
   Calendar,
@@ -47,6 +48,13 @@ export default function Home() {
 
   // Registrations hook — provides registered IDs and registration objects for the student
   const { registeredIds, getRegistration, upsertRegistration, refresh: refreshRegs } = useMyRegistrations();
+
+  const eventMonthGroups = useMemo(() => groupEventsByIstMonth(events), [events]);
+  const weekendEvents = useMemo(() => getUpcomingWeekendEvents(events), [events]);
+  const trendingEvents = useMemo(() => getTrendingEvents(events), [events]);
+  const hasRankableEvents = events.some((event) =>
+    Number.isFinite(event?.capacity) && event.capacity > 0 && Number.isFinite(event?.seatsLeft)
+  );
 
   const abortControllerRef = useRef(null);
 
@@ -415,6 +423,79 @@ export default function Home() {
             ))}
           </div>
 
+          {loadingInitial ? (
+            <section aria-label="This weekend" aria-busy="true" className="mb-7 rounded-2xl border border-line bg-card p-4">
+              <div className="h-5 w-36 animate-pulse rounded bg-faint" />
+              <p className="mt-2 text-small text-muted">Loading weekend events…</p>
+            </section>
+          ) : errorState ? (
+            <section aria-label="This weekend" role="status" className="mb-7 rounded-2xl border border-line bg-card p-4 text-small text-muted">
+              Weekend events could not be loaded.
+            </section>
+          ) : weekendEvents.length > 0 ? (
+            <section data-testid="weekend-events" aria-labelledby="weekend-events-heading" className="mb-8 min-w-0">
+              <div className="mb-3 flex items-end justify-between gap-3">
+                <div>
+                  <span className="text-eyebrow text-accent">Friday – Sunday · IST</span>
+                  <h3 id="weekend-events-heading" className="mt-1 text-lg font-semibold text-ink">This weekend</h3>
+                </div>
+                <span className="shrink-0 text-xs text-muted">{weekendEvents.length} {weekendEvents.length === 1 ? "event" : "events"}</span>
+              </div>
+              <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 scrollbar-none">
+                {weekendEvents.map((event) => {
+                  const eventId = event.id || event._id;
+                  return (
+                    <div key={`weekend-${eventId}`} className="w-[min(84vw,320px)] shrink-0 snap-start">
+                      <EventCard
+                        event={event}
+                        isRegistered={registeredIds.has(String(eventId))}
+                        onViewDetails={(selected) => setSelectedEvent(selected)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          <section data-testid="trending-events" aria-labelledby="trending-events-heading" className="mb-8 min-w-0">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <div>
+                <span className="text-eyebrow text-accent">Most registrations</span>
+                <h3 id="trending-events-heading" className="mt-1 text-lg font-semibold text-ink">Trending</h3>
+              </div>
+            </div>
+            {loadingInitial ? (
+              <div role="status" className="rounded-2xl border border-line bg-card p-4 text-small text-muted">Loading event rankings…</div>
+            ) : errorState ? (
+              <p role="status" className="rounded-2xl border border-line bg-card p-4 text-small text-muted">Event rankings could not be loaded.</p>
+            ) : trendingEvents.length > 0 ? (
+              <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 scrollbar-none">
+                {trendingEvents.map(({ event, registrationCount }) => {
+                  const eventId = event.id || event._id;
+                  return (
+                    <div key={`trending-${eventId}`} className="w-[min(84vw,320px)] shrink-0 snap-start">
+                      <EventCard
+                        event={event}
+                        detailLabel={`${registrationCount} registered`}
+                        isRegistered={registeredIds.has(String(eventId))}
+                        onViewDetails={(selected) => setSelectedEvent(selected)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p data-testid="trending-empty-state" className="rounded-2xl border border-line bg-card p-4 text-small text-muted">
+                {events.length === 0
+                  ? "No events to rank yet."
+                  : hasRankableEvents
+                    ? "No event registrations to rank yet."
+                    : "Registration totals are unavailable for these events."}
+              </p>
+            )}
+          </section>
+
           {/* 1. Skeletons State */}
           {loadingInitial ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -479,18 +560,28 @@ export default function Home() {
           ) : (
             /* 4. Events Grid */
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {events.map((ev) => {
-                  const evId = (ev._id || ev.id)?.toString();
-                  return (
-                    <EventCard
-                      key={ev.id || ev._id}
-                      event={ev}
-                      isRegistered={registeredIds.has(evId)}
-                      onViewDetails={(e) => setSelectedEvent(e)}
-                    />
-                  );
-                })}
+              <div data-testid="event-month-groups" className="space-y-8">
+                {eventMonthGroups.map((group) => (
+                  <section key={group.key} aria-labelledby={`events-month-${group.key}`}>
+                    <div className="mb-4 flex items-baseline justify-between gap-3 border-b border-line pb-3">
+                      <h3 id={`events-month-${group.key}`} className="text-lg font-semibold text-ink">{group.label}</h3>
+                      <span className="shrink-0 text-xs text-muted">{group.events.length} {group.events.length === 1 ? "event" : "events"}</span>
+                    </div>
+                    <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                      {group.events.map((event) => {
+                        const eventId = (event._id || event.id)?.toString();
+                        return (
+                          <EventCard
+                            key={eventId}
+                            event={event}
+                            isRegistered={registeredIds.has(eventId)}
+                            onViewDetails={(selected) => setSelectedEvent(selected)}
+                          />
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
               </div>
 
               {/* Load More Button */}

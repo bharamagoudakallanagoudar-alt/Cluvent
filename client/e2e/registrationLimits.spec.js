@@ -59,7 +59,7 @@ test.describe("SEC-2b: Registration Limits and Cancellation Flows", () => {
     await seedSession(page, { user: USERS.student });
 
     await page.goto("/");
-    await page.getByRole("button", { name: "View details →" }).first().click();
+    await page.getByRole("button", { name: "View details" }).first().click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -101,7 +101,7 @@ test.describe("SEC-2b: Registration Limits and Cancellation Flows", () => {
     await seedSession(page, { user: USERS.student });
 
     await page.goto("/");
-    await page.getByRole("button", { name: "View details →" }).first().click();
+    await page.getByRole("button", { name: "View details" }).first().click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -126,7 +126,7 @@ test.describe("SEC-2b: Registration Limits and Cancellation Flows", () => {
     await seedSession(page, { user: USERS.student });
 
     await page.goto("/");
-    await page.getByRole("button", { name: "View details →" }).first().click();
+    await page.getByRole("button", { name: "View details" }).first().click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -367,7 +367,7 @@ test.describe("SEC-2b: Registration Limits and Cancellation Flows", () => {
           await seedSession(page, { user: USERS.student, theme });
 
           await page.goto("/");
-          await page.getByRole("button", { name: "View details →" }).first().click();
+          await page.getByRole("button", { name: "View details" }).first().click();
 
           const dialog = page.getByRole("dialog");
           await expect(dialog).toBeVisible();

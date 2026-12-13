@@ -180,7 +180,9 @@ test.describe("UI-POLISH-1 Landing Page Redesign", () => {
 
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(page.getByTestId("stat-tile-upcomingEvents")).toContainText("6");
-      await expect(page.getByText("Cloud Native & Systems Workshop")).toBeVisible();
+      await expect(
+        page.getByTestId("event-month-groups").getByText("Cloud Native & Systems Workshop")
+      ).toBeVisible();
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth
