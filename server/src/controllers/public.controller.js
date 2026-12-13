@@ -120,6 +120,14 @@ export function mapPublicEvent(event, allowedCategories = []) {
     activityPoints: event.activityPoints ?? 0,
     skillsTagged: Array.isArray(event.skillsTagged) ? event.skillsTagged : [],
     posterUrl: event.posterUrl || "",
+    volunteerRecruitment: {
+      enabled: Boolean(event.volunteerRecruitment?.enabled),
+      slotsAvailable: event.volunteerRecruitment?.enabled
+        ? Math.max(0, (event.volunteerRecruitment.required || 0) - (event.approvedApplicationIds?.length || 0))
+        : 0,
+      roles: event.volunteerRecruitment?.enabled ? (event.volunteerRecruitment.roles || []) : [],
+      deadline: event.volunteerRecruitment?.enabled ? (event.volunteerRecruitment.deadline || null) : null,
+    },
     type: "event",
   };
 }
@@ -246,7 +254,7 @@ export async function getPublicEvents(req, res) {
     const events = await Event.find(filter)
       .collation({ locale: "en", strength: 2 })
       .select(
-        "title description category clubId venueId startTime endTime seatLimit registeredCount activityPoints skillsTagged posterUrl"
+        "title description category clubId venueId startTime endTime seatLimit registeredCount activityPoints skillsTagged posterUrl volunteerRecruitment approvedApplicationIds"
       )
       .populate({ path: "clubId", select: "name" })
       .populate({ path: "venueId", select: "name" })
@@ -388,7 +396,7 @@ export async function getPublicCalendar(req, res) {
     // Fetch limit + 1 to detect truncation
     const rawEvents = await Event.find(filter)
       .select(
-        "title description category clubId venueId startTime endTime seatLimit registeredCount activityPoints skillsTagged posterUrl"
+        "title description category clubId venueId startTime endTime seatLimit registeredCount activityPoints skillsTagged posterUrl volunteerRecruitment approvedApplicationIds"
       )
       .populate({ path: "clubId", select: "name" })
       .populate({ path: "venueId", select: "name" })

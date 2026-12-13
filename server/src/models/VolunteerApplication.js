@@ -26,6 +26,9 @@ const volunteerApplicationSchema = new mongoose.Schema(
     approvalClaimToken: { type: String, default: null, select: false },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     reviewedAt: { type: Date, default: null },
+    attendanceStatus: { type: String, enum: ["unmarked", "attended", "absent"], default: "unmarked" },
+    hoursWorked: { type: Number, min: 0, max: 24, default: null },
+    pointsLedgerId: { type: mongoose.Schema.Types.ObjectId, ref: "PointsLedger", default: null },
   },
   { timestamps: true }
 );

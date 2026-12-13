@@ -13,6 +13,19 @@ import { releaseEventReservations } from "../services/registrationQuota.service.
 const ISO_8601_TIMEZONE_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/;
 const MAX_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+function validateVolunteerRecruitment(input, snapshot) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { valid: false, message: "volunteerRecruitment must be an object" };
+  if (typeof input.enabled !== "boolean") return { valid: false, message: "volunteerRecruitment.enabled must be boolean" };
+  const required = input.required ?? 0;
+  const roles = input.roles ?? [];
+  const deadline = input.deadline ?? null;
+  if (!Number.isInteger(required) || required < 0 || required > 500) return { valid: false, message: "volunteerRecruitment.required must be an integer from 0 to 500" };
+  if (!Array.isArray(roles) || roles.length > 20 || roles.some((role) => typeof role !== "string" || !role.trim() || role.trim().length > 80)) return { valid: false, message: "volunteerRecruitment.roles must contain up to 20 non-empty role names" };
+  if (deadline !== null && (typeof deadline !== "string" || Number.isNaN(new Date(deadline).getTime()))) return { valid: false, message: "volunteerRecruitment.deadline must be a valid date or null" };
+  if (input.enabled && (!required || !snapshot?.options?.some((option) => option.optionKey === "EVENT_VOLUNTEER"))) return { valid: false, code: "VOLUNTEER_POINTS_UNAVAILABLE", message: "Recruitment requires slots and a frozen EVENT_VOLUNTEER points option" };
+  return { valid: true, value: { enabled: input.enabled, required, roles: roles.map((role) => role.trim()), deadline: deadline ? new Date(deadline) : null } };
+}
+
 /**
  * Validates posterUrl:
  * Must be empty or a valid https:// URL with length <= 2048 characters.
@@ -371,6 +384,13 @@ export const createEvent = async (req, res, next) => {
       validatedPosterUrl = posterCheck.url;
     }
 
+    let volunteerRecruitment = { enabled: false, required: 0, roles: [], deadline: null };
+    if (req.body.volunteerRecruitment !== undefined) {
+      const recruitment = validateVolunteerRecruitment(req.body.volunteerRecruitment, activityCategorySnapshot);
+      if (!recruitment.valid) return res.status(400).json({ success: false, code: recruitment.code || "INVALID_VOLUNTEER_RECRUITMENT", message: recruitment.message });
+      volunteerRecruitment = recruitment.value;
+    }
+
     // Step 2: Insert as pending
     const newEvent = await Event.create({
       clubId: targetClubId,
@@ -388,6 +408,7 @@ export const createEvent = async (req, res, next) => {
       activityPoints: computedActivityPoints,
       pointsStatus,
       posterUrl: validatedPosterUrl,
+      volunteerRecruitment,
       status: "pending",
       archived: false,
     });
@@ -736,6 +757,12 @@ export const updateEvent = async (req, res, next) => {
       updates.activityPoints = req.body.activityPoints;
     }
 
+    if (req.body.volunteerRecruitment !== undefined) {
+      const recruitment = validateVolunteerRecruitment(req.body.volunteerRecruitment, updates.activityCategorySnapshot || existing.activityCategorySnapshot);
+      if (!recruitment.valid) return res.status(400).json({ success: false, code: recruitment.code || "INVALID_VOLUNTEER_RECRUITMENT", message: recruitment.message });
+      updates.volunteerRecruitment = recruitment.value;
+    }
+
     // Capacity validation if updated
     if (req.body.seatLimit !== undefined && req.body.seatLimit !== null) {
       if (typeof req.body.seatLimit !== "number" || !Number.isInteger(req.body.seatLimit) || req.body.seatLimit < 1) {
@@ -887,7 +914,7 @@ export const cancelEvent = async (req, res, next) => {
 
     const cancelled = await Event.findOneAndUpdate(
       filter,
-      { $set: { status: "cancelled", archived: true } },
+      { $set: { status: "cancelled", archived: true, "volunteerRecruitment.enabled": false, approvedApplicationIds: [] } },
       { new: true }
     );
 

@@ -1,7 +1,7 @@
 import express from "express";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { audit } from "../middleware/audit.js";
-import { registrationRateLimiter, dashboardReadRateLimiter } from "../middleware/rateLimiter.js";
+import { registrationRateLimiter, dashboardReadRateLimiter, volunteerMutationRateLimiter } from "../middleware/rateLimiter.js";
 import {
   checkConflict,
   createEvent,
@@ -25,12 +25,25 @@ import {
   updateEventPointsRoster,
   confirmEventPoints,
 } from "../controllers/points.controller.js";
+import {
+  applyToVolunteer,
+  getEventVolunteerRoster,
+  reviewVolunteerApplication,
+  markVolunteerAttendance,
+  proposeVolunteerPoints,
+} from "../controllers/volunteer.controller.js";
 
 
 const router = express.Router();
 
 // Require authentication for all event endpoints
 router.use(authenticate);
+
+router.post("/:id/volunteer-applications", requireRole("student"), volunteerMutationRateLimiter, applyToVolunteer);
+router.get("/:id/volunteer-applications", requireRole("club_lead", "admin"), getEventVolunteerRoster);
+router.patch("/:id/volunteer-applications/:applicationId/review", requireRole("club_lead", "admin"), volunteerMutationRateLimiter, reviewVolunteerApplication);
+router.patch("/:id/volunteer-applications/:applicationId/attendance", requireRole("club_lead", "admin"), volunteerMutationRateLimiter, markVolunteerAttendance);
+router.post("/:id/volunteer-applications/:applicationId/points", requireRole("club_lead", "admin"), volunteerMutationRateLimiter, proposeVolunteerPoints);
 
 // Public / Authenticated read routes (students, leads, admins)
 router.get("/", getEvents);
