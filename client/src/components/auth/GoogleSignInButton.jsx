@@ -8,7 +8,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
  *
  * Renders the official Google Identity Services (GIS) Sign-In button.
  * Restricted to @bmsce.ac.in college domain.
- * If VITE_GOOGLE_CLIENT_ID is not configured, silently renders null (no broken UI).
+ * If VITE_GOOGLE_CLIENT_ID is missing, show a setup hint instead of an empty slot.
  */
 export default function GoogleSignInButton({ onSuccess, onError, disabled = false, expectedDoor = "student" }) {
   const { loginWithGoogle } = useAuth();
@@ -56,55 +56,76 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled = fals
       return;
     }
 
+    let renderedWidth = null;
     try {
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: async (response) => {
-          if (!response?.credential) {
-            setError("Google sign-in did not return a valid credential.");
-            return;
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: async (response) => {
+        if (!response?.credential) {
+          setError("Google sign-in did not return a valid credential.");
+          return;
+        }
+
+        setLoading(true);
+        setError(null);
+
+        try {
+          const user = await loginWithGoogle(response.credential, expectedDoor);
+          if (onSuccess) {
+            onSuccess(user);
           }
+        } catch (err) {
+          const msg = err.message || "Google sign-in failed. Please use your official BMSCE email.";
+          setError(msg);
+          if (onError) onError(err);
+        } finally {
+          setLoading(false);
+        }
+      },
+      hd: allowedDomain,
+      auto_select: false,
+      cancel_on_tap_outside: true,
+    });
 
-          setLoading(true);
-          setError(null);
+    const renderGoogleButton = () => {
+      const availableWidth = Math.floor(buttonRef.current?.getBoundingClientRect().width || 380);
+      const buttonWidth = Math.max(120, Math.min(380, availableWidth));
+      if (buttonWidth === renderedWidth) return;
 
-          try {
-            const user = await loginWithGoogle(response.credential, expectedDoor);
-            if (onSuccess) {
-              onSuccess(user);
-            }
-          } catch (err) {
-            const msg = err.message || "Google sign-in failed. Please use your official BMSCE email.";
-            setError(msg);
-            if (onError) onError(err);
-          } finally {
-            setLoading(false);
-          }
-        },
-        hd: allowedDomain,
-        auto_select: false,
-        cancel_on_tap_outside: true,
-      });
-
-      // Clear previous button render
+      renderedWidth = buttonWidth;
       buttonRef.current.innerHTML = "";
-
       window.google.accounts.id.renderButton(buttonRef.current, {
         theme: isDark ? "filled_black" : "outline",
         size: "large",
-        width: 380,
+        width: buttonWidth,
         text: "continue_with",
         shape: "pill",
         logo_alignment: "left",
       });
+    };
+
+      renderGoogleButton();
+      const resizeObserver = new ResizeObserver(renderGoogleButton);
+      resizeObserver.observe(buttonRef.current);
+      return () => resizeObserver.disconnect();
     } catch (initErr) {
       console.error("Google Sign-In initialization error:", initErr);
+      setError("Google sign-in could not start. Check the OAuth client ID and this site's authorized origin.");
     }
   }, [clientId, scriptLoaded, isDark, allowedDomain, loginWithGoogle, onSuccess, onError, expectedDoor]);
 
-  // If Client ID is not configured, do not render anything
+  // Explain why the Google control is unavailable instead of leaving a blank slot.
   if (!clientId) {
-    return null;
+    return (
+      <div
+        role="status"
+        data-testid="google-signin-unconfigured"
+        className="google-signin-unconfigured flex items-start gap-2 rounded-2xl p-3 text-xs leading-relaxed"
+      >
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+        Google sign-in isn’t configured for this build. Use your college email and password.
+      </div>
+    );
   }
 
   return (
@@ -127,14 +148,14 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled = fals
       )}
 
       <div
-        className={`flex justify-center w-full min-h-[44px] transition-opacity ${
+        className={`flex justify-center w-full min-w-0 min-h-[44px] transition-opacity ${
           disabled || loading ? "opacity-50 pointer-events-none" : "opacity-100"
         }`}
       >
         <div
           ref={buttonRef}
           data-testid="google-signin-button"
-          className="w-full flex justify-center"
+          className="w-full max-w-full min-w-0 flex justify-center overflow-hidden"
         />
       </div>
     </div>

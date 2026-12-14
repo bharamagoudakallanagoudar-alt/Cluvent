@@ -57,7 +57,13 @@ function buildApp({ clientOriginEnv = "", nodeEnv = "test", trustProxy = undefin
   }
 
   // helmet
-  app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+  app.use(
+    helmet({
+      crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      referrerPolicy: { policy: "no-referrer" },
+    })
+  );
 
   // cors
   app.use(buildCors(clientOriginEnv));
@@ -114,6 +120,11 @@ describe("helmet security headers", () => {
   it("sets X-Frame-Options", async () => {
     const res = await request(app).get("/api/health");
     expect(res.headers["x-frame-options"]).toBeDefined();
+  });
+
+  it("allows Google Sign-In popups while keeping same-origin isolation", async () => {
+    const res = await request(app).get("/api/health");
+    expect(res.headers["cross-origin-opener-policy"]).toBe("same-origin-allow-popups");
   });
 
   it("sets explicit Referrer-Policy: no-referrer and helmet security baseline", async () => {

@@ -311,10 +311,12 @@ export async function mockGoogleSdk(page) {
       body: `
         window.google = { accounts: { id: {
           initialize: function (config) { window.__gsiCallback = config.callback; },
-          renderButton: function (element) {
+          renderButton: function (element, options) {
             element.innerHTML = "";
             var btn = document.createElement("button");
             btn.type = "button";
+            btn.style.width = options.width + "px";
+            window.__gsiRenderedWidth = options.width;
             btn.textContent = "Continue with Google";
             btn.setAttribute("data-testid", "mock-google-button");
             btn.onclick = function () {
