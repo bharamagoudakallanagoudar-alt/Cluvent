@@ -192,6 +192,10 @@ export const POINTS_DATA = {
   pointsTotal: 35,
   pointsVerified: 20,
   pointsPendingVerification: 10,
+  sourceTallies: {
+    attendee: { total: 25, verified: 20, pending: 5 },
+    volunteer: { total: 10, verified: 0, pending: 10 },
+  },
   degreeTarget: 100,
   isLateralEntry: false,
   groupTallies: {
@@ -470,6 +474,17 @@ export async function installApiMocks(page, options = {}) {
 
     if (path === "/api/me/points") {
       return ok(route, options.pointsData ?? POINTS_DATA);
+    }
+
+    if (path === "/api/me/volunteer-applications") {
+      return ok(route, { applications: options.volunteerApplications ?? state.volunteerApplications ?? [] });
+    }
+
+    if (/^\/api\/events\/[^/]+\/volunteer-applications$/.test(path) && method === "POST") {
+      if (options.volunteerApplyError) return json(route, { success: false, code: options.volunteerApplyError, message: options.volunteerApplyError }, options.volunteerApplyError === "VOLUNTEER_SLOTS_FULL_OR_CLOSED" ? 409 : 400);
+      const application = { _id: "vol-app-1", eventId: path.split("/")[3], role: request.postDataJSON()?.role || "Volunteer", status: "pending" };
+      state.volunteerApplications = [...(state.volunteerApplications || []), application];
+      return json(route, { success: true, data: { application } }, 201);
     }
 
     if (path === "/api/me/certificates") {

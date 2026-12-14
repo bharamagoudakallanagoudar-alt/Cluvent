@@ -7,6 +7,8 @@ import { formatEventSchedule } from "../../utils/dateFormatter.js";
 import { getRegisterState, REGISTER_STATE, REGISTER_LABELS } from "../../utils/registerState.js";
 import { registerForEvent, cancelRegistration, getEventQr } from "../../api/registrations.js";
 import { mapRegistrationError } from "../../utils/registrationErrors.js";
+import { api } from "../../api/client.js";
+import { getVolunteerSlotsAvailable, getVolunteerStatusLabel, mapVolunteerError } from "../../utils/volunteerHelpers.js";
 import TicketModal from "../student/TicketModal.jsx";
 import AddToCalendar from "../common/AddToCalendar.jsx";
 import CancelConfirmDialog from "../common/CancelConfirmDialog.jsx";
@@ -59,11 +61,56 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
 
   // Ticket modal
   const [showTicket, setShowTicket] = useState(false);
+  const [volunteerApplication, setVolunteerApplication] = useState(null);
+  const [volunteerRole, setVolunteerRole] = useState("");
+  const [volunteerBusy, setVolunteerBusy] = useState(false);
+  const [volunteerError, setVolunteerError] = useState(null);
+  const [volunteerLoading, setVolunteerLoading] = useState(false);
 
   // Sync regStatus when registration prop changes (e.g. parent loaded it after mount)
   useEffect(() => {
     if (registration && regStatus === "idle") setRegStatus("registered");
   }, [registration, regStatus]);
+
+  const volunteerAvailability = getVolunteerSlotsAvailable(event?.volunteerRecruitment);
+  const volunteerOpen = Boolean(event?.volunteerRecruitment?.enabled && volunteerAvailability.reason !== "closed");
+
+  useEffect(() => {
+    setVolunteerApplication(null);
+    setVolunteerRole(event?.volunteerRecruitment?.roles?.[0] || "Volunteer");
+    setVolunteerError(null);
+    if (!isStudent || !volunteerOpen || !eventId) return;
+    let active = true;
+    setVolunteerLoading(true);
+    api.get("/me/volunteer-applications")
+      .then((response) => {
+        if (!active) return;
+        const found = response?.data?.applications?.find((item) => String(item.eventId?._id || item.eventId) === String(eventId));
+        setVolunteerApplication(found || null);
+      })
+      .catch(() => { if (active) setVolunteerError("Couldn’t load your application status."); })
+      .finally(() => { if (active) setVolunteerLoading(false); });
+    return () => { active = false; };
+  }, [eventId, isStudent, volunteerOpen, event?.volunteerRecruitment?.roles]);
+
+  const handleVolunteerApply = async () => {
+    if (!isAuthenticated) {
+      navigate(eventId ? `/login?event=${encodeURIComponent(eventId)}` : "/login", { state: { from: location } });
+      return;
+    }
+    if (!isStudent || volunteerBusy || volunteerApplication || !volunteerAvailability.open) return;
+    setVolunteerBusy(true);
+    setVolunteerError(null);
+    try {
+      const result = await api.post(`/events/${eventId}/volunteer-applications`, { role: volunteerRole });
+      setVolunteerApplication(result?.data?.application || { role: volunteerRole, status: "pending" });
+    } catch (error) {
+      setVolunteerError(mapVolunteerError(error));
+      if (error?.data?.code === "VOLUNTEER_SLOTS_FULL_OR_CLOSED") {
+        setVolunteerApplication({ status: "full", role: volunteerRole });
+      }
+    } finally { setVolunteerBusy(false); }
+  };
 
   // 429 countdown — clear on unmount (spec item 7)
   useEffect(() => {
@@ -382,18 +429,6 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
           )}
         </div>
 
-        {/* Volunteer card: code preserved, not rendered — spec item 11 */}
-        {/*
-          <div className="p-3.5 rounded-2xl border border-line bg-card opacity-80 cursor-not-allowed">
-            <div className="font-semibold text-small text-ink mb-0.5">Register as Volunteer</div>
-            <p className="text-[11px] text-muted leading-tight mb-2">
-              Assist organisers with check-in and venue coordination.
-            </p>
-            <button type="button" disabled className="w-full py-2 rounded-xl text-small font-medium bg-line text-muted cursor-not-allowed">
-              Volunteer (Coming soon)
-            </button>
-          </div>
-        */}
       </div>
     );
   };
@@ -607,6 +642,17 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
 
           {/* Sticky Bottom Actions Bar */}
           <div className="sticky bottom-0 z-10 p-4 sm:p-5 bg-raised border-t border-line shrink-0">
+            {volunteerOpen && (
+              <div className="mb-3 rounded-2xl border border-accent bg-card p-3.5 space-y-2.5" data-testid="volunteer-application-card">
+                <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-bold text-ink">Volunteer for this event</h3><p className="text-[11px] text-muted">{volunteerAvailability.slots} slots left{event.volunteerRecruitment.deadline ? ` · Apply by ${new Date(event.volunteerRecruitment.deadline).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })} IST` : ""}</p></div></div>
+                {isStudent && !volunteerApplication && volunteerAvailability.slots > 0 && Array.isArray(event.volunteerRecruitment.roles) && event.volunteerRecruitment.roles.length > 0 && <label className="block text-xs text-muted">Volunteer role<select value={volunteerRole} onChange={(e) => setVolunteerRole(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-raised px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent">{event.volunteerRecruitment.roles.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>}
+                {volunteerLoading && <p className="text-xs text-muted" role="status">Checking application…</p>}
+                {volunteerApplication && <p className="rounded-xl border border-line bg-glass px-3 py-2 text-sm font-semibold text-ink" role="status">{volunteerApplication.status === "full" ? "Slots full" : getVolunteerStatusLabel(volunteerApplication.status)}</p>}
+                {!volunteerApplication && volunteerAvailability.slots === 0 && <p className="rounded-xl border border-line bg-glass px-3 py-2 text-sm font-semibold text-muted" role="status">Slots full</p>}
+                {volunteerError && <p className="text-xs text-rose-600" role="alert">{volunteerError}</p>}
+                {!volunteerApplication && volunteerAvailability.slots > 0 && <button type="button" disabled={volunteerBusy || volunteerLoading} onClick={handleVolunteerApply} className="w-full rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent">{volunteerBusy ? "Applying…" : isGuest ? "Log in to volunteer" : "Apply to volunteer"}</button>}
+              </div>
+            )}
             {renderActionBar()}
           </div>
         </div>
