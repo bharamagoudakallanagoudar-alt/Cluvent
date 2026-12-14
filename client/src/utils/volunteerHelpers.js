@@ -17,6 +17,42 @@ export function getVolunteerStatusLabel(status) {
   return VOLUNTEER_STATUS_LABELS[status] || "Pending";
 }
 
+export function getClubVolunteerStatusLabel(status) {
+  const labels = {
+    pending: "Pending review",
+    approving: "Approval in progress",
+    approved: "Approved",
+    rejected: "Rejected",
+    withdrawn: "Withdrawn",
+  };
+  return labels[status] || "Unknown status";
+}
+
+export function getVolunteerPointsStatusLabel(status) {
+  const labels = {
+    not_proposed: "Points not proposed",
+    pending: "Pending Proctor",
+    verified: "Verified",
+    rejected: "Rejected by Proctor",
+  };
+  return labels[status] || "Points status unavailable";
+}
+
+export function mapVolunteerManagementError(error) {
+  const code = error?.data?.code || error?.code;
+  const messages = {
+    VOLUNTEER_SLOTS_FULL_OR_CLOSED: "There are no volunteer slots available for this event.",
+    APPLICATION_NOT_PENDING: "This application has already been reviewed.",
+    APPLICATION_NOT_FOUND: "This volunteer application is no longer available. Refresh the list.",
+    INVALID_REVIEW_DECISION: "Choose whether to approve or reject this application.",
+    INVALID_VOLUNTEER_ATTENDANCE: "Enter attendance and hours from 0 to 24.",
+    VOLUNTEER_EVENT_NOT_ENDED: "Volunteer points can be proposed after the event ends.",
+    VOLUNTEER_POINTS_ALREADY_PROPOSED: "Points have already been proposed for this volunteer.",
+    VOLUNTEER_POINTS_UNAVAILABLE: "This event does not have a volunteer points option.",
+  };
+  return messages[code] || error?.data?.message || error?.message || "Couldn’t update volunteer details. Please try again.";
+}
+
 export function mapVolunteerError(error) {
   const code = error?.data?.code || error?.code;
   const messages = {

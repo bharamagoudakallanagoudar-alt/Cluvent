@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getVolunteerSlotsAvailable, getVolunteerStatusLabel, mapVolunteerError, summarizeVolunteerSources, getVolunteerPointsVerification } from "./volunteerHelpers.js";
+import {
+  getVolunteerSlotsAvailable,
+  getVolunteerStatusLabel,
+  getClubVolunteerStatusLabel,
+  getVolunteerPointsStatusLabel,
+  mapVolunteerError,
+  mapVolunteerManagementError,
+  summarizeVolunteerSources,
+  getVolunteerPointsVerification,
+} from "./volunteerHelpers.js";
 
 test("volunteer slots account for disabled, full, and expired recruitment", () => {
   const now = new Date("2026-12-13T00:00:00Z");
@@ -14,6 +23,20 @@ test("volunteer status and error codes have friendly labels", () => {
   assert.equal(getVolunteerStatusLabel("approved"), "Approved");
   assert.equal(getVolunteerStatusLabel("rejected"), "Not selected");
   assert.match(mapVolunteerError({ data: { code: "VOLUNTEER_SLOTS_FULL_OR_CLOSED" } }), /slots are full/i);
+});
+
+test("club applicant and points states have clear labels and friendly server errors", () => {
+  assert.equal(getClubVolunteerStatusLabel("pending"), "Pending review");
+  assert.equal(getClubVolunteerStatusLabel("approved"), "Approved");
+  assert.equal(getClubVolunteerStatusLabel("rejected"), "Rejected");
+  assert.equal(getVolunteerPointsStatusLabel("not_proposed"), "Points not proposed");
+  assert.equal(getVolunteerPointsStatusLabel("pending"), "Pending Proctor");
+  assert.equal(getVolunteerPointsStatusLabel("verified"), "Verified");
+  assert.equal(getVolunteerPointsStatusLabel("rejected"), "Rejected by Proctor");
+  assert.match(
+    mapVolunteerManagementError({ data: { code: "VOLUNTEER_EVENT_NOT_ENDED" } }),
+    /after the event ends/i
+  );
 });
 
 test("source totals and points verification summary default safely", () => {
