@@ -129,6 +129,8 @@ export const DETAIL = {
       points: 10,
       role: "Participant",
       categoryCode: "TECH",
+      sourceType: "volunteer",
+      hoursWorkedSnapshot: 4,
       status: "credited",
       verification: { status: "pending", note: null, at: null },
     },

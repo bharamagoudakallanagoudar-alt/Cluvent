@@ -74,6 +74,8 @@ test("proctor rejects a pending points row with a required note", async ({ page 
   await page.goto("/proctor/students/student1");
   const pendingRow = page.locator("article").filter({ hasText: DETAIL.ledger[0].eventId.title });
   await expect(pendingRow).toBeVisible();
+  await expect(pendingRow.getByText("Volunteer", { exact: true })).toBeVisible();
+  await expect(pendingRow.getByText(/4 hours worked/)).toBeVisible();
 
   await pendingRow.getByRole("button", { name: "Reject" }).click();
   const dialog = page.getByRole("dialog");
@@ -94,6 +96,22 @@ test("proctor rejects a pending points row with a required note", async ({ page 
   });
   await expect(page.getByText("Rejected by Proctor").first()).toBeVisible();
   await expect(page.getByText("Certificate is missing the organiser stamp.")).toBeVisible();
+});
+
+test("proctor verifies a volunteer points row using the existing verification action", async ({ page }) => {
+  const state = await installApiMocks(page, { user: USERS.proctor });
+  await seedSession(page, { user: USERS.proctor });
+
+  await page.goto("/proctor/students/student1");
+  const volunteerRow = page.locator("article").filter({ hasText: DETAIL.ledger[0].eventId.title });
+  await expect(volunteerRow.getByText("Volunteer", { exact: true })).toBeVisible();
+  await expect(volunteerRow.getByText(/evidence only/)).toBeVisible();
+
+  await volunteerRow.getByRole("button", { name: "Verify" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Points entry verified." })
+  ).toBeVisible();
+  expect(state.lastLedgerPatch).toEqual({ status: "verified" });
 });
 
 test("proctor handles a 409 on points verification by reloading the row", async ({ page }) => {
