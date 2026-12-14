@@ -41,6 +41,33 @@ export async function syncAllIndexes(options = {}) {
   const logger = (...args) => {
     if (log) console.log(...args);
   };
+  const isSourceAwareUniqueIndex = (index) =>
+    index.unique === true &&
+    index.key?.userId === 1 &&
+    index.key?.eventId === 1 &&
+    index.key?.sourceType === 1 &&
+    Object.keys(index.key).length === 3;
+  const isLegacyUniqueIndex = (index) =>
+    index.unique === true &&
+    index.key?.userId === 1 &&
+    index.key?.eventId === 1 &&
+    Object.keys(index.key).length === 2;
+  const missingSourceTypeFilter = {
+    $or: [
+      { sourceType: { $exists: false } },
+      { sourceType: null },
+      { sourceType: "" },
+    ],
+  };
+  const sourceAwareIndexName = "userId_1_eventId_1_sourceType_1";
+  const getIndexes = async () => {
+    try {
+      return await PointsLedger.collection.indexes();
+    } catch (error) {
+      if (error.code === 26 || error.codeName === "NamespaceNotFound") return [];
+      throw error;
+    }
+  };
 
   logger("====================================================");
   if (isApply) {
@@ -71,23 +98,50 @@ export async function syncAllIndexes(options = {}) {
     if (isApply) {
       logger(`  Applying index synchronization...`);
       if (model === PointsLedger) {
-        const desiredName = "userId_1_eventId_1_sourceType_1";
-        const indexes = await PointsLedger.collection.indexes();
-        const hasDesiredIndex = indexes.some((index) => index.name === desiredName);
-        if (!hasDesiredIndex) {
-          logger("  Creating source-aware unique index before removing the legacy index...");
-          await PointsLedger.collection.createIndex(
-            { userId: 1, eventId: 1, sourceType: 1 },
-            { unique: true, name: desiredName }
-          );
-        }
-
-        const legacyIndex = indexes.find(
-          (index) => index.key?.userId === 1 && index.key?.eventId === 1 &&
-            Object.keys(index.key).length === 2 && index.unique === true
-        );
+        let indexes = await getIndexes();
+        const legacyIndex = indexes.find(isLegacyUniqueIndex);
         if (legacyIndex) {
-          logger(`  Dropping legacy unique index ${legacyIndex.name} after new index creation...`);
+          const missingSourceCount = await PointsLedger.countDocuments(missingSourceTypeFilter);
+          if (missingSourceCount > 0) {
+            const reason = `${missingSourceCount} PointsLedger document(s) lack sourceType.`;
+            logger(`  Refusing to drop legacy index ${legacyIndex.name}: ${reason}`);
+            results[model.modelName] = { action: "skipped", reason };
+            continue;
+          }
+
+          if (!indexes.some(isSourceAwareUniqueIndex)) {
+            logger("  Creating source-aware unique index before removing the legacy index...");
+            try {
+              await PointsLedger.collection.createIndex(
+                { userId: 1, eventId: 1, sourceType: 1 },
+                { unique: true, name: sourceAwareIndexName }
+              );
+            } catch {
+              // Keep the legacy index if creation cannot be confirmed.
+            }
+            indexes = await getIndexes();
+          }
+
+          const recheckedMissingSourceCount = await PointsLedger.countDocuments(missingSourceTypeFilter);
+          const hasSourceAwareUniqueIndex = indexes.some(isSourceAwareUniqueIndex);
+          if (recheckedMissingSourceCount > 0 || !hasSourceAwareUniqueIndex) {
+            const reason = recheckedMissingSourceCount > 0
+              ? `${recheckedMissingSourceCount} PointsLedger document(s) lack sourceType.`
+              : "the source-aware unique index is missing.";
+            logger(`  Refusing to drop legacy index ${legacyIndex.name}: ${reason}`);
+            results[model.modelName] = { action: "skipped", reason };
+            continue;
+          }
+
+          indexes = await getIndexes();
+          if (!indexes.some(isSourceAwareUniqueIndex)) {
+            const reason = "the source-aware unique index is missing.";
+            logger(`  Refusing to drop legacy index ${legacyIndex.name}: ${reason}`);
+            results[model.modelName] = { action: "skipped", reason };
+            continue;
+          }
+
+          logger(`  Dropping legacy unique index ${legacyIndex.name}; sourceType is complete and the new unique index exists...`);
           await PointsLedger.collection.dropIndex(legacyIndex.name);
         }
       }
@@ -96,10 +150,30 @@ export async function syncAllIndexes(options = {}) {
       results[model.modelName] = { action: "sync", result };
     } else {
       logger(`  Computing index differences...`);
-      const diff = await model.diffIndexes();
+      let diff = await model.diffIndexes();
+      let blockedDrops = [];
+      if (model === PointsLedger) {
+        const indexes = await getIndexes();
+        const legacyIndex = indexes.find(isLegacyUniqueIndex);
+        if (legacyIndex) {
+          const missingSourceCount = await PointsLedger.countDocuments(missingSourceTypeFilter);
+          const hasSourceAwareUniqueIndex = indexes.some(isSourceAwareUniqueIndex);
+          if (missingSourceCount > 0 || !hasSourceAwareUniqueIndex) {
+            const reason = missingSourceCount > 0
+              ? `${missingSourceCount} PointsLedger document(s) lack sourceType.`
+              : "the source-aware unique index is missing.";
+            logger(`  Refusing to drop legacy index ${legacyIndex.name}: ${reason}`);
+            blockedDrops = [legacyIndex.name];
+            diff = {
+              ...diff,
+              toDrop: (diff.toDrop || []).filter((name) => name !== legacyIndex.name),
+            };
+          }
+        }
+      }
       logger(`  Indexes to drop:  `, diff.toDrop || []);
       logger(`  Indexes to create:`, diff.toCreate || []);
-      results[model.modelName] = { action: "diff", diff };
+      results[model.modelName] = { action: "diff", diff, blockedDrops };
     }
   }
 
