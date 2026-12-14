@@ -120,7 +120,7 @@ describe("T13 Public Events List for Home Page (`GET /api/public/events`)", () =
       expect(ev.waitlistCounter).toBeUndefined();
       expect(ev.offerWindowHours).toBeUndefined();
       expect(ev.waitlistEnabled).toBeUndefined();
-      expect(ev.volunteerRecruitment).toBeUndefined();
+      expect(ev.volunteerRecruitment).toEqual({ enabled: false, slotsAvailable: 0, roles: [], deadline: null });
       expect(ev.__v).toBeUndefined();
     });
 

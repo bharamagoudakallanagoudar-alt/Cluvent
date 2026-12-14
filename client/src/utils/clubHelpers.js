@@ -12,6 +12,42 @@ const IST_OFFSET_MS = 330 * 60 * 1000;
 const MAX_EVENT_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 const POINTS_LEASE_MS = 5 * 60 * 1000;
 
+export function buildVolunteerRecruitmentPayload(values, { hasVolunteerOption = false } = {}) {
+  const enabled = Boolean(values.volunteerEnabled) && hasVolunteerOption;
+  const rawRequired = values.volunteerRequired ?? "0";
+  const required = rawRequired === "" ? 0 : Number(rawRequired);
+  if (!Number.isInteger(required) || required < 0 || required > 500) {
+    return { valid: false, error: "Volunteer slots must be a whole number from 0 to 500." };
+  }
+  if (enabled && required < 1) {
+    return { valid: false, error: "Enter at least one volunteer slot to enable recruitment." };
+  }
+
+  const roles = String(values.volunteerRolesText || "")
+    .split(",")
+    .map((role) => role.trim())
+    .filter(Boolean);
+  if (roles.length > 20 || roles.some((role) => role.length > 80)) {
+    return { valid: false, error: "Enter up to 20 volunteer roles, each no longer than 80 characters." };
+  }
+
+  let deadline = null;
+  if (values.volunteerDeadlineDate || values.volunteerDeadlineTime) {
+    deadline = fromIstFieldsToIso(values.volunteerDeadlineDate, values.volunteerDeadlineTime);
+    if (!deadline) {
+      return { valid: false, error: "Enter a valid volunteer application deadline in IST." };
+    }
+  }
+  if (enabled && !deadline) {
+    return { valid: false, error: "Set a volunteer application deadline to enable recruitment." };
+  }
+
+  return {
+    valid: true,
+    payload: { enabled, required, roles, deadline },
+  };
+}
+
 export const CLUB_EVENT_FILTER_TABS = Object.freeze([
   { key: "all", label: "All" },
   { key: "pending", label: "Pending" },

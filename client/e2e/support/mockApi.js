@@ -129,6 +129,8 @@ export const DETAIL = {
       points: 10,
       role: "Participant",
       categoryCode: "TECH",
+      sourceType: "volunteer",
+      hoursWorkedSnapshot: 4,
       status: "credited",
       verification: { status: "pending", note: null, at: null },
     },
@@ -192,6 +194,10 @@ export const POINTS_DATA = {
   pointsTotal: 35,
   pointsVerified: 20,
   pointsPendingVerification: 10,
+  sourceTallies: {
+    attendee: { total: 25, verified: 20, pending: 5 },
+    volunteer: { total: 10, verified: 0, pending: 10 },
+  },
   degreeTarget: 100,
   isLateralEntry: false,
   groupTallies: {
@@ -349,6 +355,7 @@ export async function installApiMocks(page, options = {}) {
         options: [
           { optionKey: "participant", name: "Participant", points: 10 },
           { optionKey: "organizer", name: "Core Organizer", points: 20 },
+          { optionKey: "EVENT_VOLUNTEER", name: "Event Volunteer", points: 10 },
         ],
       },
     ],
@@ -356,6 +363,7 @@ export async function installApiMocks(page, options = {}) {
     clubBookings: options.clubBookings ?? [],
     clubAttendanceByEvent: options.clubAttendanceByEvent ?? {},
     clubRosterByEvent: options.clubRosterByEvent ?? {},
+    clubVolunteerApplicationsByEvent: options.clubVolunteerApplicationsByEvent ?? {},
     clubPointsSummaryByEvent: options.clubPointsSummaryByEvent ?? {},
     clubCertificatesIssued: options.clubCertificatesIssued ?? {},
     clubRequests: [],
@@ -470,6 +478,17 @@ export async function installApiMocks(page, options = {}) {
 
     if (path === "/api/me/points") {
       return ok(route, options.pointsData ?? POINTS_DATA);
+    }
+
+    if (path === "/api/me/volunteer-applications") {
+      return ok(route, { applications: options.volunteerApplications ?? state.volunteerApplications ?? [] });
+    }
+
+    if (/^\/api\/events\/[^/]+\/volunteer-applications$/.test(path) && method === "POST") {
+      if (options.volunteerApplyError) return json(route, { success: false, code: options.volunteerApplyError, message: options.volunteerApplyError }, options.volunteerApplyError === "VOLUNTEER_SLOTS_FULL_OR_CLOSED" ? 409 : 400);
+      const application = { _id: "vol-app-1", eventId: path.split("/")[3], role: request.postDataJSON()?.role || "Volunteer", status: "pending" };
+      state.volunteerApplications = [...(state.volunteerApplications || []), application];
+      return json(route, { success: true, data: { application } }, 201);
     }
 
     if (path === "/api/me/certificates") {
@@ -824,6 +843,7 @@ export async function installApiMocks(page, options = {}) {
         skillsTagged: payload.skillsTagged || [],
         posterUrl: payload.posterUrl || "",
         pointsStatus: "none",
+        volunteerRecruitment: payload.volunteerRecruitment || { enabled: false, required: 0, roles: [], deadline: null },
         activityCategorySnapshot: cat
           ? {
               categoryId: cat._id,
@@ -836,6 +856,7 @@ export async function installApiMocks(page, options = {}) {
           : null,
       };
       state.clubEvents = [created, ...state.clubEvents];
+      state.lastCreated = created;
       state.clubBookings = [
         ...state.clubBookings,
         {
@@ -864,6 +885,7 @@ export async function installApiMocks(page, options = {}) {
         updated = { ...ev, ...payload, venueId: venueObj };
         return updated;
       });
+      state.lastCreated = updated;
       if (!updated) return json(route, { success: false, message: "Event not found" }, 404);
       return ok(route, { event: updated });
     }
@@ -920,6 +942,68 @@ export async function installApiMocks(page, options = {}) {
         totalCancelled: cancelled,
         attendees,
       });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/volunteer-applications$/) && method === "GET") {
+      const id = path.split("/")[3];
+      state.clubRequests.push(`${method} ${path}`);
+      if (options.volunteerRosterError) {
+        return json(route, { success: false, message: "Volunteer roster unavailable" }, 500);
+      }
+      return ok(route, { applications: state.clubVolunteerApplicationsByEvent[id] || [] });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/volunteer-applications\/[^/]+\/review$/) && method === "PATCH") {
+      const [, , , id, , applicationId] = path.split("/");
+      const decision = request.postDataJSON()?.decision;
+      const operation = decision === "approve" ? "approve" : "reject";
+      const failure = options.volunteerOperationErrors?.[operation];
+      if (failure) return json(route, { success: false, code: failure.code, message: failure.message || failure.code }, failure.status || 409);
+      let updated = null;
+      state.clubVolunteerApplicationsByEvent[id] = (state.clubVolunteerApplicationsByEvent[id] || []).map((application) => {
+        if (String(application._id) !== applicationId) return application;
+        updated = { ...application, status: decision === "approve" ? "approved" : "rejected" };
+        return updated;
+      });
+      if (!updated) return json(route, { success: false, code: "APPLICATION_NOT_FOUND", message: "Application not found" }, 404);
+      return ok(route, { application: updated });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/volunteer-applications\/[^/]+\/attendance$/) && method === "PATCH") {
+      const [, , , id, , applicationId] = path.split("/");
+      const payload = request.postDataJSON();
+      const failure = options.volunteerOperationErrors?.attendance;
+      if (failure) return json(route, { success: false, code: failure.code, message: failure.message || failure.code }, failure.status || 400);
+      let updated = null;
+      state.clubVolunteerApplicationsByEvent[id] = (state.clubVolunteerApplicationsByEvent[id] || []).map((application) => {
+        if (String(application._id) !== applicationId) return application;
+        updated = {
+          ...application,
+          attendanceStatus: payload.attendanceStatus,
+          hoursWorked: payload.attendanceStatus === "attended" ? payload.hoursWorked : null,
+        };
+        return updated;
+      });
+      if (!updated) return json(route, { success: false, code: "APPLICATION_NOT_FOUND", message: "Application not found" }, 404);
+      return ok(route, { application: updated });
+    }
+
+    if (path.match(/^\/api\/events\/[^/]+\/volunteer-applications\/[^/]+\/points$/) && method === "POST") {
+      const [, , , id, , applicationId] = path.split("/");
+      const failure = options.volunteerOperationErrors?.points;
+      if (failure) return json(route, { success: false, code: failure.code, message: failure.message || failure.code }, failure.status || 409);
+      let updated = null;
+      state.clubVolunteerApplicationsByEvent[id] = (state.clubVolunteerApplicationsByEvent[id] || []).map((application) => {
+        if (String(application._id) !== applicationId) return application;
+        updated = {
+          ...application,
+          pointsLedgerId: "volunteer-ledger-1",
+          pointsVerificationStatus: "pending",
+        };
+        return updated;
+      });
+      if (!updated) return json(route, { success: false, code: "APPLICATION_NOT_FOUND", message: "Application not found" }, 404);
+      return json(route, { success: true, data: { application: updated } }, 201);
     }
 
     if (path.match(/^\/api\/events\/[^/]+\/points-roster$/) && method === "GET") {

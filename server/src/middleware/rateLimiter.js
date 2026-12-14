@@ -193,6 +193,26 @@ export function createRegistrationRateLimiter(options = {}) {
 
 export const registrationRateLimiter = createRegistrationRateLimiter();
 
+export function createVolunteerMutationRateLimiter(options = {}) {
+  const windowMs = options.windowMs || 15 * 60 * 1000;
+  const max = options.max || Number(process.env.VOLUNTEER_RATE_LIMIT) || 30;
+  return rateLimit({
+    windowMs,
+    max,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test" && !options.enabledInTest,
+    handler: (_req, res) => res.status(429).json({
+      success: false,
+      code: "VOLUNTEER_RATE_LIMITED",
+      message: "Too many volunteer changes. Please try again later.",
+    }),
+  });
+}
+
+export const volunteerMutationRateLimiter = createVolunteerMutationRateLimiter();
+
 /**
  * Creates a rate limiter instance for authenticated dashboard / calendar read endpoints.
  * Disabled by default in tests unless `enabledInTest: true`.

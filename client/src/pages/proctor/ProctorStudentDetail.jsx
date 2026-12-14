@@ -5,7 +5,11 @@ import {
   verifyPointsLedger,
   verifyStudentProfile,
 } from "../../api/proctor.js";
-import { deriveCategoryProgress } from "../../utils/proctorPoints.js";
+import {
+  deriveCategoryProgress,
+  getLedgerSourceLabel,
+  getVolunteerHoursEvidence,
+} from "../../utils/proctorPoints.js";
 import {
   getLedgerStatusMeta,
   getProfileStatusMeta,
@@ -449,6 +453,8 @@ export default function ProctorStudentDetail() {
               const statusMeta = getLedgerStatusMeta(row);
               const note = getRejectedNote(row);
               const pending = isLedgerPending(row);
+              const sourceLabel = getLedgerSourceLabel(row);
+              const volunteerHours = getVolunteerHoursEvidence(row);
               const isBusy = ledgerAction?.id === row._id;
               const event = row.eventId;
               const schedule = event?.startTime
@@ -468,6 +474,18 @@ export default function ProctorStudentDetail() {
                       <div className="text-[10px] text-muted font-mono">
                         {row.categoryCode || "Uncategorised"} · {row.status}
                       </div>
+                      {sourceLabel && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <span className="inline-flex items-center rounded-full border border-accent/30 bg-raised px-2 py-0.5 text-[10px] font-bold text-accent">
+                            {sourceLabel}
+                          </span>
+                          {volunteerHours && (
+                            <span className="text-[11px] text-muted">
+                              {volunteerHours} · evidence only; points use the fixed EVENT_VOLUNTEER option
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-sm font-black text-accent tabular-nums">

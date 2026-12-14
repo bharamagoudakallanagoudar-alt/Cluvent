@@ -39,6 +39,7 @@ import { useCalendarMonth } from "../../hooks/useCalendarMonth.js";
 import VerificationBadge from "../../components/proctor/VerificationBadge.jsx";
 import { getProfileStatusMeta } from "../../utils/verification.js";
 import { SuccessCelebration } from "../../components/common/MotionHelpers.jsx";
+import VolunteerApplicationsSection from "../../components/student/VolunteerApplicationsSection.jsx";
 
 // Modular Student Dashboard Sections
 
@@ -64,6 +65,9 @@ export default function StudentDashboard() {
   const [pointsData, setPointsData] = useState(null);
   const [pointsLoading, setPointsLoading] = useState(true);
   const [pointsError, setPointsError] = useState(null);
+  const [volunteerApplications, setVolunteerApplications] = useState([]);
+  const [volunteerLoading, setVolunteerLoading] = useState(true);
+  const [volunteerError, setVolunteerError] = useState(null);
 
   // 3. Certificates state
   const [certificates, setCertificates] = useState([]);
@@ -140,6 +144,19 @@ export default function StudentDashboard() {
     }
   }, []);
 
+  const fetchVolunteerApplications = useCallback(async () => {
+    setVolunteerLoading(true);
+    setVolunteerError(null);
+    try {
+      const res = await api.get("/me/volunteer-applications");
+      setVolunteerApplications(res?.data?.applications || []);
+    } catch (err) {
+      setVolunteerError(err?.message || "Failed to load volunteer applications");
+    } finally {
+      setVolunteerLoading(false);
+    }
+  }, []);
+
   // Fetch certificates from /api/me/certificates
   const fetchCertificates = useCallback(async () => {
     setCertsLoading(true);
@@ -166,9 +183,10 @@ export default function StudentDashboard() {
 
   useEffect(() => {
     fetchPoints();
+    fetchVolunteerApplications();
     fetchCertificates();
     fetchPublicEvents();
-  }, [fetchPoints, fetchCertificates, fetchPublicEvents]);
+  }, [fetchPoints, fetchVolunteerApplications, fetchCertificates, fetchPublicEvents]);
 
   // Pure logic calculations
   const now = useMemo(() => new Date(), []);
@@ -315,6 +333,8 @@ export default function StudentDashboard() {
           />
         </div>
       </div>
+
+      <VolunteerApplicationsSection applications={volunteerApplications} ledger={pointsData?.ledger || []} loading={volunteerLoading} error={volunteerError} onRetry={fetchVolunteerApplications} />
 
       {/* 6. Section: My Registrations (Upcoming & Past tabs) */}
       <div data-testid="section-my-registrations">

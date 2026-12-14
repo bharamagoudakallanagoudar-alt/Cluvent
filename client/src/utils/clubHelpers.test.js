@@ -13,9 +13,42 @@ import {
   formatTokenLast4,
   mapScanApiResult,
   getPointsConfirmEligibility,
+  buildVolunteerRecruitmentPayload,
 } from "./clubHelpers.js";
 
 describe("clubHelpers pure functions", () => {
+  test("buildVolunteerRecruitmentPayload validates and normalizes recruitment fields", () => {
+    const values = {
+      volunteerEnabled: true,
+      volunteerRequired: "3",
+      volunteerRolesText: " Setup, Registration desk, ,",
+      volunteerDeadlineDate: "2026-12-20",
+      volunteerDeadlineTime: "18:30",
+    };
+    const enabled = buildVolunteerRecruitmentPayload(values, { hasVolunteerOption: true });
+    assert.equal(enabled.valid, true);
+    assert.deepEqual(enabled.payload, {
+      enabled: true,
+      required: 3,
+      roles: ["Setup", "Registration desk"],
+      deadline: "2026-12-20T18:30:00.000+05:30",
+    });
+
+    const unavailable = buildVolunteerRecruitmentPayload(values, { hasVolunteerOption: false });
+    assert.equal(unavailable.valid, true);
+    assert.equal(unavailable.payload.enabled, false);
+    assert.equal(unavailable.payload.required, 3);
+
+    assert.equal(
+      buildVolunteerRecruitmentPayload({ ...values, volunteerRequired: "0" }, { hasVolunteerOption: true }).valid,
+      false
+    );
+    assert.equal(
+      buildVolunteerRecruitmentPayload({ ...values, volunteerRolesText: Array(21).fill("Helper").join(",") }, { hasVolunteerOption: true }).valid,
+      false
+    );
+  });
+
   test("getEventStatusMeta maps all lifecycle statuses to CSS classes", () => {
     assert.deepEqual(getEventStatusMeta("pending"), {
       label: "Pending",

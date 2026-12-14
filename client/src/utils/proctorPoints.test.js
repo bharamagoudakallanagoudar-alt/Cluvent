@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_CATEGORY_CAP,
   deriveCategoryProgress,
+  getLedgerSourceLabel,
+  getVolunteerHoursEvidence,
 } from "./proctorPoints.js";
 
 test("deriveCategoryProgress - uses snapshot caps and labels, sorted by points", () => {
@@ -37,4 +39,15 @@ test("deriveCategoryProgress - defaults caps without snapshots and handles empty
   assert.equal(bars[0].percent, 50);
 
   assert.deepEqual(deriveCategoryProgress(), []);
+});
+
+test("volunteer source helpers identify volunteer evidence without changing attendee rows", () => {
+  const volunteer = { sourceType: "volunteer", hoursWorkedSnapshot: 2.5 };
+  const attendee = { sourceType: "attendee", hoursWorkedSnapshot: null };
+
+  assert.equal(getLedgerSourceLabel(volunteer), "Volunteer");
+  assert.equal(getVolunteerHoursEvidence(volunteer), "2.5 hours worked");
+  assert.equal(getLedgerSourceLabel(attendee), null);
+  assert.equal(getVolunteerHoursEvidence(attendee), null);
+  assert.equal(getVolunteerHoursEvidence({ sourceType: "volunteer", hoursWorkedSnapshot: null }), null);
 });

@@ -5,6 +5,20 @@
 
 export const DEFAULT_CATEGORY_CAP = 20;
 
+export function getLedgerSourceLabel(row) {
+  return row?.sourceType === "volunteer" ? "Volunteer" : null;
+}
+
+export function getVolunteerHoursEvidence(row) {
+  if (row?.sourceType !== "volunteer") return null;
+  if (row.hoursWorkedSnapshot === null || row.hoursWorkedSnapshot === undefined || row.hoursWorkedSnapshot === "") {
+    return null;
+  }
+  const hours = Number(row.hoursWorkedSnapshot);
+  if (!Number.isFinite(hours) || hours < 0) return null;
+  return `${hours} ${hours === 1 ? "hour" : "hours"} worked`;
+}
+
 export function deriveCategoryProgress(categoryBreakdown = {}, ledger = []) {
   const caps = new Map();
   const labels = new Map();

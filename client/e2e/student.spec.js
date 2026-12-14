@@ -15,10 +15,14 @@ test("student dashboard shows profile chip, verified/pending points, and ledger 
   await expect(chip).toContainText("Add your section to your profile.");
 
   const pointsSection = page.getByTestId("section-points-progress");
-  await expect(pointsSection).toContainText("Verified:");
+  await expect(pointsSection).toContainText("Verified");
   await expect(pointsSection).toContainText("20");
-  await expect(pointsSection).toContainText("Pending verification:");
+  await expect(pointsSection).toContainText("Pending verification");
   await expect(pointsSection).toContainText("10");
+  await expect(pointsSection).toContainText("Attendee points");
+  await expect(pointsSection).toContainText("Volunteer points");
+  await expect(pointsSection).toContainText("35");
+  await expect(page.getByTestId("volunteer-applications-section")).toContainText("No volunteer applications yet");
 
   const trail = page.getByTestId("section-your-trail");
   await expect(trail.getByText("Verified by Proctor")).toBeVisible();

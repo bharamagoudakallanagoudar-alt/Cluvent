@@ -1,118 +1,52 @@
-/**
- * client/src/components/student/PointsProgressSection.jsx
- *
- * Section 3: Institutional Activity Points Progress.
- * - Total points vs target (100 or 75 for lateral entry)
- * - College Events group (max 60)
- * - NGO / Volunteering group (max 40)
- * - Per-category degree cap notice (20 pts)
- * - No fake "Annual Target", no fake "Verified" wording.
- */
-
-import { Award, AlertCircle } from "lucide-react";
+import { Award, AlertCircle, Users, HeartHandshake } from "lucide-react";
+import { summarizeVolunteerSources } from "../../utils/volunteerHelpers.js";
 
 export default function PointsProgressSection({ pointsData, loading, error, onRetry }) {
-  if (error) {
-    return (
-      <div className="glass-panel p-5 rounded-3xl border border-rose-500/20 bg-rose-500/5 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>Couldn&apos;t load points progress.</span>
-        </div>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="font-bold underline hover:opacity-80"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
+  if (error) return (
+      <div className="glass-panel p-5 rounded-3xl border border-rose-500/20 bg-rose-500/5 text-xs text-rose-600 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /><span>Couldn&apos;t load points progress.</span></div>
+      <button type="button" onClick={onRetry} className="font-bold underline">Retry</button>
+    </div>
+  );
 
-  const pointsTotal = pointsData?.pointsTotal ?? 0;
-  const pointsVerified = pointsData?.pointsVerified ?? 0;
-  const pointsPending = pointsData?.pointsPendingVerification ?? 0;
-  const degreeTarget = pointsData?.degreeTarget ?? 100;
-  const percentage = Math.min(100, Math.round((pointsTotal / (degreeTarget || 100)) * 100));
-
-  const collegePts = pointsData?.groupTallies?.collegeEvents?.points ?? 0;
-  const collegeCap = pointsData?.groupTallies?.collegeEvents?.cap ?? 60;
-
-  const ngoPts = pointsData?.groupTallies?.ngoVolunteering?.points ?? 0;
-  const ngoCap = pointsData?.groupTallies?.ngoVolunteering?.cap ?? 40;
+  const total = pointsData?.pointsTotal ?? 0;
+  const verified = pointsData?.pointsVerified ?? 0;
+  const pending = pointsData?.pointsPendingVerification ?? 0;
+  const target = pointsData?.degreeTarget ?? 100;
+  const percent = Math.min(100, Math.round((total / (target || 100)) * 100));
+  const college = pointsData?.groupTallies?.collegeEvents || { points: 0, cap: 60 };
+  const ngo = pointsData?.groupTallies?.ngoVolunteering || { points: 0, cap: 40 };
+  const sources = summarizeVolunteerSources(pointsData?.sourceTallies);
+  const categories = Object.entries(pointsData?.categoryBreakdown || {});
 
   return (
-    <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-line bg-card/60 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-            <Award className="w-4 h-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-extrabold text-ink leading-tight">Activity Points</h2>
-            <span className="text-[11px] text-muted">
-              Institutional AICTE degree requirement
-            </span>
-          </div>
+    <section className="glass-panel p-5 sm:p-7 rounded-3xl border border-accent bg-card space-y-5" aria-labelledby="activity-points-title">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-card border border-accent flex items-center justify-center text-accent shrink-0"><Award className="w-5 h-5" aria-hidden="true" /></div>
+          <div className="min-w-0"><h2 id="activity-points-title" className="text-lg font-extrabold text-ink leading-tight">Activity Points</h2><p className="text-xs text-muted">Progress toward your degree requirement</p></div>
         </div>
-
-        {pointsData?.isLateralEntry && (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-line text-muted uppercase">
-            Lateral Entry
-          </span>
-        )}
+        {pointsData?.isLateralEntry && <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-line text-muted uppercase shrink-0">Lateral Entry</span>}
       </div>
 
-      {/* Main Meter */}
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between text-xs font-semibold tabular-nums">
-          <div className="text-ink">
-            <span className="text-2xl font-black text-accent">{loading ? "--" : pointsTotal}</span>
-            <span className="text-muted text-sm font-bold"> / {degreeTarget} pts</span>
-          </div>
-          <span className="text-muted font-bold">{loading ? "" : `${percentage}%`}</span>
-        </div>
-
-        <div className="w-full h-2.5 rounded-full bg-line/60 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-accent transition-all duration-500 ease-out"
-            style={{ width: `${loading ? 0 : percentage}%` }}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted tabular-nums pt-1">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
-            Verified: <strong className="text-ink font-bold">{loading ? "--" : pointsVerified}</strong>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
-            Pending verification: <strong className="text-ink font-bold">{loading ? "--" : pointsPending}</strong>
-          </span>
-        </div>
+      <div className="rounded-2xl border border-line bg-glass p-4 sm:p-5 space-y-3">
+        <div className="flex items-end justify-between gap-3"><div><span className="block text-[11px] uppercase tracking-wide text-muted">Total points</span><strong className="text-4xl sm:text-5xl font-black tracking-tight text-accent tabular-nums">{loading ? "--" : total}</strong><span className="ml-2 text-sm font-bold text-muted">/ {target} pts</span></div><span className="text-sm font-bold text-ink tabular-nums">{loading ? "" : `${percent}%`}</span></div>
+        <div className="h-3 w-full rounded-full bg-line overflow-hidden" role="progressbar" aria-label="Degree points progress" aria-valuenow={loading ? 0 : percent} aria-valuemin="0" aria-valuemax="100"><div className="h-full rounded-full bg-accent transition-all duration-500" style={{ width: `${loading ? 0 : percent}%` }} /></div>
+        <div className="grid grid-cols-2 gap-2 text-xs tabular-nums"><div className="rounded-xl border border-line p-3"><span className="text-muted block">Verified</span><strong className="text-ink">{loading ? "--" : verified} pts</strong></div><div className="rounded-xl border border-line p-3"><span className="text-muted block">Pending verification</span><strong className="text-ink">{loading ? "--" : pending} pts</strong></div></div>
       </div>
 
-      {/* Group Split (College 60, NGO 40) */}
-      <div className="grid grid-cols-2 gap-3 pt-2 border-t border-line text-xs tabular-nums">
-        <div className="p-3 rounded-2xl bg-glass border border-line space-y-1">
-          <div className="text-[11px] font-semibold text-muted">College Events</div>
-          <div className="text-base font-bold text-ink">
-            {loading ? "--" : collegePts} <span className="text-[11px] text-muted font-medium">/ {collegeCap} max</span>
-          </div>
-        </div>
-
-        <div className="p-3 rounded-2xl bg-glass border border-line space-y-1">
-          <div className="text-[11px] font-semibold text-muted">NGO &amp; Volunteering</div>
-          <div className="text-base font-bold text-ink">
-            {loading ? "--" : ngoPts} <span className="text-[11px] text-muted font-medium">/ {ngoCap} max</span>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs tabular-nums">
+        <div className="p-3 rounded-2xl bg-glass border border-line space-y-1"><div className="font-semibold text-muted">College Events</div><div className="text-base font-bold text-ink">{loading ? "--" : college.points} <span className="text-[11px] text-muted font-medium">/ {college.cap} max</span></div></div>
+        <div className="p-3 rounded-2xl bg-glass border border-line space-y-1"><div className="font-semibold text-muted">NGO &amp; Volunteering</div><div className="text-base font-bold text-ink">{loading ? "--" : ngo.points} <span className="text-[11px] text-muted font-medium">/ {ngo.cap} max</span></div></div>
       </div>
 
-      <div className="text-[10px] text-muted leading-tight">
-        * Category rule: Maximum 20 points credited per activity category under BMSCE guidelines.
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs tabular-nums">
+        <div className="rounded-2xl border border-line bg-glass p-3 space-y-2"><h3 className="inline-flex items-center gap-2 text-sm font-bold text-ink"><Users className="h-4 w-4 text-accent" aria-hidden="true" />Attendee points</h3><div className="font-semibold text-ink">{loading ? "--" : sources.attendee.total} total</div><p className="text-muted">{loading ? "--" : sources.attendee.verified} verified · {loading ? "--" : sources.attendee.pending} pending</p></div>
+        <div className="rounded-2xl border border-line bg-glass p-3 space-y-2"><h3 className="inline-flex items-center gap-2 text-sm font-bold text-ink"><HeartHandshake className="h-4 w-4 text-accent" aria-hidden="true" />Volunteer points</h3><div className="font-semibold text-ink">{loading ? "--" : sources.volunteer.total} total</div><p className="text-muted">{loading ? "--" : sources.volunteer.verified} verified · {loading ? "--" : sources.volunteer.pending} pending</p></div>
       </div>
-    </div>
+
+      {categories.length > 0 && <div className="border-t border-line pt-4"><h3 className="text-xs font-bold uppercase tracking-wide text-muted mb-2">Category breakdown · 20 point cap each</h3><ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">{categories.map(([code, value]) => <li key={code} className="flex min-w-0 justify-between gap-3 rounded-xl border border-line bg-glass px-3 py-2"><span className="truncate text-muted">{code.replaceAll("_", " ")}</span><strong className="shrink-0 text-ink">{loading ? "--" : value} / 20</strong></li>)}</ul></div>}
+      <p className="text-[10px] text-muted leading-tight">Pending points are included in the displayed total while Proctor verification is pending.</p>
+    </section>
   );
 }

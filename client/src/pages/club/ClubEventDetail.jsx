@@ -30,6 +30,7 @@ import {
 import EventFormModal from "../../components/club/EventFormModal.jsx";
 import CancelEventDialog from "../../components/club/CancelEventDialog.jsx";
 import ModalDialog from "../../components/common/ModalDialog.jsx";
+import VolunteerOperationsPanel from "../../components/club/VolunteerOperationsPanel.jsx";
 import {
   AlertCircle,
   AlertTriangle,
@@ -734,6 +735,8 @@ export default function ClubEventDetail() {
           </>
         )}
       </section>
+
+      <VolunteerOperationsPanel eventId={eventId} event={event} />
 
       {/* Activity Points Proposal & Proctor Verification */}
       <section className="rounded-2xl border border-line bg-card p-5 space-y-4">

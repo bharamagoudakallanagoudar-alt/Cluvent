@@ -66,6 +66,33 @@ export function getEventPointsRoster(eventId, { signal } = {}) {
   return api.get(`/events/${encodeURIComponent(eventId)}/points-roster`, { signal });
 }
 
+export function getEventVolunteerApplications(eventId, { signal } = {}) {
+  return api.get(`/events/${encodeURIComponent(eventId)}/volunteer-applications`, { signal });
+}
+
+export function reviewVolunteerApplication(eventId, applicationId, decision) {
+  return api.patch(
+    `/events/${encodeURIComponent(eventId)}/volunteer-applications/${encodeURIComponent(applicationId)}/review`,
+    { decision }
+  );
+}
+
+export function updateVolunteerAttendance(eventId, applicationId, attendanceStatus, hoursWorked) {
+  const payload = { attendanceStatus };
+  if (attendanceStatus === "attended") payload.hoursWorked = hoursWorked;
+  return api.patch(
+    `/events/${encodeURIComponent(eventId)}/volunteer-applications/${encodeURIComponent(applicationId)}/attendance`,
+    payload
+  );
+}
+
+export function proposeVolunteerPoints(eventId, applicationId) {
+  return api.post(
+    `/events/${encodeURIComponent(eventId)}/volunteer-applications/${encodeURIComponent(applicationId)}/points`,
+    {}
+  );
+}
+
 export function updateEventPointsRoster(eventId, roster) {
   return api.put(`/events/${encodeURIComponent(eventId)}/points-roster`, { roster });
 }

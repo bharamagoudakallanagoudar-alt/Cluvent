@@ -9,6 +9,7 @@ import LoginLog from "./LoginLog.js";
 import AuditLog from "./AuditLog.js";
 import ClubLeadership from "./ClubLeadership.js";
 import ActivityCategory from "./ActivityCategory.js";
+import VolunteerApplication from "./VolunteerApplication.js";
 
 export {
   User,
@@ -22,4 +23,5 @@ export {
   AuditLog,
   ClubLeadership,
   ActivityCategory,
+  VolunteerApplication,
 };

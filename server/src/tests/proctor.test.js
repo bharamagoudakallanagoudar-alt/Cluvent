@@ -744,6 +744,91 @@ describe("Task T22a - Proctor Role (Server-Side)", () => {
       expect(resDuplicate.status).toBe(409);
     });
 
+    it("exposes volunteer source and hour evidence on the scoped student detail ledger", async () => {
+      await PointsLedger.create({
+        userId: student1._id,
+        eventId: testEvent._id,
+        sourceType: "volunteer",
+        volunteerApplicationId: new mongoose.Types.ObjectId(),
+        hoursWorkedSnapshot: 3.5,
+        role: "Event setup",
+        categoryCode: "EVENT_VOLUNTEER",
+        categoryGroup: "college_events",
+        nominalPoints: 5,
+        points: 5,
+        status: "credited",
+        verification: { status: "pending" },
+      });
+
+      const res = await request(app)
+        .get(`/api/proctor/students/${student1._id}`)
+        .set("Authorization", `Bearer ${proctorToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.ledger).toHaveLength(1);
+      expect(res.body.data.ledger[0]).toMatchObject({
+        sourceType: "volunteer",
+        hoursWorkedSnapshot: 3.5,
+        verification: { status: "pending" },
+      });
+    });
+
+    it("uses the normal verify and reject flow for volunteer points and revokes rejected points", async () => {
+      await User.findByIdAndUpdate(student1._id, {
+        $inc: {
+          pointsTotal: 9,
+          pointsCollegeEvents: 9,
+          pointsNgoVolunteering: 9,
+          "pointsByCategory.EVENT_VOLUNTEER": 9,
+        },
+      });
+      const verifyLedger = await PointsLedger.create({
+        userId: student1._id,
+        eventId: testEvent._id,
+        sourceType: "volunteer",
+        hoursWorkedSnapshot: 2,
+        role: "Event setup",
+        categoryCode: "EVENT_VOLUNTEER",
+        categoryGroup: "college_events",
+        nominalPoints: 5,
+        points: 5,
+        status: "credited",
+        verification: { status: "pending" },
+      });
+      const rejectLedger = await PointsLedger.create({
+        userId: student1._id,
+        eventId: new mongoose.Types.ObjectId(),
+        sourceType: "volunteer",
+        hoursWorkedSnapshot: 4,
+        role: "Event teardown",
+        categoryCode: "EVENT_VOLUNTEER",
+        categoryGroup: "college_events",
+        nominalPoints: 4,
+        points: 4,
+        status: "credited",
+        verification: { status: "pending" },
+      });
+
+      const beforeReject = await User.findById(student1._id);
+      const verified = await request(app)
+        .patch(`/api/proctor/points/${verifyLedger._id}/verification`)
+        .set("Authorization", `Bearer ${proctorToken}`)
+        .send({ status: "verified" });
+      expect(verified.status).toBe(200);
+      expect(verified.body.data.ledgerEntry.verification.status).toBe("verified");
+
+      const rejected = await request(app)
+        .patch(`/api/proctor/points/${rejectLedger._id}/verification`)
+        .set("Authorization", `Bearer ${proctorToken}`)
+        .send({ status: "rejected", note: "Volunteer attendance could not be confirmed" });
+      expect(rejected.status).toBe(200);
+      expect(rejected.body.data.ledgerEntry.status).toBe("revoked");
+      expect(rejected.body.data.ledgerEntry.verification.status).toBe("rejected");
+
+      const afterReject = await User.findById(student1._id);
+      expect(afterReject.pointsTotal).toBe(beforeReject.pointsTotal - 4);
+    });
+
     it("points rejection: claims atomically, calls revokePointsAtomically, reduces pointsTotal/buckets, and race test", async () => {
       const ledger = await PointsLedger.create({
         userId: student1._id,

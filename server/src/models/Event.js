@@ -220,6 +220,11 @@ const eventSchema = new mongoose.Schema(
         default: null,
       },
     },
+    approvedApplicationIds: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: "VolunteerApplication",
+      default: [],
+    },
   },
   {
     timestamps: true,

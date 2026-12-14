@@ -14,6 +14,7 @@ import { checkEventConflict, createClubEvent, updateClubEvent } from "../../api/
 import { EVENT_CATEGORIES } from "../../utils/categories.js";
 import { formatIstChipTime } from "../../utils/calendarBucketing.js";
 import {
+  buildVolunteerRecruitmentPayload,
   fromIstFieldsToIso,
   toIstDateTimeFields,
   validateClubEventForm,
@@ -25,6 +26,9 @@ function buildInitialValues(mode, event, venues) {
     const s = toIstDateTimeFields(event.startTime);
     const e = toIstDateTimeFields(event.endTime);
     const d = toIstDateTimeFields(event.registrationDeadline || event.startTime);
+    const volunteerDeadline = toIstDateTimeFields(
+      event.volunteerRecruitment?.deadline || event.startTime
+    );
     return {
       title: event.title || "",
       description: event.description || "",
@@ -42,6 +46,13 @@ function buildInitialValues(mode, event, venues) {
       skillsText: Array.isArray(event.skillsTagged) ? event.skillsTagged.join(", ") : "",
       activityCategoryId: event.activityCategorySnapshot?.categoryId?.toString() || "",
       activityOptionKey: event.activityCategorySnapshot?.defaultOptionKey || "",
+      volunteerEnabled: Boolean(event.volunteerRecruitment?.enabled),
+      volunteerRequired: String(event.volunteerRecruitment?.required ?? 0),
+      volunteerRolesText: Array.isArray(event.volunteerRecruitment?.roles)
+        ? event.volunteerRecruitment.roles.join(", ")
+        : "",
+      volunteerDeadlineDate: volunteerDeadline.dateStr,
+      volunteerDeadlineTime: volunteerDeadline.timeStr,
     };
   }
 
@@ -65,6 +76,11 @@ function buildInitialValues(mode, event, venues) {
     skillsText: "",
     activityCategoryId: "",
     activityOptionKey: "",
+    volunteerEnabled: false,
+    volunteerRequired: "0",
+    volunteerRolesText: "",
+    volunteerDeadlineDate: defaultDate,
+    volunteerDeadlineTime: "09:00",
   };
 }
 
@@ -114,6 +130,12 @@ export default function EventFormModal({
         (c) => (c._id || c.id)?.toString() === String(values.activityCategoryId)
       ) || null,
     [categories, values.activityCategoryId]
+  );
+  const activityOptions = isApprovedEdit
+    ? event?.activityCategorySnapshot?.options || []
+    : selectedActCategory?.options || [];
+  const hasVolunteerOption = activityOptions.some(
+    (option) => option.optionKey === "EVENT_VOLUNTEER"
   );
 
   // Live venue clash detection (skipped when venue/time locked on approved edit)
@@ -195,6 +217,9 @@ export default function EventFormModal({
       ...prev,
       activityCategoryId: catId,
       activityOptionKey: catId ? defaultOpt : "",
+      volunteerEnabled: catId && matched?.options?.some(
+        (option) => option.optionKey === "EVENT_VOLUNTEER"
+      ) ? prev.volunteerEnabled : false,
     }));
   };
 
@@ -211,6 +236,15 @@ export default function EventFormModal({
       setSubmitError(validation.error);
       return;
     }
+
+    const volunteerRecruitment = buildVolunteerRecruitmentPayload(values, {
+      hasVolunteerOption,
+    });
+    if (!volunteerRecruitment.valid) {
+      setSubmitError(volunteerRecruitment.error);
+      return;
+    }
+    validation.payload.volunteerRecruitment = volunteerRecruitment.payload;
 
     setSubmitting(true);
     setSubmitError(null);
@@ -569,6 +603,99 @@ export default function EventFormModal({
             </select>
           </div>
         </div>
+
+        {/* Volunteer recruitment */}
+        <section
+          aria-labelledby="ev-volunteer-heading"
+          className="rounded-2xl border border-line bg-card p-4 space-y-3"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div className="min-w-0">
+              <h3 id="ev-volunteer-heading" className="text-sm font-bold text-ink">
+                Volunteer recruitment
+              </h3>
+              <p className="text-[11px] text-muted mt-1">
+                Set volunteer roles and an application deadline for this event.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink shrink-0">
+              <input
+                id="ev-volunteer-enabled"
+                type="checkbox"
+                checked={values.volunteerEnabled}
+                disabled={submitting || !hasVolunteerOption}
+                onChange={(e) => handleField("volunteerEnabled", e.target.checked)}
+                className="h-4 w-4 rounded border-line text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+              />
+              Enable recruitment
+            </label>
+          </div>
+
+          {!hasVolunteerOption && (
+            <p role="status" className="rounded-xl border tone-info p-3 text-[11px]">
+              Choose an activity category with an EVENT_VOLUNTEER option to enable volunteer
+              recruitment.
+            </p>
+          )}
+
+          <fieldset
+            disabled={submitting || !hasVolunteerOption}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3 disabled:opacity-60"
+          >
+            <div>
+              <label htmlFor="ev-volunteer-required" className="block text-[11px] font-semibold text-ink mb-1">
+                Volunteer slots
+              </label>
+              <input
+                id="ev-volunteer-required"
+                type="number"
+                min={0}
+                max={500}
+                step={1}
+                value={values.volunteerRequired}
+                onChange={(e) => handleField("volunteerRequired", e.target.value)}
+                className="w-full min-w-0 px-3 py-2 rounded-xl border border-line bg-raised text-xs text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-accent"
+              />
+            </div>
+            <div>
+              <label htmlFor="ev-volunteer-roles" className="block text-[11px] font-semibold text-ink mb-1">
+                Volunteer roles (comma separated)
+              </label>
+              <input
+                id="ev-volunteer-roles"
+                type="text"
+                maxLength={1600}
+                value={values.volunteerRolesText}
+                onChange={(e) => handleField("volunteerRolesText", e.target.value)}
+                placeholder="Setup, Registration desk"
+                className="w-full min-w-0 px-3 py-2 rounded-xl border border-line bg-raised text-xs text-ink focus-visible:outline-2 focus-visible:outline-accent"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <span className="block text-[11px] font-semibold text-ink mb-1">
+                Volunteer application deadline (IST)
+              </span>
+              <div className="grid grid-cols-2 gap-2 max-w-sm">
+                <input
+                  id="ev-volunteer-deadline-date"
+                  aria-label="Volunteer application deadline date (IST)"
+                  type="date"
+                  value={values.volunteerDeadlineDate}
+                  onChange={(e) => handleField("volunteerDeadlineDate", e.target.value)}
+                  className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                />
+                <input
+                  id="ev-volunteer-deadline-time"
+                  aria-label="Volunteer application deadline time (IST)"
+                  type="time"
+                  value={values.volunteerDeadlineTime}
+                  onChange={(e) => handleField("volunteerDeadlineTime", e.target.value)}
+                  className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                />
+              </div>
+            </div>
+          </fieldset>
+        </section>
 
         {/* Skills & Poster */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
