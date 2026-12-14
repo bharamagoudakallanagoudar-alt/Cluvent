@@ -1127,6 +1127,12 @@ body,
   border-color: var(--cat-tech-border);
 }
 
+.google-signin-unconfigured {
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  background-color: color-mix(in srgb, var(--accent) 7%, var(--card-bg));
+  color: var(--ink);
+}
+
 .tone-warning {
   background-color: rgba(245, 158, 11, 0.12);
   color: #92400E;

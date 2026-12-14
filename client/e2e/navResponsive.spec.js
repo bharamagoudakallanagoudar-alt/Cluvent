@@ -94,6 +94,29 @@ test("public pages fit the requested mobile, tablet, and desktop widths", async 
   await context.close();
 });
 
+test("Google sign-in button stays within its container at 360px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await installApiMocks(page, { user: null });
+  await mockGoogleSdk(page);
+  await seedSession(page, { user: null });
+
+  await page.goto("/login");
+  await expect(page.getByTestId("mock-google-button")).toBeVisible();
+
+  const widths = await page.evaluate(() => {
+    const button = document.querySelector('[data-testid="google-signin-button"]');
+    return {
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      container: button.clientWidth,
+      renderedButton: window.__gsiRenderedWidth,
+    };
+  });
+
+  expect(widths.document).toBeLessThanOrEqual(360);
+  expect(widths.renderedButton).toBeLessThanOrEqual(widths.container);
+});
+
 test("mobile navbar keeps Log in visible and role dropdowns work by keyboard and touch", async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 360, height: 800 },

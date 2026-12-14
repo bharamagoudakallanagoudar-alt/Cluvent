@@ -41,6 +41,9 @@ if (process.env.TRUST_PROXY) {
 // ---------------------------------------------------------------------------
 app.use(
   helmet({
+    // Google Identity Services uses a popup for its credential callback.
+    // Allow that popup to retain its opener so the GIS flow can complete.
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     crossOriginResourcePolicy: { policy: "cross-origin" },
     referrerPolicy: { policy: "no-referrer" },
   })
