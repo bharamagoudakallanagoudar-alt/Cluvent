@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "@jest/globals";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, jest } from "@jest/globals";
 import request from "supertest";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
@@ -41,6 +41,7 @@ describe("Volunteer application APIs", () => {
   }, 30000);
 
   afterAll(async () => { await mongoose.disconnect(); await mongoServer.stop(); });
+  afterEach(() => { jest.restoreAllMocks(); });
   beforeEach(async () => {
     await Promise.all([Event.deleteMany({}), VolunteerApplication.deleteMany({}), PointsLedger.deleteMany({})]);
     event = await Event.create({
@@ -76,6 +77,79 @@ describe("Volunteer application APIs", () => {
     const rejectedApp = await VolunteerApplication.create({ eventId: event._id, userId: rejectedApplicant._id });
     const rejected = await request(app).patch(`/api/events/${event.id}/volunteer-applications/${rejectedApp.id}/review`).set("Authorization", `Bearer ${leadToken}`).send({ decision: "reject" });
     expect(rejected.status).toBe(200); expect(rejected.body.data.application.status).toBe("rejected");
+  });
+
+  it("returns only volunteer points verification states using one projected lookup for the roster", async () => {
+    const roles = ["Pending Role", "Verified Role", "Rejected Role", "Unproposed Role"];
+    const applicants = await Promise.all(roles.map((role, index) => User.create({
+      name: `Roster Student ${index + 1}`,
+      email: `roster.student.${index + 1}@bmsce.ac.in`,
+      passwordHash: "hash",
+      role: "student",
+      accountStatus: "active",
+    })));
+    const applications = await Promise.all(applicants.map((applicant, index) => VolunteerApplication.create({
+      eventId: event._id,
+      userId: applicant._id,
+      role: roles[index],
+    })));
+
+    const ledgerStates = [
+      { application: applications[0], verification: "pending", status: "credited" },
+      { application: applications[1], verification: "verified", status: "credited" },
+      // Proctor rejection revokes the ledger row but keeps verification.status rejected.
+      { application: applications[2], verification: "rejected", status: "revoked" },
+    ];
+    const ledgerEntries = await Promise.all(ledgerStates.map(({ application, verification, status }) =>
+      PointsLedger.create({
+        userId: application.userId,
+        eventId: event._id,
+        sourceType: "volunteer",
+        volunteerApplicationId: application._id,
+        role: "EVENT_VOLUNTEER",
+        categoryCode: "COLLEGE_FESTS",
+        categoryGroup: "college_events",
+        nominalPoints: 987654,
+        points: 987654,
+        status,
+        verification: { status: verification, by: proctor._id, note: "PRIVATE_TEST_NOTE" },
+      })
+    ));
+    await Promise.all(ledgerEntries.map((ledger, index) =>
+      VolunteerApplication.updateOne({ _id: applications[index]._id }, { $set: { pointsLedgerId: ledger._id } })
+    ));
+
+    const ledgerFindSpy = jest.spyOn(PointsLedger, "find");
+    const roster = await request(app)
+      .get(`/api/events/${event.id}/volunteer-applications`)
+      .set("Authorization", `Bearer ${leadToken}`);
+
+    expect(roster.status).toBe(200);
+    expect(ledgerFindSpy).toHaveBeenCalledTimes(1);
+    expect(ledgerFindSpy.mock.calls[0][0]._id.$in.map(String).sort()).toEqual(
+      ledgerEntries.map((ledger) => String(ledger._id)).sort()
+    );
+    expect(ledgerFindSpy.mock.results[0].value._fields).toEqual({
+      _id: 1,
+      "verification.status": 1,
+    });
+
+    const rosterByRole = new Map(roster.body.data.applications.map((application) => [application.role, application]));
+    expect(rosterByRole.get("Pending Role").pointsVerificationStatus).toBe("pending");
+    expect(rosterByRole.get("Verified Role").pointsVerificationStatus).toBe("verified");
+    expect(rosterByRole.get("Rejected Role").pointsVerificationStatus).toBe("rejected");
+    expect(rosterByRole.get("Unproposed Role").pointsVerificationStatus).toBe("not_proposed");
+
+    const responseText = JSON.stringify(roster.body.data.applications);
+    expect(responseText).not.toContain("987654");
+    expect(responseText).not.toContain(String(proctor._id));
+    expect(responseText).not.toContain("PRIVATE_TEST_NOTE");
+    for (const application of roster.body.data.applications) {
+      expect(application.userId.email).toBeUndefined();
+      expect(application.points).toBeUndefined();
+      expect(application.verification).toBeUndefined();
+      expect(application.pointsVerificationStatus).toMatch(/^(not_proposed|pending|verified|rejected)$/);
+    }
   });
 
   it("reviews applications, records attendance, and proposes frozen volunteer points", async () => {

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import User from "../models/User.js";
+import PointsLedger from "../models/PointsLedger.js";
 import VolunteerApplication from "../models/VolunteerApplication.js";
 import AuditLog from "../models/AuditLog.js";
 import { approveVolunteerApplication } from "../services/volunteerApplication.service.js";
@@ -64,7 +65,33 @@ export async function getEventVolunteerRoster(req, res, next) {
       .populate("userId", "name branch year rollNo")
       .select("eventId userId role status createdAt reviewedAt attendanceStatus hoursWorked pointsLedgerId")
       .sort({ createdAt: 1 }).lean();
-    return res.status(200).json({ success: true, data: { applications } });
+
+    const ledgerIds = applications
+      .map((application) => application.pointsLedgerId)
+      .filter(Boolean);
+    const ledgerRows = ledgerIds.length
+      ? await PointsLedger.find({ _id: { $in: ledgerIds } })
+        .select("_id verification.status")
+        .lean()
+      : [];
+    const verificationByLedgerId = new Map(
+      ledgerRows.map((ledger) => [String(ledger._id), ledger.verification?.status])
+    );
+
+    const applicationsWithPointsStatus = applications.map((application) => {
+      const verificationStatus = application.pointsLedgerId
+        ? verificationByLedgerId.get(String(application.pointsLedgerId))
+        : null;
+      const pointsVerificationStatus = !application.pointsLedgerId
+        ? "not_proposed"
+        : verificationStatus === "verified" || verificationStatus === "rejected"
+          ? verificationStatus
+          : "pending";
+
+      return { ...application, pointsVerificationStatus };
+    });
+
+    return res.status(200).json({ success: true, data: { applications: applicationsWithPointsStatus } });
   } catch (error) { next(error); }
 }
 
