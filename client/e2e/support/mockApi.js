@@ -333,6 +333,7 @@ export async function mockGoogleSdk(page) {
 export async function installApiMocks(page, options = {}) {
   const state = {
     user: options.user ?? null,
+    publicEventsRequests: 0,
     profileStatus: "unverified",
     ledgerStatus: {
       led1: { status: "pending", note: null },
@@ -503,6 +504,13 @@ export async function installApiMocks(page, options = {}) {
     }
 
     if (path === "/api/public/events") {
+      state.publicEventsRequests += 1;
+      const shouldFail = typeof options.publicEventsError === "function"
+        ? options.publicEventsError({ requestCount: state.publicEventsRequests })
+        : options.publicEventsError;
+      if (shouldFail) {
+        return json(route, { success: false, message: "Events are temporarily unavailable." }, 503);
+      }
       return ok(route, { events: options.publicEvents ?? [] });
     }
 

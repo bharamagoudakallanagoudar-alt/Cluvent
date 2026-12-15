@@ -30,7 +30,6 @@
 | Name | Required | Description |
 |---|---|---|
 | `VITE_API_URL` | ✅ prod | Full server base URL, e.g. `https://cluvent-api.onrender.com`.<br>Works with or without a trailing `/api`. |
-| `VITE_SHOW_SAMPLE_FALLBACK` | optional | Set to `false` in production to hide demo data |
 
 ---
 

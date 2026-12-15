@@ -8,6 +8,7 @@ import AuditLog from "../models/AuditLog.js";
 import { getJwtSecret } from "../middleware/auth.js";
 import { parseUserAgent } from "../utils/userAgent.js";
 import { sendPasswordResetEmail, sendPasswordChangedEmail } from "../services/mailer.service.js";
+import { logServerError } from "../utils/logServerError.js";
 import {
   ALLOWED_BRANCHES,
   isValidUsn,
@@ -153,7 +154,7 @@ const recordLoginLog = async ({ user, req, success, failureReason = null, sessio
       loggedInAt: new Date(),
     });
   } catch (err) {
-    console.error("[LOGIN LOG ERROR] Failed to record login log:", err.message);
+    logServerError("auth.recordLoginLog", err);
   }
 };
 

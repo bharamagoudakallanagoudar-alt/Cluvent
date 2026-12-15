@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { logServerError } from "../utils/logServerError.js";
 
 let customTestTransport = null;
 
@@ -36,9 +37,9 @@ function getSmtpConfig() {
 /**
  * Sends a transactional email using env SMTP settings or test transport.
  * Never throws: mailer failures log safely and allow neutral API responses.
- * In non-production only, prints dev fallback link with explicit [DEV ONLY] label.
+ * Reset links and recipient addresses are never written to logs.
  */
-export async function sendMail({ to, subject, text, devLogLink = null }) {
+export async function sendMail({ to, subject, text }) {
   const isProd = process.env.NODE_ENV === "production";
 
   if (customTestTransport) {
@@ -47,22 +48,16 @@ export async function sendMail({ to, subject, text, devLogLink = null }) {
       const from = cfg.from || "no-reply@example.test";
       await customTestTransport.sendMail({ from, to, subject, text });
       return { delivered: true };
-    } catch {
-      if (!isProd && devLogLink) {
-        console.info(`[DEV ONLY] Mailer fallback reset link: ${devLogLink}`);
-      } else {
-        console.error("[MAILER ERROR] Failed to deliver email notification.");
-      }
+    } catch (error) {
+      logServerError("mailer.sendMail", error);
       return { delivered: false };
     }
   }
 
   const cfg = getSmtpConfig();
   if (!cfg.configured) {
-    if (!isProd && devLogLink) {
-      console.info(`[DEV ONLY] SMTP not configured. Password reset link: ${devLogLink}`);
-    } else if (isProd) {
-      console.error("[MAILER ERROR] Email transport is not configured.");
+    if (isProd) {
+      logServerError("mailer.sendMail", new Error("Email transport is not configured."));
     }
     return { delivered: false };
   }
@@ -84,12 +79,8 @@ export async function sendMail({ to, subject, text, devLogLink = null }) {
       text,
     });
     return { delivered: true };
-  } catch {
-    if (!isProd && devLogLink) {
-      console.info(`[DEV ONLY] Mailer send failed. Password reset link: ${devLogLink}`);
-    } else {
-      console.error("[MAILER ERROR] Failed to deliver email notification.");
-    }
+  } catch (error) {
+    logServerError("mailer.sendMail", error);
     return { delivered: false };
   }
 }

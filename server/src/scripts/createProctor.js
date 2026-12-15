@@ -184,9 +184,13 @@ export async function runCreateProctor(options = {}) {
     };
   }
 
-  // Find an admin user to attribute creation to, or fallback to proctor's own id
+  // Proctor creation must have an existing admin to attribute the sensitive action to.
   const adminUser = await User.findOne({ role: "admin" }).lean();
-  const createdById = adminUser ? adminUser._id : new mongoose.Types.ObjectId();
+  if (!adminUser) {
+    if (shouldDisconnect) await mongoose.disconnect();
+    throw new Error("Cannot create a proctor without an existing admin account.");
+  }
+  const createdById = adminUser._id;
 
   const proctor = await User.create({
     name,

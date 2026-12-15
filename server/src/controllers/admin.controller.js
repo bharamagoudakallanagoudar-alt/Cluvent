@@ -131,9 +131,7 @@ export const approveClubLead = async (req, res, next) => {
     }
 
     // Log notification per PRD/TASKS.md
-    console.log(
-      `[EMAIL NOTIFICATION] To: ${updatedUser.email} | Subject: Account Approved | Club: ${claimedClub.name}`
-    );
+    console.log("[EMAIL NOTIFICATION] Account approved for club lead.");
 
     return res.status(200).json({
       success: true,
@@ -197,9 +195,7 @@ export const rejectClubLead = async (req, res, next) => {
     }
 
     // Log notification per PRD/TASKS.md
-    console.log(
-      `[EMAIL NOTIFICATION] To: ${updatedUser.email} | Subject: Account Rejected | Reason: ${reason.trim()}`
-    );
+    console.log("[EMAIL NOTIFICATION] Club lead application rejected.");
 
     return res.status(200).json({
       success: true,
@@ -256,9 +252,7 @@ export const suspendClubLead = async (req, res, next) => {
     await Club.findOneAndUpdate({ leadId: updatedUser._id }, { leadId: null });
 
     // Log notification per PRD/TASKS.md
-    console.log(
-      `[EMAIL NOTIFICATION] To: ${updatedUser.email} | Subject: Account Suspended | Message: Your club lead account has been suspended.`
-    );
+    console.log("[EMAIL NOTIFICATION] Club lead account suspended.");
 
     return res.status(200).json({
       success: true,

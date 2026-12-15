@@ -4,17 +4,11 @@ export const connectDB = async () => {
   const mongoUri = process.env.MONGO_URI;
 
   if (!mongoUri) {
-    console.warn("⚠️ MONGO_URI is not defined in environment variables.");
-    return false;
+    throw new Error("MONGO_URI environment variable is required.");
   }
 
-  try {
-    const conn = await mongoose.connect(mongoUri);
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
-    return true;
-  } catch (error) {
-    console.error(`❌ MongoDB Connection Error: ${error.message}`);
-    return false;
-  }
+  const conn = await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10_000 });
+  console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
+  return true;
 };
 

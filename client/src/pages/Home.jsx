@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { CATEGORY_CHIPS } from "../utils/categories.js";
-import { SAMPLE_FALLBACK_EVENTS } from "../mock/sampleData.js";
 import EventCard from "../components/home/EventCard.jsx";
 import EventDetailsModal from "../components/home/EventDetailsModal.jsx";
 import StatsStrip from "../components/home/StatsStrip.jsx";
@@ -24,11 +23,6 @@ import {
   MapPin,
 } from "lucide-react";
 
-const SHOW_SAMPLE_FALLBACK =
-  import.meta.env.VITE_SHOW_SAMPLE_FALLBACK !== undefined
-    ? import.meta.env.VITE_SHOW_SAMPLE_FALLBACK === "true"
-    : false;
-
 export default function Home() {
   const [events, setEvents] = useState([]);
   const [activeCategory, setActiveCategory] = useState("All");
@@ -36,7 +30,6 @@ export default function Home() {
   const [totalPages, setTotalPages] = useState(1);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [isSampleFallback, setIsSampleFallback] = useState(false);
   const [errorState, setErrorState] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [retryCountdown, setRetryCountdown] = useState(0);
@@ -108,17 +101,9 @@ export default function Home() {
         setPage(targetPage);
         setTotalPages(pagesCount);
       } else {
-        if (incomingEvents.length === 0 && targetCategory === "All" && SHOW_SAMPLE_FALLBACK) {
-          setEvents(SAMPLE_FALLBACK_EVENTS);
-          setIsSampleFallback(true);
-          setPage(1);
-          setTotalPages(1);
-        } else {
-          setEvents(incomingEvents);
-          setIsSampleFallback(false);
-          setPage(1);
-          setTotalPages(pagesCount);
-        }
+        setEvents(incomingEvents);
+        setPage(1);
+        setTotalPages(pagesCount);
       }
       setErrorState(null);
     } catch (err) {
@@ -143,18 +128,10 @@ export default function Home() {
           message: "Too many requests, please try again in a minute.",
         });
       } else {
-        if (targetCategory === "All" && SHOW_SAMPLE_FALLBACK && !isAppend) {
-          setEvents(SAMPLE_FALLBACK_EVENTS);
-          setIsSampleFallback(true);
-          setPage(1);
-          setTotalPages(1);
-          setErrorState(null);
-        } else {
-          setErrorState({
-            isRateLimit: false,
-            message: err.message || "Failed to load events. Please try again.",
-          });
-        }
+        setErrorState({
+          isRateLimit: false,
+          message: err.message || "Failed to load events. Please try again.",
+        });
       }
     } finally {
       if (abortControllerRef.current === controller) {
@@ -234,7 +211,7 @@ export default function Home() {
   };
 
   const handleLoadMore = () => {
-    if (loadingMore || page >= totalPages || isSampleFallback) return;
+    if (loadingMore || page >= totalPages) return;
     fetchEvents(activeCategory, page + 1, true);
   };
 
@@ -391,12 +368,7 @@ export default function Home() {
             </div>
 
             <div className="flex items-center gap-2">
-              {isSampleFallback ? (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted bg-muted/10 border border-line px-2.5 py-0.5 rounded-full select-none">
-                  <span className="w-1.5 h-1.5 rounded-full bg-muted/60 shrink-0" aria-hidden="true" />
-                  <span>Sample events</span>
-                </span>
-              ) : events.length > 0 ? (
+              {events.length > 0 ? (
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full select-none">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
                   <span>Live campus events</span>
@@ -585,7 +557,7 @@ export default function Home() {
               </div>
 
               {/* Load More Button */}
-              {!isSampleFallback && page < totalPages && (
+              {page < totalPages && (
                 <div className="mt-8 text-center">
                   <button
                     type="button"
@@ -682,3 +654,4 @@ export default function Home() {
     </div>
   );
 }
+
