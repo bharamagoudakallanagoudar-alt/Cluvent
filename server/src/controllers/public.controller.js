@@ -3,6 +3,7 @@ import Event from "../models/Event.js";
 import Club from "../models/Club.js";
 import Registration from "../models/Registration.js";
 import Certificate from "../models/Certificate.js";
+import { logServerError } from "../utils/logServerError.js";
 
 // In-memory cache for public events list (TTL 30s, max 100 entries)
 const publicEventsCache = new Map();
@@ -303,7 +304,8 @@ export async function getPublicEvents(req, res) {
     }
 
     return res.status(200).json(responsePayload);
-  } catch {
+  } catch (error) {
+    logServerError("public.getPublicEvents", error);
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
@@ -446,7 +448,8 @@ export async function getPublicCalendar(req, res) {
     }
 
     return res.status(200).json(responsePayload);
-  } catch {
+  } catch (error) {
+    logServerError("public.getPublicCalendar", error);
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
@@ -525,7 +528,8 @@ export async function getPublicStats(req, res) {
         certificatesIssued,
       };
     });
-  } catch {
+  } catch (error) {
+    logServerError("public.getPublicStats", error);
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
@@ -556,7 +560,8 @@ export async function getPublicClubs(req, res) {
 
       return { clubs };
     });
-  } catch {
+  } catch (error) {
+    logServerError("public.getPublicClubs", error);
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",

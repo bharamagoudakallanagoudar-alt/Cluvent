@@ -71,6 +71,42 @@ test.describe("UI-POLISH-1 Landing Page Redesign", () => {
     await ctx.close();
   });
 
+  test("event API failure shows a retryable error and never substitutes sample events", async ({ page }) => {
+    const state = await installApiMocks(page, {
+      publicEvents: [
+        {
+          id: "recovered-event",
+          title: "Recovery Workshop",
+          category: "Technical",
+          startTime: "2026-12-20T09:00:00.000Z",
+          endTime: "2026-12-20T10:00:00.000Z",
+          capacity: 40,
+          seatsLeft: 40,
+          clubName: "Protocol Club",
+          venueName: "Seminar Hall",
+        },
+      ],
+      // React StrictMode can issue a second mount request before a manual retry.
+      publicEventsError: ({ requestCount }) => requestCount <= 2,
+    });
+    await seedSession(page, { user: null, theme: "light" });
+    await page.goto("/");
+
+    await expect(page.getByText("Unable to load events")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+    await expect(page.getByText("Sample events", { exact: true })).toHaveCount(0);
+    await expect(
+      page.locator("#events").getByText(/Hack Night 2026|Git and GitHub for Beginners/)
+    ).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(
+      page.getByTestId("event-month-groups").getByRole("heading", { name: "Recovery Workshop" })
+    ).toBeVisible();
+    expect(state.publicEventsRequests).toBeGreaterThanOrEqual(3);
+    await expect(page.getByText("Sample events", { exact: true })).toHaveCount(0);
+  });
+
   test("clubs section uses static grid under 4 clubs, marquee at >= 4 clubs with pause controls and zero lead PII", async ({
     browser,
   }) => {

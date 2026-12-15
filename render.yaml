@@ -36,8 +36,6 @@ services:
     envVars:
       - key: VITE_API_URL
         value: https://cluvent-demo-api-2026.onrender.com
-      - key: VITE_SHOW_SAMPLE_FALLBACK
-        value: "true"
       - key: VITE_ALLOWED_EMAIL_DOMAIN
         value: bmsce.ac.in
     routes:

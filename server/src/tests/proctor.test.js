@@ -1058,5 +1058,27 @@ describe("Task T22a - Proctor Role (Server-Side)", () => {
       expect(assignment).toBeDefined();
       expect(assignment.sections).toEqual(["C", "D"]);
     });
+
+    it("refuses to create a proctor without an existing admin and writes nothing", async () => {
+      await User.findByIdAndDelete(adminUser._id);
+
+      const createOptions = {
+        name: "Dr. No Admin",
+        email: "no.admin@bmsce.ac.in",
+        branch: "CSE",
+        batch: "23",
+        sections: "C,D",
+        apply: true,
+        db: mongoose.connection.name || mongoose.connection.db?.databaseName,
+        log: false,
+      };
+
+      await expect(runCreateProctor(createOptions)).rejects.toThrow(
+        "Cannot create a proctor without an existing admin account."
+      );
+      expect(await User.findOne({ email: createOptions.email })).toBeNull();
+      expect(await ProctorAssignment.countDocuments({ proctorId: { $exists: true } })).toBe(2);
+      expect(await AuditLog.countDocuments({ action: "CREATE_PROCTOR" })).toBe(0);
+    });
   });
 });

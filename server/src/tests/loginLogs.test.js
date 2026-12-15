@@ -536,10 +536,11 @@ describe("T4 Login Logs, Account Lockout & Audit Middleware Suite", () => {
       expect(res.body.success).toBe(true);
       expect(res.body.message).toBe("Response succeeded despite audit error");
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("[AUDIT LOG ERROR]"),
-        expect.stringContaining("Simulated DB failure")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith({
+        operation: "audit.record",
+        message: "Simulated DB failure",
+        stack: expect.stringContaining("Error: Simulated DB failure"),
+      });
 
       createSpy.mockRestore();
       consoleSpy.mockRestore();

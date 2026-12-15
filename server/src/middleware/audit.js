@@ -1,5 +1,6 @@
 import AuditLog from "../models/AuditLog.js";
 import { sanitizeAuditDetails } from "../utils/auditSanitizer.js";
+import { logServerError } from "../utils/logServerError.js";
 
 /**
  * Reusable audit middleware that intercepts res.json on 2xx responses.
@@ -45,7 +46,7 @@ export function audit(action, targetType, getTargetId, getDetails, options = {})
             details: sanitizedDetails,
           });
         } catch (err) {
-          console.error("[AUDIT LOG ERROR] Failed to record audit log:", err.message);
+          logServerError("audit.record", err);
         }
       }
 

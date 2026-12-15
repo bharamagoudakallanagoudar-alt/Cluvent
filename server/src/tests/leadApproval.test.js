@@ -263,14 +263,12 @@ describe("T3 Club Lead Approval Suite", () => {
       const updatedClub = await Club.findById(club._id);
       expect(updatedClub.leadId.toString()).toBe(pendingLead._id.toString());
 
-      // Verify email console line printed and never logs passwords/tokens
+      // Notification logging must not expose the recipient or credentials.
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining("[EMAIL NOTIFICATION]")
       );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining(pendingLead.email)
-      );
       const logOutput = consoleSpy.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(logOutput).not.toContain(pendingLead.email);
       expect(logOutput).not.toMatch(/password/i);
       expect(logOutput).not.toMatch(/Bearer/i);
 
@@ -433,17 +431,13 @@ describe("T3 Club Lead Approval Suite", () => {
       expect(updatedUser.approvedBy).toBeNull();
       expect(updatedUser.approvedAt).toBeNull();
 
-      // Verify email console line printed and never logs passwords/tokens
+      // Notification logging must not expose the recipient, reason, or credentials.
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining("[EMAIL NOTIFICATION]")
       );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining(pendingLead.email)
-      );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining(reason)
-      );
       const logOutput = consoleSpy.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(logOutput).not.toContain(pendingLead.email);
+      expect(logOutput).not.toContain(reason);
       expect(logOutput).not.toMatch(/password/i);
       expect(logOutput).not.toMatch(/Bearer/i);
 
@@ -561,14 +555,12 @@ describe("T3 Club Lead Approval Suite", () => {
       const updatedClub = await Club.findById(club._id);
       expect(updatedClub.leadId).toBeNull();
 
-      // Verify email console line printed and never logs passwords/tokens
+      // Notification logging must not expose the recipient or credentials.
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining("[EMAIL NOTIFICATION]")
       );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining(activeLead.email)
-      );
       const logOutput = consoleSpy.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(logOutput).not.toContain(activeLead.email);
       expect(logOutput).not.toMatch(/password/i);
       expect(logOutput).not.toMatch(/Bearer/i);
 

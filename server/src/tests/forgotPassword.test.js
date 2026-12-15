@@ -255,7 +255,7 @@ describe("Forgot Password & Reset Password Suite", () => {
       }
     });
 
-    it("prints DEV ONLY fallback link when mailer fails outside production", async () => {
+    it("never logs a password reset link or email when mailer fails outside production", async () => {
       const pwHash = await bcrypt.hash("Pass1234", 10);
       await User.create({
         name: "Dev Student",
@@ -273,16 +273,19 @@ describe("Forgot Password & Reset Password Suite", () => {
         },
       });
 
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
       const infoSpy = jest.spyOn(console, "info").mockImplementation(() => {});
       try {
         const res = await request(app)
           .post("/api/auth/forgot-password")
           .send({ email: "dev.student@bmsce.ac.in" });
         expect(res.status).toBe(200);
-        const logged = infoSpy.mock.calls.flat().join("\n");
-        expect(logged).toContain("[DEV ONLY]");
-        expect(logged).toContain("http://localhost:5173/reset-password#token=");
+        const logged = JSON.stringify([...errorSpy.mock.calls, ...infoSpy.mock.calls]);
+        expect(logged).not.toContain("dev.student@bmsce.ac.in");
+        expect(logged).not.toContain("#token=");
+        expect(logged).not.toContain("reset-password");
       } finally {
+        errorSpy.mockRestore();
         infoSpy.mockRestore();
       }
     });
