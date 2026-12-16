@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
+import PolicyConsentCheckbox from "../../components/legal/PolicyConsentCheckbox.jsx";
 import { AlertCircle, Lock, Mail, User, ArrowRight, Loader2, Award, Clock } from "lucide-react";
 
 export default function ClubSignup() {
@@ -19,6 +20,7 @@ export default function ClubSignup() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [pendingApproval, setPendingApproval] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -55,6 +57,7 @@ export default function ClubSignup() {
         branch: formData.branch,
         year: Number(formData.year),
         rollNo: formData.rollNo.trim() || undefined,
+        consentAccepted,
       });
 
       // Club lead signup response has accountStatus "pending"
@@ -121,6 +124,7 @@ export default function ClubSignup() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <PolicyConsentCheckbox checked={consentAccepted} onChange={setConsentAccepted} />
           <div>
             <label className="block text-xs font-semibold text-ink mb-1.5" htmlFor="name">
               Full Name

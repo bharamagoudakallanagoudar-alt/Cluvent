@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useTheme } from "../../context/ThemeContext.jsx";
 import { AlertCircle, Loader2 } from "lucide-react";
+import PolicyConsentCheckbox from "../legal/PolicyConsentCheckbox.jsx";
 
 /**
  * GoogleSignInButton
@@ -10,7 +11,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
  * Restricted to @bmsce.ac.in college domain.
  * If VITE_GOOGLE_CLIENT_ID is missing, show a setup hint instead of an empty slot.
  */
-export default function GoogleSignInButton({ onSuccess, onError, disabled = false, expectedDoor = "student" }) {
+export default function GoogleSignInButton({ onSuccess, onError, disabled = false, expectedDoor = "student", consentAccepted = false }) {
   const { loginWithGoogle } = useAuth();
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -19,6 +20,33 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled = fals
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
+  const [consentRequired, setConsentRequired] = useState(false);
+  const [googleCredential, setGoogleCredential] = useState(null);
+  const [googleConsentAccepted, setGoogleConsentAccepted] = useState(false);
+
+  const finishGoogleSignIn = useCallback(async (credential, accepted) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const user = await loginWithGoogle(credential, expectedDoor, accepted);
+      setConsentRequired(false);
+      setGoogleCredential(null);
+      if (onSuccess) onSuccess(user);
+    } catch (err) {
+      if (err.data?.code === "CONSENT_REQUIRED") {
+        setGoogleCredential(credential);
+        setGoogleConsentAccepted(false);
+        setConsentRequired(true);
+        setError(null);
+        return;
+      }
+      const msg = err.message || "Google sign-in failed. Please use your official BMSCE email.";
+      setError(msg);
+      if (onError) onError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [loginWithGoogle, expectedDoor, onSuccess, onError]);
 
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const allowedDomain = import.meta.env.VITE_ALLOWED_EMAIL_DOMAIN || "bmsce.ac.in";
@@ -66,21 +94,7 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled = fals
           return;
         }
 
-        setLoading(true);
-        setError(null);
-
-        try {
-          const user = await loginWithGoogle(response.credential, expectedDoor);
-          if (onSuccess) {
-            onSuccess(user);
-          }
-        } catch (err) {
-          const msg = err.message || "Google sign-in failed. Please use your official BMSCE email.";
-          setError(msg);
-          if (onError) onError(err);
-        } finally {
-          setLoading(false);
-        }
+        void finishGoogleSignIn(response.credential, consentAccepted);
       },
       hd: allowedDomain,
       auto_select: false,
@@ -112,7 +126,7 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled = fals
       console.error("Google Sign-In initialization error:", initErr);
       setError("Google sign-in could not start. Check the OAuth client ID and this site's authorized origin.");
     }
-  }, [clientId, scriptLoaded, isDark, allowedDomain, loginWithGoogle, onSuccess, onError, expectedDoor]);
+  }, [clientId, scriptLoaded, isDark, allowedDomain, finishGoogleSignIn, consentAccepted]);
 
   // Explain why the Google control is unavailable instead of leaving a blank slot.
   if (!clientId) {
@@ -130,6 +144,15 @@ export default function GoogleSignInButton({ onSuccess, onError, disabled = fals
 
   return (
     <div className="w-full space-y-3" data-testid="google-signin-wrapper">
+      {consentRequired && googleCredential && (
+        <div className="space-y-3 rounded-2xl border border-line bg-glass p-3" data-testid="google-consent-prompt">
+          <p className="text-xs text-ink">Consent is required before creating a new account.</p>
+          <PolicyConsentCheckbox checked={googleConsentAccepted} onChange={setGoogleConsentAccepted} />
+          <button type="button" disabled={!googleConsentAccepted || loading} onClick={() => void finishGoogleSignIn(googleCredential, true)} className="w-full rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent">
+            {loading ? "Continuing…" : "Continue with consent"}
+          </button>
+        </div>
+      )}
       {error && (
         <div
           data-testid="google-error-banner"

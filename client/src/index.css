@@ -602,6 +602,44 @@ body,
   border-top: 1px solid var(--line);
 }
 
+.legal-draft-banner {
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--accent) 9%, var(--card-bg));
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.75rem 1rem;
+}
+
+.policy-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--card-bg);
+  padding: 0.8rem;
+}
+
+.legal-page-content section + section {
+  margin-top: 1.5rem;
+}
+
+.legal-page-content h2 {
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.legal-page-content p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.7;
+  margin-top: 0.55rem;
+}
+
 /* Accent gradient text for hero headline key phrase */
 .text-accent-gradient {
   background: linear-gradient(135deg, var(--accent) 0%, var(--tint-violet) 100%);

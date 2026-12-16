@@ -6,6 +6,7 @@ import bcrypt from "bcrypt";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import app from "../app.js";
 import User from "../models/User.js";
+import { POLICY_VERSION } from "../constants/legalPolicy.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 
 describe("T2 Auth & Roles Suite", () => {
@@ -45,6 +46,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "test@bmsce.ac.in",
         password: "password123",
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(500);
@@ -72,6 +74,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "student1@bmsce.ac.in",
         password: "password123",
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(201);
@@ -81,12 +84,27 @@ describe("T2 Auth & Roles Suite", () => {
   });
 
   describe("2. POST /api/auth/register", () => {
+    it("rejects registration without consent and does not create an account", async () => {
+      const res = await request(app).post("/api/auth/register").send({
+        name: "No Consent",
+        email: "no.consent@bmsce.ac.in",
+        password: "securePassword123",
+        role: "student",
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CONSENT_REQUIRED");
+      expect(res.body.message).toMatch(/accept the Privacy Policy and Terms/i);
+      expect(await User.findOne({ email: "no.consent@bmsce.ac.in" })).toBeNull();
+    });
+
     it("should reject emails outside the allowed domain", async () => {
       const res = await request(app).post("/api/auth/register").send({
         name: "External User",
         email: "user@gmail.com",
         password: "password123",
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(400);
@@ -100,6 +118,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "short@bmsce.ac.in",
         password: "pass12", // 6 chars
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(400);
@@ -113,6 +132,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "admin@bmsce.ac.in",
         password: "password123",
         role: "admin",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(400);
@@ -126,6 +146,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "duplicate@bmsce.ac.in",
         password: "password123",
         role: "student",
+        consentAccepted: true,
       });
 
       const res = await request(app).post("/api/auth/register").send({
@@ -133,6 +154,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "duplicate@bmsce.ac.in",
         password: "password456",
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(409);
@@ -149,6 +171,7 @@ describe("T2 Auth & Roles Suite", () => {
         branch: "CSE",
         year: 3,
         rollNo: "1BM21CS001",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(201);
@@ -161,6 +184,9 @@ describe("T2 Auth & Roles Suite", () => {
       expect(res.body.data.user.year).toBe(3);
       expect(res.body.data.user.rollNo).toBe("1BM21CS001");
       expect(res.body.data.user).not.toHaveProperty("passwordHash");
+      const savedUser = await User.findOne({ email: "aarav.cs21@bmsce.ac.in" });
+      expect(savedUser.legalConsentAcceptedAt).toBeInstanceOf(Date);
+      expect(savedUser.legalConsentPolicyVersion).toBe(POLICY_VERSION);
     });
 
     it("should register club_lead as 'pending' without returning a token", async () => {
@@ -169,6 +195,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "lead@bmsce.ac.in",
         password: "leadPassword123",
         role: "club_lead",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(201);
@@ -185,6 +212,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "sneaky@bmsce.ac.in",
         password: "password123",
         role: "club_lead",
+        consentAccepted: true,
         accountStatus: "active", // Attacker trying privilege escalation
         pointsTotal: 9999,
         skillsEarned: { React: 50 },
@@ -433,6 +461,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "longpass@bmsce.ac.in",
         password: longPassword,
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(400);
@@ -447,6 +476,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "exactpass@bmsce.ac.in",
         password: exactPassword,
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(201);
@@ -462,6 +492,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "race@bmsce.ac.in",
         password: "racePassword123",
         role: "student",
+        consentAccepted: true,
       };
 
       const [res1, res2] = await Promise.all([

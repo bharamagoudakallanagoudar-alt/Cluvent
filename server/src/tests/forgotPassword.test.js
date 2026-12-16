@@ -424,6 +424,7 @@ describe("Forgot Password & Reset Password Suite", () => {
         email: "multidoor.stu@bmsce.ac.in",
         password: "InitialPass123",
         role: "student",
+        consentAccepted: true,
       });
       expect(regRes.status).toBe(201);
       const registerJwt = regRes.body.data.token;
@@ -547,7 +548,7 @@ describe("Forgot Password & Reset Password Suite", () => {
         }),
       });
       try {
-        const googleRes = await request(app).post("/api/auth/google").send({ idToken: "id-tok" });
+        const googleRes = await request(app).post("/api/auth/google").send({ idToken: "id-tok", consentAccepted: true });
         expect(googleRes.status).toBe(200);
         expect(jwt.decode(googleRes.body.data.token).tv).toBe(0);
         await User.findByIdAndUpdate(googleRes.body.data.user.id, { $inc: { tokenVersion: 1 } });

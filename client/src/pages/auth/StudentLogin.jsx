@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton.jsx";
+import PolicyLinks from "../../components/legal/PolicyLinks.jsx";
 import { AlertCircle, Lock, Mail, ArrowRight, Loader2 } from "lucide-react";
 import { getPostAuthPath } from "../../utils/roleRoutes.js";
 
@@ -67,6 +68,7 @@ export default function StudentLogin() {
         {/* Google Sign-In with @bmsce.ac.in */}
         <div className="mb-6">
           <GoogleSignInButton onSuccess={handleGoogleSuccess} />
+          <div className="mt-3"><PolicyLinks /></div>
           {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
             <div className="relative my-5">
               <div className="absolute inset-0 flex items-center">

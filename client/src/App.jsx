@@ -15,6 +15,8 @@ import ClubSignup from "./pages/auth/ClubSignup.jsx";
 import AdminLogin from "./pages/auth/AdminLogin.jsx";
 import ForgotPassword from "./pages/auth/ForgotPassword.jsx";
 import ResetPassword from "./pages/auth/ResetPassword.jsx";
+import PrivacyPage from "./pages/legal/PrivacyPage.jsx";
+import TermsPage from "./pages/legal/TermsPage.jsx";
 
 // Dashboards (Foundation Placeholders for T12)
 import StudentDashboard from "./pages/student/StudentDashboard.jsx";
@@ -91,6 +93,8 @@ export default function App() {
               <Routes>
                 {/* Public Home Page */}
                 <Route path="/" element={<Home />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/terms" element={<TermsPage />} />
 
                 {/* 3 Dedicated Auth Doors */}
                 <Route path="/login" element={<StudentLogin />} />

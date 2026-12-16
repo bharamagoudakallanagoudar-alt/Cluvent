@@ -430,6 +430,7 @@ describe("SEC-A Security Hardening Test Suite", () => {
         email: "student+extra@bmsce.ac.in",
         password: "securePassword123",
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(400);
@@ -443,6 +444,7 @@ describe("SEC-A Security Hardening Test Suite", () => {
         email: "student.plain@bmsce.ac.in",
         password: "securePassword123",
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(201);

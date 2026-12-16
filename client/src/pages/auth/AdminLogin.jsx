@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton.jsx";
+import PolicyLinks from "../../components/legal/PolicyLinks.jsx";
 import { AlertCircle, Lock, Mail, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 
 export default function AdminLogin() {
@@ -71,6 +72,7 @@ export default function AdminLogin() {
 
         <div className="mb-5">
           <GoogleSignInButton expectedDoor="admin" onSuccess={handleGoogleSuccess} />
+          <div className="mt-3"><PolicyLinks /></div>
           {import.meta.env.VITE_GOOGLE_CLIENT_ID && <p className="mt-3 text-center text-[10px] text-muted">Only a pre-existing admin account linked to this Google email can continue.</p>}
         </div>
 
