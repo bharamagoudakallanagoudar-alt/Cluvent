@@ -8,6 +8,7 @@ import { OAuth2Client } from "google-auth-library";
 import app from "../app.js";
 import User from "../models/User.js";
 import AuditLog from "../models/AuditLog.js";
+import { POLICY_VERSION } from "../constants/legalPolicy.js";
 
 describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
   let mongod;
@@ -148,7 +149,7 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
       }),
     });
 
-    const res = await request(app).post("/api/auth/google").send({ idToken: "token-hd-match" });
+    const res = await request(app).post("/api/auth/google").send({ idToken: "token-hd-match", consentAccepted: true });
     expect(res.status).toBe(200);
     expect(res.body.data.user.email).toBe("hduser@bmsce.ac.in");
   });
@@ -163,7 +164,7 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
       }),
     });
 
-    const res = await request(app).post("/api/auth/google").send({ idToken: "token-no-hd" });
+    const res = await request(app).post("/api/auth/google").send({ idToken: "token-no-hd", consentAccepted: true });
     expect(res.status).toBe(200);
     expect(res.body.data.user.email).toBe("nohd@bmsce.ac.in");
   });
@@ -197,7 +198,7 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
       }),
     });
 
-    const res = await request(app).post("/api/auth/google").send({ idToken: "token-new-student" });
+    const res = await request(app).post("/api/auth/google").send({ idToken: "token-new-student", consentAccepted: true });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -215,6 +216,20 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
     expect(dbUser).not.toBeNull();
     expect(dbUser.passwordHash).toBeNull();
     expect(dbUser.googleSub).toBe("google_sub_new_001");
+    expect(dbUser.legalConsentAcceptedAt).toBeInstanceOf(Date);
+    expect(dbUser.legalConsentPolicyVersion).toBe(POLICY_VERSION);
+  });
+
+  it("requires consent before first-time Google signup and does not create a user", async () => {
+    jest.spyOn(OAuth2Client.prototype, "verifyIdToken").mockResolvedValue({
+      getPayload: () => ({ email: "no.consent@bmsce.ac.in", email_verified: true, sub: "no_consent_sub", name: "No Consent" }),
+    });
+
+    const res = await request(app).post("/api/auth/google").send({ idToken: "token-no-consent" });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("CONSENT_REQUIRED");
+    expect(res.body.message).toMatch(/consent required/i);
+    expect(await User.findOne({ email: "no.consent@bmsce.ac.in" })).toBeNull();
   });
 
   // --------------------------------------------------------------------------
@@ -262,7 +277,9 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
     expect(audit).not.toBeNull();
     expect(audit.actorId.toString()).toBe(existing._id.toString());
     expect(audit.role).toBe("student");
-    expect(audit.details.googleSub).toBe("google_sub_existing_777");
+    expect(audit.details).toEqual({ userId: existing._id });
+    expect(audit.details).not.toHaveProperty("email");
+    expect(audit.details).not.toHaveProperty("googleSub");
 
     // Verify old password no longer works via password login endpoint (Change 2)
     const loginRes = await request(app).post("/api/auth/login").send({
@@ -271,6 +288,12 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
     });
     expect(loginRes.status).toBe(401);
     expect(loginRes.body.message).toBe("Invalid email or password");
+  });
+
+  it("exposes the single server policy version", async () => {
+    const res = await request(app).get("/api/legal/policy");
+    expect(res.status).toBe(200);
+    expect(res.body.data.policyVersion).toBe(POLICY_VERSION);
   });
 
   // --------------------------------------------------------------------------
@@ -609,6 +632,7 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
         email: "defaultallow@bmsce.ac.in",
         password: "securePassword123",
         role: "student",
+        consentAccepted: true,
       });
 
       expect(res.status).toBe(201);
@@ -623,6 +647,7 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
         email: "blocked.student@bmsce.ac.in",
         password: "securePassword123",
         role: "student",
+        consentAccepted: true,
       });
 
       expect(resStudent.status).toBe(403);
@@ -634,6 +659,7 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
         email: "allowed.lead@bmsce.ac.in",
         password: "securePassword123",
         role: "club_lead",
+        consentAccepted: true,
       });
 
       expect(resLead.status).toBe(201);

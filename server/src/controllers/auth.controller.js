@@ -9,6 +9,7 @@ import { getJwtSecret } from "../middleware/auth.js";
 import { parseUserAgent } from "../utils/userAgent.js";
 import { sendPasswordResetEmail, sendPasswordChangedEmail } from "../services/mailer.service.js";
 import { logServerError } from "../utils/logServerError.js";
+import { POLICY_VERSION } from "../constants/legalPolicy.js";
 import {
   ALLOWED_BRANCHES,
   isValidUsn,
@@ -167,7 +168,7 @@ const recordLoginLog = async ({ user, req, success, failureReason = null, sessio
  */
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password, role, branch, year, rollNo } = req.body;
+    const { name, email, password, role, branch, year, rollNo, consentAccepted } = req.body;
 
     // NoSQL injection guard: reject non-string email/password before any processing
     if (typeof email !== "string") {
@@ -246,6 +247,14 @@ export const register = async (req, res, next) => {
       });
     }
 
+    if (consentAccepted !== true) {
+      return res.status(400).json({
+        success: false,
+        code: "CONSENT_REQUIRED",
+        message: "Please accept the Privacy Policy and Terms before creating an account.",
+      });
+    }
+
     const allowPasswordSignup =
       (process.env.ALLOW_PASSWORD_SIGNUP ?? "true").trim().toLowerCase() !== "false";
     if (!allowPasswordSignup && userRole === "student") {
@@ -277,6 +286,8 @@ export const register = async (req, res, next) => {
         passwordHash,
         role: userRole,
         accountStatus,
+        legalConsentAcceptedAt: new Date(),
+        legalConsentPolicyVersion: POLICY_VERSION,
         branch: branch && typeof branch === "string" ? branch.trim() : null,
         year: year !== undefined && year !== null && !isNaN(Number(year)) ? Number(year) : null,
         rollNo: rollNo && typeof rollNo === "string" ? rollNo.trim() : null,
@@ -537,7 +548,7 @@ export const googleLogin = async (req, res, next) => {
       });
     }
 
-    const { idToken, expectedDoor = "student" } = req.body;
+    const { idToken, expectedDoor = "student", consentAccepted } = req.body;
     if (!["student", "club_lead", "admin"].includes(expectedDoor)) {
       return res.status(400).json({ success: false, message: "Invalid login portal" });
     }
@@ -671,19 +682,26 @@ export const googleLogin = async (req, res, next) => {
           action: "LINK_GOOGLE_ACCOUNT",
           targetType: "user",
           targetId: user._id,
-          details: {
-            email: user.email,
-            googleSub,
-          },
+          details: { userId: user._id },
         });
       }
     } else if (expectedDoor === "student") {
+      if (consentAccepted !== true) {
+        return res.status(409).json({
+          success: false,
+          code: "CONSENT_REQUIRED",
+          message: "Consent required. Accept the Privacy Policy and Terms to create your account.",
+        });
+      }
+
       // Create new active student without password
       user = await User.create({
         name: payload.name ? payload.name.trim() : localPart,
         email,
         role: "student",
         accountStatus: "active",
+        legalConsentAcceptedAt: new Date(),
+        legalConsentPolicyVersion: POLICY_VERSION,
         googleSub,
         passwordHash: null,
       });

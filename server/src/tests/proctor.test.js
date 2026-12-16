@@ -260,7 +260,7 @@ describe("Task T22a - Proctor Role (Server-Side)", () => {
 
       const res = await request(app)
         .post("/api/auth/google")
-        .send({ idToken: "valid-token-newstudent" });
+        .send({ idToken: "valid-token-newstudent", consentAccepted: true });
 
       expect(res.status).toBe(200);
       expect(res.body.data.user.role).toBe("student");
@@ -280,7 +280,7 @@ describe("Task T22a - Proctor Role (Server-Side)", () => {
 
       const loginRes = await request(app)
         .post("/api/auth/google")
-        .send({ idToken: "valid-token-dave" });
+        .send({ idToken: "valid-token-dave", consentAccepted: true });
       expect(loginRes.status).toBe(200);
       const studentJwt = loginRes.body.data.token;
 

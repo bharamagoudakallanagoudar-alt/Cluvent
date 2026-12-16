@@ -11,12 +11,26 @@ function getCurrentIstMonthPrefix() {
   return `${y}-${m}`;
 }
 
+function getFutureIstDate(daysAhead = 2) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day) + daysAhead))
+    .toISOString()
+    .slice(0, 10);
+}
+
 function buildSampleFixtures() {
   const monthPrefix = getCurrentIstMonthPrefix();
+  const clashDate = getFutureIstDate();
   const futureStart = `${monthPrefix}-20T10:00:00.000+05:30`;
   const futureEnd = `${monthPrefix}-20T12:00:00.000+05:30`;
-  const clashStart = `${monthPrefix}-15T14:00:00.000+05:30`;
-  const clashEnd = `${monthPrefix}-15T16:00:00.000+05:30`;
+  const clashStart = `${clashDate}T14:00:00.000+05:30`;
+  const clashEnd = `${clashDate}T16:00:00.000+05:30`;
   const endedStart = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString();
   const endedEnd = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
 
@@ -195,6 +209,7 @@ function buildSampleFixtures() {
 
   return {
     monthPrefix,
+    clashDate,
     clubEvents,
     clubBookings,
     clubAttendanceByEvent,
@@ -252,14 +267,14 @@ test.describe("T19b-1 Club Lead Workspace", () => {
 
     // Venue-clash calendar privacy + truncated banner + venue filter isolation
     await expect(page.getByText(/Showing the first 200 venue bookings/i)).toBeVisible();
-    const day15Button = page.getByRole("button", { name: new RegExp(`${fx.monthPrefix}-15`) });
-    await expect(day15Button).toContainText("Booked");
-    await day15Button.click();
-    await expect(page.getByRole("heading", { name: `${fx.monthPrefix}-15` })).toBeVisible();
+    const clashDateButton = page.getByRole("button", { name: new RegExp(fx.clashDate) });
+    await expect(clashDateButton).toContainText("Booked");
+    await clashDateButton.click();
+    await expect(page.getByRole("heading", { name: fx.clashDate })).toBeVisible();
 
-    // Filter calendar to Seminar Hall B (v2): Auditorium 1 "Booked" chip must disappear from day 15
+    // Filter calendar to Seminar Hall B (v2): the Auditorium 1 booking must disappear on the clash date.
     await page.locator("#venue-calendar-filter").selectOption("v2");
-    await expect(day15Button).not.toContainText("Booked");
+    await expect(clashDateButton).not.toContainText("Booked");
 
     // URL-synced status filter
     await page.getByRole("button", { name: "Rejected" }).click();
@@ -309,11 +324,11 @@ test.describe("T19b-1 Club Lead Workspace", () => {
     await modal.locator("#ev-title").fill("AI Systems Colloquium");
     await modal.locator("#ev-desc").fill("Deep dive into inference systems.");
     await modal.locator("#ev-venue").selectOption("v1");
-    await modal.locator("#ev-start-date").fill(`${fx.monthPrefix}-15`);
+    await modal.locator("#ev-start-date").fill(fx.clashDate);
     await modal.locator("#ev-start-time").fill("14:30");
-    await modal.locator("#ev-end-date").fill(`${fx.monthPrefix}-15`);
+    await modal.locator("#ev-end-date").fill(fx.clashDate);
     await modal.locator("#ev-end-time").fill("15:30");
-    await modal.locator("#ev-deadline-date").fill(`${fx.monthPrefix}-15`);
+    await modal.locator("#ev-deadline-date").fill(fx.clashDate);
     await modal.locator("#ev-deadline-time").fill("12:00");
 
     // Live clash banner from check-conflict / bookings
@@ -495,9 +510,9 @@ test.describe("T19b-1 Club Lead Workspace", () => {
       await dPage.getByRole("button", { name: /Create Event/i }).click();
       const modal = dPage.getByRole("dialog");
       await modal.locator("#ev-venue").selectOption("v1");
-      await modal.locator("#ev-start-date").fill(`${fx.monthPrefix}-15`);
+      await modal.locator("#ev-start-date").fill(fx.clashDate);
       await modal.locator("#ev-start-time").fill("14:30");
-      await modal.locator("#ev-end-date").fill(`${fx.monthPrefix}-15`);
+      await modal.locator("#ev-end-date").fill(fx.clashDate);
       await modal.locator("#ev-end-time").fill("15:30");
       await expect(modal.getByTestId("live-clash-warning")).toBeVisible();
       await dPage.screenshot({ path: `${OUT_DIR}/event_modal_${theme}.png` });

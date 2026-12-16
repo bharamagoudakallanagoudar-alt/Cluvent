@@ -89,3 +89,13 @@ test("public event empty state is clear and the weekend strip stays hidden when 
   await expect(page.getByTestId("trending-empty-state")).toContainText("No events to rank yet");
   await expect(page.getByTestId("event-month-groups")).toHaveCount(0);
 });
+
+test("event detail labels unavailable questions honestly instead of showing examples", async ({ page }) => {
+  await installApiMocks(page, { publicEvents: EVENTS });
+  await seedSession(page, { user: null, theme: "light" });
+  await page.goto("/");
+  const eventCard = page.locator("#events [data-testid='event-month-groups'] [data-testid='event-card']").first();
+  await eventCard.getByRole("button", { name: "View details" }).click();
+  await expect(page.getByText("Event questions are not available yet.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/cross-branch and cross-year teams/i)).toHaveCount(0);
+});

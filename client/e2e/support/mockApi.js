@@ -342,6 +342,7 @@ export async function installApiMocks(page, options = {}) {
     },
     proctors: options.proctors ?? PROCTORS.map((proctor) => ({ ...proctor })),
     lastCreated: null,
+    googleConsentAttempts: 0,
     lastLedgerPatch: null,
     lastProfilePatch: null,
     club: options.club ?? { id: "club1", name: "ACM BMSCE", description: "Computing chapter" },
@@ -384,12 +385,28 @@ export async function installApiMocks(page, options = {}) {
     const path = url.pathname;
     const method = request.method();
 
+    if (path === "/api/legal/policy" && method === "GET") {
+      return ok(route, { policyVersion: "2026-12-draft-1" });
+    }
+
     if (path === "/api/auth/me") {
       if (state.user) return json(route, { success: true, data: { user: state.user } });
       return json(route, { success: false, message: "Unauthorized" }, 401);
     }
 
     if (path === "/api/auth/google" && method === "POST") {
+      const payload = request.postDataJSON() || {};
+      if (options.googleConsentRequired && state.googleConsentAttempts === 0) {
+        state.googleConsentAttempts += 1;
+        return json(route, {
+          success: false,
+          code: "CONSENT_REQUIRED",
+          message: "Consent required. Accept the Privacy Policy and Terms to create your account.",
+        }, 409);
+      }
+      if (options.googleConsentRequired && payload.consentAccepted !== true) {
+        return json(route, { success: false, code: "CONSENT_REQUIRED", message: "Consent required." }, 409);
+      }
       const user = options.googleUser ?? USERS.proctor;
       state.user = user;
       return json(route, { success: true, data: { token: TOKEN, user } });

@@ -14,6 +14,15 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    legalConsentAcceptedAt: {
+      type: Date,
+      default: null,
+    },
+    legalConsentPolicyVersion: {
+      type: String,
+      default: null,
+      trim: true,
+    },
     passwordHash: {
       type: String,
       required: function () {

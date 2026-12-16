@@ -233,7 +233,7 @@ export function AuthProvider({ children }) {
   /**
    * Register for Student or Club Lead. Never allows admin registration.
    */
-  const register = async ({ name, email, password, role, branch, year, rollNo }) => {
+  const register = async ({ name, email, password, role, branch, year, rollNo, consentAccepted }) => {
     if (role === "admin") {
       throw new Error("Admin accounts cannot be registered publicly.");
     }
@@ -246,6 +246,7 @@ export function AuthProvider({ children }) {
       branch: branch || undefined,
       year: year ? Number(year) : undefined,
       rollNo: rollNo || undefined,
+      consentAccepted: consentAccepted === true,
     };
 
     const res = await api.post("/auth/register", payload, { skipAuth: true });
@@ -269,8 +270,8 @@ export function AuthProvider({ children }) {
   /**
    * Google Sign-In with ID token (supports student and proctor via /login).
    */
-  const loginWithGoogle = async (idToken, expectedDoor = "student") => {
-    const res = await api.post("/auth/google", { idToken, expectedDoor }, { skipAuth: true });
+  const loginWithGoogle = async (idToken, expectedDoor = "student", consentAccepted = false) => {
+    const res = await api.post("/auth/google", { idToken, expectedDoor, consentAccepted }, { skipAuth: true });
 
     if (!res.success || !res.data?.token || !res.data?.user) {
       throw new Error(res.message || "Google sign-in failed");

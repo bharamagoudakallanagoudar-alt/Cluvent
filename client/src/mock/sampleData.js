@@ -140,22 +140,4 @@ export const SAMPLE_NEWS = [
   },
 ];
 
-export const SAMPLE_SAMPLE_QUERIES = [
-  {
-    id: "sample-q1",
-    author: "Shreya H. (3rd Year CSE)",
-    text: "Can students from different engineering branches form a single hackathon team?",
-    reply: "Yes, cross-branch and cross-year teams of up to 4 students are permitted.",
-    time: "2 hours ago",
-    isSample: true,
-  },
-  {
-    id: "sample-q2",
-    author: "Aditya K. (2nd Year ISE)",
-    text: "Will college Wi-Fi credentials be issued for personal development laptops?",
-    reply: "Temporary high-speed credentials will be provisioned at the entrance registration desk.",
-    time: "Yesterday",
-    isSample: true,
-  },
-];
 

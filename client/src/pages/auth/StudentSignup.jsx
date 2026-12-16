@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import CluventLogo from "../../components/brand/CluventLogo.jsx";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton.jsx";
+import PolicyConsentCheckbox from "../../components/legal/PolicyConsentCheckbox.jsx";
 import { ALLOWED_BRANCHES } from "../../constants/academic.js";
 import { AlertCircle, Lock, Mail, User, ArrowRight, Loader2, GraduationCap } from "lucide-react";
 
@@ -21,6 +22,7 @@ export default function StudentSignup() {
 
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -57,6 +59,7 @@ export default function StudentSignup() {
         branch: formData.branch,
         year: Number(formData.year),
         rollNo: formData.rollNo.trim() || undefined,
+        consentAccepted,
       });
 
       // Active on signup -> navigates home
@@ -90,7 +93,7 @@ export default function StudentSignup() {
 
         {/* Google Sign-In Option */}
         <div className="mb-6">
-          <GoogleSignInButton onSuccess={handleGoogleSuccess} />
+          <GoogleSignInButton consentAccepted={consentAccepted} onSuccess={handleGoogleSuccess} />
           {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
             <div className="relative my-5">
               <div className="absolute inset-0 flex items-center">
@@ -111,6 +114,7 @@ export default function StudentSignup() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <PolicyConsentCheckbox checked={consentAccepted} onChange={setConsentAccepted} />
           <div>
             <label className="block text-xs font-semibold text-ink mb-1.5" htmlFor="name">
               Full Name

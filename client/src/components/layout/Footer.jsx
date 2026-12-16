@@ -25,6 +25,8 @@ export default function Footer() {
               <a href="/#news" className="hover:text-accent transition-colors">Campus news</a>
               <a href="/#verify" className="hover:text-accent transition-colors">Verify certificate</a>
               <a href="/#why-cluvent" className="hover:text-accent transition-colors">About the project</a>
+              <a href="/privacy" className="hover:text-accent transition-colors">Privacy Policy</a>
+              <a href="/terms" className="hover:text-accent transition-colors">Terms</a>
             </div>
           </nav>
         </div>

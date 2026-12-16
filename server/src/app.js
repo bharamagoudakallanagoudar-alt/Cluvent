@@ -14,6 +14,7 @@ import publicRouter from "./routes/public.js";
 import activityCategoryRouter from "./routes/activityCategories.js";
 import proctorRouter from "./routes/proctor.js";
 import clubRouter from "./routes/club.js";
+import legalRouter from "./routes/legal.js";
 
 const app = express();
 
@@ -97,6 +98,7 @@ if (process.env.NODE_ENV !== "test") {
 // API Routes
 app.use("/api", healthRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/legal", legalRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/venues", venueRouter);
 app.use("/api/events", eventsRouter);

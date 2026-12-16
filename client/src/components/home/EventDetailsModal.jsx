@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { SAMPLE_SAMPLE_QUERIES } from "../../mock/sampleData.js";
 import { getCategoryChipClass } from "../../utils/categories.js";
 import { formatEventSchedule } from "../../utils/dateFormatter.js";
 import { getRegisterState, REGISTER_STATE, REGISTER_LABELS } from "../../utils/registerState.js";
@@ -574,68 +573,23 @@ export default function EventDetailsModal({ event, onClose, registration, onRegi
               </div>
             )}
 
-            {/* Guest prompt */}
+            {/* Event questions are not available yet */}
             {isGuest && (
               <div className="pt-4 border-t border-line text-small text-muted flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span>Have questions about this event?</span>
-                <button
-                  type="button"
-                  onClick={() => navigate("/login")}
-                  className="text-accent font-semibold hover:underline inline-flex items-center gap-1"
-                >
-                  <span>Log in to ask the organisers a question</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                <span>Event questions are not available yet.</span>
               </div>
             )}
 
-            {/* Queries section — sample data, badge removed */}
+            {/* Event questions are not available in the current app */}
             {!isGuest && (
               <div className="border-t border-line pt-6">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-h3 flex items-center gap-2 text-ink">
                     <MessageSquare className="w-4 h-4 text-accent" />
-                    <span>Event Queries</span>
+                    <span>Event questions</span>
                   </h3>
                 </div>
-
-                {isStudent && (
-                  <form onSubmit={(e) => e.preventDefault()} className="flex gap-2 mb-4">
-                    <input
-                      type="text"
-                      disabled
-                      placeholder="Ask a question about seats, requirements, or schedule..."
-                      className="flex-1 px-4 py-2.5 rounded-xl text-small border border-line bg-card text-muted cursor-not-allowed"
-                    />
-                    <button
-                      type="button"
-                      disabled
-                      className="px-4 py-2 rounded-xl bg-line text-muted font-semibold text-small cursor-not-allowed"
-                    >
-                      Post
-                    </button>
-                  </form>
-                )}
-
-                <div className="space-y-3">
-                  {SAMPLE_SAMPLE_QUERIES.map((q) => (
-                    <div key={q.id} className="p-3.5 rounded-2xl border border-line bg-card/60 text-small space-y-1.5">
-                      <div className="flex justify-between text-muted text-[11px] tabular-nums">
-                        <span className="font-semibold text-ink">{q.author}</span>
-                        <span>{q.time}</span>
-                      </div>
-                      <div className="text-ink font-medium">&ldquo;{q.text}&rdquo;</div>
-                      {q.reply && (
-                        <div className="mt-2 pl-3 border-l-2 border-accent bg-accent/5 p-2 rounded-r-xl">
-                          <span className="text-[10px] font-bold text-accent uppercase block">
-                            Organising Club Response
-                          </span>
-                          <p className="text-small text-ink/90 mt-0.5">{q.reply}</p>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <p className="rounded-xl border border-line bg-card px-4 py-3 text-small text-muted" role="status">Event questions are not available yet.</p>
               </div>
             )}
           </div>
