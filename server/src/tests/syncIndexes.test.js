@@ -10,6 +10,7 @@ import ActivityCategory from "../models/ActivityCategory.js";
 import Event from "../models/Event.js";
 import User from "../models/User.js";
 import ProctorAssignment from "../models/ProctorAssignment.js";
+import VolunteerApplication from "../models/VolunteerApplication.js";
 
 describe("syncIndexes Script Scope & Behavior", () => {
   let mongoServer;
@@ -17,7 +18,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
   beforeAll(async () => {
     mongoServer = await MongoMemoryServer.create();
     const uri = mongoServer.getUri();
-    await mongoose.connect(uri);
+    await mongoose.connect(uri, { autoIndex: false });
   });
 
   afterAll(async () => {
@@ -25,7 +26,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
     await mongoServer.stop();
   });
 
-  it("covers all 6 models in dry-run mode and returns index diffs without modifying schema", async () => {
+  it("covers all managed models in dry-run mode and lists pending indexes without modifying the database", async () => {
     const results = await syncAllIndexes({
       apply: false,
       disconnect: false,
@@ -41,6 +42,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       "Event",
       "User",
       "ProctorAssignment",
+      "VolunteerApplication",
     ];
 
     expect(ProctorAssignment.modelName).toBe("ProctorAssignment");
@@ -54,9 +56,16 @@ describe("syncIndexes Script Scope & Behavior", () => {
       expect(Array.isArray(results[modelName].diff.toDrop)).toBe(true);
       expect(Array.isArray(results[modelName].diff.toCreate)).toBe(true);
     }
+
+    expect(
+      VolunteerApplication.schema.indexes().some(
+        ([keys, options]) => keys.eventId === 1 && keys.userId === 1 && options.unique === true
+      )
+    ).toBe(true);
+    expect(results.VolunteerApplication.diff.toCreate).toContainEqual({ eventId: 1, userId: 1 });
   });
 
-  it("synchronizes indexes in apply mode so all 6 models report zero diffs", async () => {
+  it("synchronizes indexes in apply mode so all managed models report zero diffs", async () => {
     const syncResults = await syncAllIndexes({
       apply: true,
       disconnect: false,
@@ -72,6 +81,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       "Event",
       "User",
       "ProctorAssignment",
+      "VolunteerApplication",
     ];
 
     expect(ProctorAssignment.modelName).toBe("ProctorAssignment");
@@ -87,6 +97,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       ActivityCategory,
       Event,
       User,
+      VolunteerApplication,
     ];
 
     for (const model of models) {
