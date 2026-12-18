@@ -168,7 +168,7 @@ const recordLoginLog = async ({ user, req, success, failureReason = null, sessio
  */
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password, role, branch, year, rollNo, consentAccepted } = req.body;
+    const { name, email, password, role, branch, year, rollNo, consentAccepted, requestedClubName } = req.body;
 
     // NoSQL injection guard: reject non-string email/password before any processing
     if (typeof email !== "string") {
@@ -247,6 +247,17 @@ export const register = async (req, res, next) => {
       });
     }
 
+    let cleanedRequestedClubName = null;
+    if (userRole === "club_lead") {
+      if (typeof requestedClubName !== "string") {
+        return res.status(400).json({ success: false, message: "Club name is required" });
+      }
+      cleanedRequestedClubName = requestedClubName.trim().normalize("NFKC").replace(/\s+/g, " ");
+      if (!cleanedRequestedClubName || cleanedRequestedClubName.length > 100 || /<[^>]*>|[<>]/.test(cleanedRequestedClubName)) {
+        return res.status(400).json({ success: false, message: "Club name must be 1–100 characters and cannot contain HTML" });
+      }
+    }
+
     if (consentAccepted !== true) {
       return res.status(400).json({
         success: false,
@@ -291,6 +302,7 @@ export const register = async (req, res, next) => {
         branch: branch && typeof branch === "string" ? branch.trim() : null,
         year: year !== undefined && year !== null && !isNaN(Number(year)) ? Number(year) : null,
         rollNo: rollNo && typeof rollNo === "string" ? rollNo.trim() : null,
+        requestedClubName: cleanedRequestedClubName,
       });
     } catch (createError) {
       if (createError.code === 11000) {

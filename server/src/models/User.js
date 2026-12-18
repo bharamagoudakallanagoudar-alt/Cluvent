@@ -116,9 +116,16 @@ const userSchema = new mongoose.Schema(
       type: Object,
       default: () => ({}),
     },
+    requestedClubName: {
+      type: String,
+      trim: true,
+      minlength: 1,
+      maxlength: 100,
+      default: null,
+    },
     accountStatus: {
       type: String,
-      enum: ["active", "pending", "rejected", "suspended"],
+      enum: ["active", "pending", "approving", "rejected", "suspended"],
       default: "pending",
       required: true,
     },

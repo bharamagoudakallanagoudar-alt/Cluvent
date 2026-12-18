@@ -1,5 +1,9 @@
 # Concurrency & Seat Counter Reconciliation (T24a)
 
+## Club name index migration
+
+Club names are normalized with Unicode NFKC, surrounding trim, collapsed whitespace, and lowercase. Before applying the normalized-name unique index, run the dry-run backfill from `server`: `npm run backfill-club-normalized-name`. Resolve any reported collisions manually, then run `npm run backfill-club-normalized-name -- --apply`, followed by `npm run sync-indexes -- --apply`. The Club index is partial (`normalizedName` must be a string), so legacy clubs without the field do not prevent server startup from building the index. The migration script is dry-run by default and refuses apply while collisions exist.
+
 This document explains how event registration capacity is enforced atomically, why the stored counter (`Event.registeredCount`) can drift from document counts, and how to safely run the reconciliation script.
 
 ---

@@ -10,6 +10,7 @@ export default function ClubSignup() {
 
   const [formData, setFormData] = useState({
     name: "",
+    requestedClubName: "",
     email: "",
     password: "",
     branch: "CSE",
@@ -41,6 +42,12 @@ export default function ClubSignup() {
       return;
     }
 
+    const requestedClubName = formData.requestedClubName.trim().normalize("NFKC").replace(/\s+/g, " ");
+    if (!requestedClubName || requestedClubName.length > 100 || /<[^>]*>|[<>]/.test(requestedClubName)) {
+      setError("Club name must be 1–100 characters and cannot contain HTML.");
+      return;
+    }
+
     if (formData.password.length < 8) {
       setError("Password must be at least 8 characters long.");
       return;
@@ -51,6 +58,7 @@ export default function ClubSignup() {
     try {
       const data = await register({
         name: formData.name.trim(),
+        requestedClubName,
         email,
         password: formData.password,
         role: "club_lead",
@@ -145,6 +153,25 @@ export default function ClubSignup() {
           </div>
 
           <div>
+            <label className="block text-xs font-semibold text-ink mb-1.5" htmlFor="requestedClubName">
+              Club name
+            </label>
+            <input
+              id="requestedClubName"
+              name="requestedClubName"
+              type="text"
+              required
+              minLength={1}
+              maxLength={100}
+              value={formData.requestedClubName}
+              onChange={handleChange}
+              placeholder="e.g. Robotics Club"
+              className="w-full px-4 py-2.5 rounded-xl border border-line bg-glass text-ink text-xs focus-visible:outline-2 focus-visible:outline-accent"
+            />
+            <p className="mt-1 text-[11px] text-muted">The club is created only after an administrator approves this request.</p>
+          </div>
+
+          <div>
             <label className="block text-xs font-semibold text-ink mb-1.5" htmlFor="email">
               College Email (@bmsce.ac.in)
             </label>
@@ -235,10 +262,6 @@ export default function ClubSignup() {
                 className="w-full px-3 py-2.5 rounded-xl border border-line bg-glass text-ink text-xs font-mono"
               />
             </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-muted/10 border border-line text-[11px] text-muted">
-            ℹ️ Note: Official club assignment (e.g. Protocol Club, Rotaract) is reviewed and designated by the Faculty Administrator upon approval.
           </div>
 
           <button

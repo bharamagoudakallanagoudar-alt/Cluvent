@@ -10,6 +10,7 @@
     "seed": "node src/scripts/seed.js",
     "seed:verify": "node src/scripts/verifySeed.js",
     "sync-indexes": "node src/scripts/syncIndexes.js",
+    "backfill-club-normalized-name": "node src/scripts/backfillClubNormalizedName.js",
     "normalize-categories": "node src/scripts/normalizeCategories.js",
     "seed-demo-events": "node src/scripts/seedDemoEvents.js",
     "seed-activity-categories": "node src/scripts/seedActivityCategories.js",

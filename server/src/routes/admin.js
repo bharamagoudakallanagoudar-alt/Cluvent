@@ -45,7 +45,7 @@ router.post(
     "APPROVE_CLUB_LEAD",
     "User",
     (req) => req.params.id,
-    (req) => ({ clubId: req.body?.clubId })
+    (req, res, data) => ({ clubId: data?.data?.clubId || null })
   ),
   approveClubLead
 );
@@ -56,7 +56,7 @@ router.post(
     "REJECT_CLUB_LEAD",
     "User",
     (req) => req.params.id,
-    (req) => ({ reason: req.body?.reason })
+    () => ({})
   ),
   rejectClubLead
 );

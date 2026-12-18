@@ -9,6 +9,7 @@ import Event from "../models/Event.js";
 import User from "../models/User.js";
 import ProctorAssignment from "../models/ProctorAssignment.js";
 import VolunteerApplication from "../models/VolunteerApplication.js";
+import Club from "../models/Club.js";
 
 /**
  * Migration utility to synchronize Mongoose schema indexes with MongoDB Atlas.
@@ -20,6 +21,7 @@ import VolunteerApplication from "../models/VolunteerApplication.js";
  * 5. ActivityCategory (unique categoryCode, compound group + active index)
  * 6. Event (venue conflict compound indexes, pointsStatus index from T15)
  * 7. VolunteerApplication (unique event + student application, roster indexes)
+ * 8. Club (partial unique normalized name; backfill names before applying)
  *
  * Default is DRY-RUN (inspects and prints diff without modifying database).
  * Pass --apply flag to execute index synchronization.
@@ -92,6 +94,7 @@ export async function syncAllIndexes(options = {}) {
     User,
     ProctorAssignment,
     VolunteerApplication,
+    Club,
   ];
   const results = {};
 

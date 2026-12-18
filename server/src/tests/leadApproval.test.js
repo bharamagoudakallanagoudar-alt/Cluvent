@@ -137,6 +137,7 @@ describe("T3 Club Lead Approval Suite", () => {
         passwordHash,
         role: "club_lead",
         accountStatus: "pending",
+        requestedClubName: "Robotics Club",
         branch: "CSE",
         year: 3,
         rollNo: "1BM21CS001",
@@ -185,16 +186,14 @@ describe("T3 Club Lead Approval Suite", () => {
       for (const item of list) {
         expect(item).toHaveProperty("id");
         expect(item).toHaveProperty("name");
-        expect(item).toHaveProperty("email");
+        expect(item).toHaveProperty("requestedClubName");
+        expect(item).not.toHaveProperty("email");
         expect(item).toHaveProperty("createdAt");
         expect(item).not.toHaveProperty("passwordHash");
         expect(item).not.toHaveProperty("__v");
       }
 
-      expect(list.map((u) => u.email).sort()).toEqual([
-        "pending1@bmsce.ac.in",
-        "pending2@bmsce.ac.in",
-      ]);
+      expect(list.map((u) => u.name).sort()).toEqual(["Pending Lead 1", "Pending Lead 2"]);
     });
 
     it("should limit pending leads to at most 50", async () => {
@@ -238,16 +237,17 @@ describe("T3 Club Lead Approval Suite", () => {
         passwordHash,
         role: "club_lead",
         accountStatus: "pending",
+        requestedClubName: "Robotics Club",
       });
     });
 
-    it("should approve pending club lead, activate user, set clubId from body, set approvedBy and approvedAt, and set club leadId atomically", async () => {
+    it("should approve by requested club name and link both records", async () => {
       const consoleSpy = jest.spyOn(console, "log").mockImplementation(() => {});
 
       const res = await request(app)
         .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
         .set("Authorization", `Bearer ${adminToken}`)
-        .send({ clubId: club._id });
+        .send({});
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -275,36 +275,41 @@ describe("T3 Club Lead Approval Suite", () => {
       consoleSpy.mockRestore();
     });
 
-    it("should return 400 when approving without clubId in body, keeping user pending and club untouched", async () => {
+    it("should create a club from the requested name without a club selector payload", async () => {
       const res = await request(app)
         .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({}); // missing clubId
 
-      expect(res.status).toBe(400);
-      expect(res.body.success).toBe(false);
-      expect(res.body.message).toMatch(/clubId/i);
-
-      // Verify user remains pending with no club assigned
-      const unchangedUser = await User.findById(pendingLead._id);
-      expect(unchangedUser.accountStatus).toBe("pending");
-      expect(unchangedUser.clubId).toBeNull();
-
-      // Verify club leadId remains null
-      const unchangedClub = await Club.findById(club._id);
-      expect(unchangedClub.leadId).toBeNull();
+      expect(res.status).toBe(200);
+      const created = await Club.findOne({ normalizedName: "robotics club" });
+      expect(created).toBeTruthy();
+      expect(created.leadId.toString()).toBe(pendingLead._id.toString());
     });
 
-    it("should return 404 if clubId in body does not exist in database", async () => {
-      const fakeClubId = new mongoose.Types.ObjectId();
+    it("should link an existing club using case and whitespace normalized name", async () => {
+      pendingLead.requestedClubName = "  ROBOTICS   club ";
+      await pendingLead.save();
       const res = await request(app)
         .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
         .set("Authorization", `Bearer ${adminToken}`)
-        .send({ clubId: fakeClubId });
+        .send({});
 
-      expect(res.status).toBe(404);
-      expect(res.body.success).toBe(false);
-      expect(res.body.message).toMatch(/club not found/i);
+      expect(res.status).toBe(200);
+      expect(await Club.countDocuments({ normalizedName: "robotics club" })).toBe(1);
+    });
+
+    it("matches a pre-migration club whose normalizedName is missing", async () => {
+      await Club.collection.updateOne({ _id: club._id }, { $unset: { normalizedName: "" } });
+      pendingLead.requestedClubName = " ROBOTICS   CLUB ";
+      await pendingLead.save();
+      const response = await request(app)
+        .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({});
+      expect(response.status).toBe(200);
+      expect(await Club.countDocuments({})).toBe(1);
+      expect((await Club.findById(club._id)).normalizedName).toBe("robotics club");
     });
 
     it("should return 409 if club already has an assigned lead", async () => {
@@ -342,6 +347,7 @@ describe("T3 Club Lead Approval Suite", () => {
         passwordHash: "hash",
         role: "club_lead",
         accountStatus: "pending",
+        requestedClubName: "Robotics Club",
       });
 
       // Fire both approvals in parallel
@@ -349,15 +355,16 @@ describe("T3 Club Lead Approval Suite", () => {
         request(app)
           .post(`/api/admin/club-leads/${pendingLead._id}/approve`)
           .set("Authorization", `Bearer ${adminToken}`)
-          .send({ clubId: club._id }),
+          .send({}),
         request(app)
           .post(`/api/admin/club-leads/${secondPendingLead._id}/approve`)
           .set("Authorization", `Bearer ${adminToken}`)
-          .send({ clubId: club._id }),
+          .send({}),
       ]);
 
       const statuses = [res1.status, res2.status].sort();
       expect(statuses).toEqual([200, 409]);
+      expect(await Club.countDocuments({ normalizedName: "robotics club" })).toBe(1);
 
       // Verify the club leadId in DB matches the one that succeeded
       const finalClub = await Club.findById(club._id);
@@ -371,7 +378,7 @@ describe("T3 Club Lead Approval Suite", () => {
       expect(successfulUser.clubId.toString()).toBe(club._id.toString());
 
       const failedUser = await User.findById(failedUserId);
-      expect(failedUser.accountStatus).toBe("pending");
+      expect(["pending", "approving"]).toContain(failedUser.accountStatus);
       expect(failedUser.clubId).toBeNull();
     });
 
@@ -463,15 +470,15 @@ describe("T3 Club Lead Approval Suite", () => {
       expect(loginRes.body.message).toContain(reason);
     });
 
-    it("should reject if reason is missing or empty string", async () => {
+    it("should use a default rejection reason when the admin only clicks Reject", async () => {
       const res = await request(app)
         .post(`/api/admin/club-leads/${pendingLead._id}/reject`)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({ reason: "   " });
 
-      expect(res.status).toBe(400);
-      expect(res.body.success).toBe(false);
-      expect(res.body.message).toMatch(/reason/i);
+      expect(res.status).toBe(200);
+      const rejected = await User.findById(pendingLead._id);
+      expect(rejected.rejectionReason).toBe("Rejected by administrator");
     });
 
     it("should reject if reason exceeds 500 characters", async () => {
@@ -588,7 +595,7 @@ describe("T3 Club Lead Approval Suite", () => {
         passwordHash: "hash",
         role: "club_lead",
         accountStatus: "pending",
-        clubId: club._id,
+        requestedClubName: club.name,
       });
 
       // 3. Approve the new lead - should succeed now that club.leadId is null

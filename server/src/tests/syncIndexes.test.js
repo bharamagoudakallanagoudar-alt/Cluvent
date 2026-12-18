@@ -11,6 +11,7 @@ import Event from "../models/Event.js";
 import User from "../models/User.js";
 import ProctorAssignment from "../models/ProctorAssignment.js";
 import VolunteerApplication from "../models/VolunteerApplication.js";
+import Club from "../models/Club.js";
 
 describe("syncIndexes Script Scope & Behavior", () => {
   let mongoServer;
@@ -43,6 +44,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       "User",
       "ProctorAssignment",
       "VolunteerApplication",
+      "Club",
     ];
 
     expect(ProctorAssignment.modelName).toBe("ProctorAssignment");
@@ -82,6 +84,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       "User",
       "ProctorAssignment",
       "VolunteerApplication",
+      "Club",
     ];
 
     expect(ProctorAssignment.modelName).toBe("ProctorAssignment");
@@ -98,6 +101,7 @@ describe("syncIndexes Script Scope & Behavior", () => {
       Event,
       User,
       VolunteerApplication,
+      Club,
     ];
 
     for (const model of models) {
