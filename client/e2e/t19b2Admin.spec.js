@@ -84,21 +84,23 @@ function buildAdminFixtures() {
     {
       id: "lead-req-open",
       name: "Kavya Menon",
+      requestedClubName: "ACM BMSCE",
       email: "kavya.cs23@bmsce.ac.in",
       branch: "CSE",
       year: 3,
       rollNo: "1BM23CS045",
-      clubId: "c1", // Still unassigned -> preselected
+      accountStatus: "pending",
       createdAt: `${monthPrefix}-01T09:30:00.000+05:30`,
     },
     {
       id: "lead-req-claimed",
       name: "Aditya Joshi",
+      requestedClubName: "IEEE Student Branch",
       email: "aditya.ec23@bmsce.ac.in",
       branch: "ECE",
       year: 3,
       rollNo: "1BM23EC019",
-      clubId: "c2", // Already claimed by Siddharth Rao -> warning + must pick another
+      accountStatus: "approving",
       createdAt: `${monthPrefix}-01T10:15:00.000+05:30`,
     },
   ];
@@ -179,7 +181,7 @@ test.describe("T19b-2-lite Admin Dashboard", () => {
     const kpiGrid = page.getByTestId("admin-kpi-grid");
     await expect(kpiGrid).toContainText("13"); // 11 pending events + 2 pending leads
     await expect(kpiGrid).toContainText("11 events • 2 leads");
-    await expect(kpiGrid).toContainText("1 / 2");
+    await expect(kpiGrid).toContainText("0 / 22");
 
     // Conflict flag badge on adm-ev-2
     await expect(page.getByText("Venue conflict").first()).toBeVisible();
@@ -265,40 +267,29 @@ test.describe("T19b-2-lite Admin Dashboard", () => {
 
     await page.goto("/admin");
 
-    // Card 1 (Kavya): requested club c1 is unassigned -> preselected
+    // Card 1 (Kavya): requested club appears without a selector.
     const card1 = page.getByTestId("pending-lead-lead-req-open");
-    await expect(card1.locator("select")).toHaveValue("c1");
-    // Already-claimed c2 (IEEE Student Branch) is excluded from selector options
-    await expect(card1.locator("select option")).toHaveCount(3); // placeholder + c1 + c3
+    await expect(card1).toContainText("ACM BMSCE");
+    await expect(card1.locator("select")).toHaveCount(0);
 
-    // Card 2 (Aditya): requested club c2 is claimed -> warning rendered + value empty + approve disabled
+    // Processing leads remain visible with a working Approve retry.
     const card2 = page.getByTestId("pending-lead-lead-req-claimed");
-    await expect(card2).toContainText("IEEE Student Branch already has an active lead (Siddharth Rao)");
-    await expect(card2.locator("select")).toHaveValue("");
-    await expect(card2.getByRole("button", { name: "Approve and assign" })).toBeDisabled();
+    await expect(card2).toContainText("Approval in progress");
+    await expect(card2).toContainText("IEEE Student Branch");
+    await expect(card2.getByRole("button", { name: "Approve" })).toBeEnabled();
 
-    // Choose c3 for Aditya, wait -> actually let's approve Kavya on c1 via confirm modal
-    await card1.getByRole("button", { name: "Approve and assign" }).click();
-    const confirmModal = page.getByRole("dialog");
-    await expect(confirmModal).toContainText("Kavya Menon");
-    await expect(confirmModal).toContainText("ACM BMSCE");
-    await expect(confirmModal).toContainText("Club Lead role permissions");
-    await confirmModal.getByRole("button", { name: "Confirm Approve & Assign" }).click();
+    await card1.getByRole("button", { name: "Approve" }).click();
 
     // First attempt returns 409 -> banner shows error and refreshes
     await expect(page.getByText("Club is already assigned to another active lead")).toBeVisible();
 
     // Second attempt succeeds -> Kavya removed from pending list
-    await card1.getByRole("button", { name: "Approve and assign" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Confirm Approve & Assign" }).click();
+    await card1.getByRole("button", { name: "Approve" }).click();
     await expect(page.getByText("Club Lead approved successfully")).toBeVisible();
     await expect(page.getByTestId("pending-lead-lead-req-open")).toHaveCount(0);
 
-    // Reject Aditya with reason
+    // Reject Aditya directly.
     await card2.getByRole("button", { name: "Reject" }).click();
-    const rejModal = page.getByRole("dialog");
-    await rejModal.getByLabel("Rejection reason").fill("Incomplete department endorsement.");
-    await rejModal.getByRole("button", { name: "Reject Applicant" }).click();
     await expect(page.getByText("Club Lead rejected successfully")).toBeVisible();
     await expect(page.getByTestId("pending-lead-lead-req-claimed")).toHaveCount(0);
   });
@@ -377,12 +368,10 @@ test.describe("T19b-2-lite Admin Dashboard", () => {
       await dPage.screenshot({ path: `${OUT_DIR}/admin_reject_modal_${theme}.png` });
       await dPage.keyboard.press("Escape");
 
-      // Approve & Assign Lead confirm dialog screenshot
+      // Club lead queue screenshot with direct actions
       const leadCard = dPage.getByTestId("pending-lead-lead-req-open");
-      await leadCard.getByRole("button", { name: "Approve and assign" }).click();
-      await expect(dPage.getByRole("dialog")).toBeVisible();
+      await expect(leadCard.getByRole("button", { name: "Approve" })).toBeVisible();
       await dPage.screenshot({ path: `${OUT_DIR}/admin_lead_confirm_${theme}.png` });
-      await dPage.keyboard.press("Escape");
 
       await dCtx.close();
 

@@ -659,6 +659,7 @@ describe("T21 Google Sign-In & Profile Completion Test Suite", () => {
         email: "allowed.lead@bmsce.ac.in",
         password: "securePassword123",
         role: "club_lead",
+        requestedClubName: "Protocol Club",
         consentAccepted: true,
       });
 

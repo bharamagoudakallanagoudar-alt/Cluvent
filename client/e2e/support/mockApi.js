@@ -1305,7 +1305,6 @@ export async function installApiMocks(page, options = {}) {
 
     if (path.match(/^\/api\/admin\/club-leads\/[^/]+\/approve$/) && method === "POST") {
       const id = path.split("/")[4];
-      const { clubId } = request.postDataJSON();
       const lead = state.pendingClubLeads.find((l) => l.id === id);
       if (!lead) {
         return json(
@@ -1314,12 +1313,16 @@ export async function installApiMocks(page, options = {}) {
           409
         );
       }
-      const club = state.adminClubs.find((c) => c.id === clubId);
-      if (!club) return json(route, { success: false, message: "Club not found" }, 404);
+      const normalizedName = String(lead.requestedClubName || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+      let club = state.adminClubs.find((c) => String(c.name).normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase() === normalizedName);
+      if (!club) {
+        club = { id: `club-${id}`, name: lead.requestedClubName, leadId: null };
+        state.adminClubs.push(club);
+      }
       if (club.leadId !== null) {
         return json(
           route,
-          { success: false, message: "Club is already assigned to another active lead" },
+          { success: false, message: `The requested club “${club.name}” is already assigned to another lead.` },
           409
         );
       }
@@ -1328,26 +1331,19 @@ export async function installApiMocks(page, options = {}) {
       state.pendingClubLeads = state.pendingClubLeads.filter((l) => l.id !== id);
       return ok(route, {
         user: { ...lead, role: "club_lead", accountStatus: "active", clubId: club.id },
+        clubId: club.id,
         message: "Club Lead approved successfully",
       });
     }
 
     if (path.match(/^\/api\/admin\/club-leads\/[^/]+\/reject$/) && method === "POST") {
       const id = path.split("/")[4];
-      const { reason } = request.postDataJSON();
       const lead = state.pendingClubLeads.find((l) => l.id === id);
       if (!lead) {
         return json(
           route,
           { success: false, message: "User is no longer in pending status" },
           409
-        );
-      }
-      if (typeof reason !== "string" || !reason.trim() || reason.trim().length > 500) {
-        return json(
-          route,
-          { success: false, message: "Rejection reason is required (1..500 chars)" },
-          400
         );
       }
       state.pendingClubLeads = state.pendingClubLeads.filter((l) => l.id !== id);

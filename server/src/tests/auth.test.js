@@ -195,6 +195,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "lead@bmsce.ac.in",
         password: "leadPassword123",
         role: "club_lead",
+        requestedClubName: "Robotics Club",
         consentAccepted: true,
       });
 
@@ -204,6 +205,8 @@ describe("T2 Auth & Roles Suite", () => {
       expect(res.body.data.user.role).toBe("club_lead");
       expect(res.body.data).not.toHaveProperty("token");
       expect(res.body.data.user).not.toHaveProperty("passwordHash");
+      const savedLead = await User.findOne({ email: "lead@bmsce.ac.in" });
+      expect(savedLead.requestedClubName).toBe("Robotics Club");
     });
 
     it("should whitelist fields and force 'pending' when club_lead attempts accountStatus: 'active'", async () => {
@@ -212,6 +215,7 @@ describe("T2 Auth & Roles Suite", () => {
         email: "sneaky@bmsce.ac.in",
         password: "password123",
         role: "club_lead",
+        requestedClubName: "Student Developers",
         consentAccepted: true,
         accountStatus: "active", // Attacker trying privilege escalation
         pointsTotal: 9999,
@@ -228,6 +232,15 @@ describe("T2 Auth & Roles Suite", () => {
       expect(dbUser.accountStatus).toBe("pending");
       expect(dbUser.pointsTotal).toBe(0);
       expect(dbUser.approvedBy).toBeNull();
+    });
+
+    it("rejects HTML-like or overlong requested club names", async () => {
+      const response = await request(app).post("/api/auth/register").send({
+        name: "HTML Lead", email: "html.lead@bmsce.ac.in", password: "leadPassword123",
+        role: "club_lead", consentAccepted: true, requestedClubName: "<b>Robotics</b>",
+      });
+      expect(response.status).toBe(400);
+      expect(response.body.message).toMatch(/club name/i);
     });
   });
 

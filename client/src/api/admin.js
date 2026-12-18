@@ -40,8 +40,8 @@ export function getAdminClubs({ signal } = {}) {
   return api.get("/admin/clubs", { signal });
 }
 
-export function approveClubLead(leadId, clubId) {
-  return api.post(`/admin/club-leads/${encodeURIComponent(leadId)}/approve`, { clubId });
+export function approveClubLead(leadId) {
+  return api.post(`/admin/club-leads/${encodeURIComponent(leadId)}/approve`, {});
 }
 
 export function rejectClubLead(leadId, reason) {

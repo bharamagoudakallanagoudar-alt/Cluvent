@@ -27,6 +27,8 @@ test("signup consent starts unchecked and policy links open the draft pages", as
 test("club signup also requires consent", async ({ page }) => {
   await installApiMocks(page);
   await page.goto("/club/signup?nointro");
+  await expect(page.getByLabel("Club name")).toBeVisible();
+  await expect(page.locator("select")).toHaveCount(2);
   const consent = page.getByTestId("policy-consent-checkbox");
   await expect(consent).not.toBeChecked();
   await expect(consent).toHaveAttribute("required", "");

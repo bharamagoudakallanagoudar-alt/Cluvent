@@ -16,7 +16,6 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import {
   approveAdminEvent,
   approveClubLead,
-  getAdminClubs,
   getAdminEventsQueue,
   getAdminSummary,
   getAdminVenues,
@@ -28,15 +27,10 @@ import {
   ADMIN_EVENT_QUEUE_TABS,
   buildAdminQueueSearchParams,
   parseAdminQueueQuery,
-  resolveLeadClubSelection,
 } from "../../utils/adminHelpers.js";
-import {
-  formatIstDateTimeReadable,
-  getEventStatusMeta,
-} from "../../utils/clubHelpers.js";
+import { getEventStatusMeta } from "../../utils/clubHelpers.js";
 import { formatIstChipTime, getIstDateParts } from "../../utils/calendarBucketing.js";
 import RejectReasonModal from "../../components/admin/RejectReasonModal.jsx";
-import ModalDialog from "../../components/common/ModalDialog.jsx";
 import VenueClashCalendar from "../../components/common/VenueClashCalendar.jsx";
 import {
   AlertCircle,
@@ -92,10 +86,8 @@ export default function AdminDashboard() {
 
   // Club leads & clubs state
   const [pendingLeads, setPendingLeads] = useState([]);
-  const [clubs, setClubs] = useState([]);
   const [leadsLoading, setLeadsLoading] = useState(true);
   const [leadsError, setLeadsError] = useState(null);
-  const [selectedClubByLead, setSelectedClubByLead] = useState({});
 
   // Venues for calendar
   const [venues, setVenues] = useState([]);
@@ -113,12 +105,6 @@ export default function AdminDashboard() {
     target: null,
     busy: false,
     error: null,
-  });
-  const [approveLeadModal, setApproveLeadModal] = useState({
-    open: false,
-    lead: null,
-    club: null,
-    busy: false,
   });
 
   // Stale-response guards & AbortControllers
@@ -235,29 +221,11 @@ export default function AdminDashboard() {
     }
 
     try {
-      const [leadsRes, clubsRes] = await Promise.all([
-        getPendingClubLeads({ signal: controller.signal }),
-        getAdminClubs({ signal: controller.signal }),
-      ]);
+      const leadsRes = await getPendingClubLeads({ signal: controller.signal });
       if (reqId !== leadsReqRef.current || controller.signal.aborted) return;
 
       const leadsList = Array.isArray(leadsRes?.data) ? leadsRes.data : [];
-      const clubsList = Array.isArray(clubsRes?.data?.clubs) ? clubsRes.data.clubs : [];
       setPendingLeads(leadsList);
-      setClubs(clubsList);
-
-      // Recompute safe selection map without preserving claimed clubs
-      setSelectedClubByLead((prev) => {
-        const next = {};
-        for (const lead of leadsList) {
-          const sel = resolveLeadClubSelection(lead, clubsList);
-          const prevVal = prev[lead.id];
-          const prevStillAvailable =
-            prevVal && sel.unassignedClubs.some((c) => String(c.id || c._id) === String(prevVal));
-          next[lead.id] = prevStillAvailable ? String(prevVal) : sel.initialClubId;
-        }
-        return next;
-      });
     } catch (err) {
       if (controller.signal.aborted || reqId !== leadsReqRef.current) return;
       setLeadsError(
@@ -340,13 +308,23 @@ export default function AdminDashboard() {
   };
 
   const openRejectLeadModal = (lead) => {
-    setRejectModal({
-      open: true,
-      kind: "lead",
-      target: lead,
-      busy: false,
-      error: null,
-    });
+    const leadId = lead.id;
+    if (!leadId || busyLeadIds[leadId]) return;
+    setBusyLeadIds((prev) => ({ ...prev, [leadId]: true }));
+    rejectClubLead(leadId)
+      .then((res) => {
+        setBanner({ tone: "tone-success", text: res?.data?.message || `Rejected ${lead.name}.` });
+        return Promise.all([loadSummary({ silent: true }), loadLeadsAndClubs({ silent: true })]);
+      })
+      .catch((err) => {
+        setBanner({ tone: "tone-danger", text: err?.data?.message || err?.message || "Could not reject Club Lead." });
+        if (err?.status === 409) return loadLeadsAndClubs({ silent: true });
+      })
+      .finally(() => setBusyLeadIds((prev) => {
+        const next = { ...prev };
+        delete next[leadId];
+        return next;
+      }));
   };
 
   const handleConfirmRejectModal = async (trimmedReason) => {
@@ -415,36 +393,20 @@ export default function AdminDashboard() {
     }
   };
 
-  // Club Lead Approve confirmation + execution
-  const openApproveLeadConfirm = (lead) => {
-    const clubId = selectedClubByLead[lead.id] || "";
-    const club = clubs.find((c) => String(c.id || c._id) === String(clubId) && c.leadId === null);
-    if (!club) return;
-    setApproveLeadModal({ open: true, lead, club, busy: false });
-  };
-
-  const handleConfirmApproveLead = async () => {
-    const { lead, club, busy } = approveLeadModal;
-    if (!lead || !club || busy) return;
-
+  const handleApproveLead = async (lead) => {
     const leadId = lead.id;
-    const clubId = club.id || club._id;
-    setApproveLeadModal((prev) => ({ ...prev, busy: true }));
+    if (!leadId || busyLeadIds[leadId]) return;
     setBusyLeadIds((prev) => ({ ...prev, [leadId]: true }));
 
     try {
-      const res = await approveClubLead(leadId, clubId);
-      setApproveLeadModal({ open: false, lead: null, club: null, busy: false });
+      const res = await approveClubLead(leadId);
       setBanner({
         tone: "tone-success",
-        text:
-          res?.data?.message ||
-          `Approved ${lead.name} as Club Lead for ${club.name}.`,
+        text: res?.data?.message || `Approved ${lead.name} for ${lead.requestedClubName}.`,
       });
       await Promise.all([loadSummary({ silent: true }), loadLeadsAndClubs({ silent: true })]);
     } catch (err) {
       const msg = err?.data?.message || err?.message || "Could not approve Club Lead.";
-      setApproveLeadModal({ open: false, lead: null, club: null, busy: false });
       setBanner({ tone: "tone-danger", text: msg });
       if (err?.status === 409) {
         await Promise.all([loadSummary({ silent: true }), loadLeadsAndClubs({ silent: true })]);
@@ -905,9 +867,6 @@ export default function AdminDashboard() {
               </span>
             )}
           </div>
-          <span className="text-[11px] text-muted font-semibold">
-            Only unassigned clubs available
-          </span>
         </div>
 
         {leadsError ? (
@@ -945,11 +904,7 @@ export default function AdminDashboard() {
         ) : (
           <div className="space-y-3">
             {pendingLeads.map((lead) => {
-              const selection = resolveLeadClubSelection(lead, clubs);
-              const selectedClubId = selectedClubByLead[lead.id] || "";
               const rowBusy = Boolean(busyLeadIds[lead.id]);
-              const noUnassigned = selection.unassignedClubs.length === 0;
-
               return (
                 <article
                   key={lead.id}
@@ -959,57 +914,22 @@ export default function AdminDashboard() {
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div className="space-y-0.5 min-w-0">
                       <div className="text-sm font-bold text-ink">{lead.name}</div>
-                      <div className="text-[11px] text-muted break-all">
-                        {lead.email}
-                        {lead.rollNo ? ` • ${lead.rollNo}` : ""}
-                        {lead.branch ? ` • ${lead.branch}` : ""}
-                        {lead.year ? ` • Year ${lead.year}` : ""}
-                      </div>
-                      {lead.createdAt && (
-                        <div className="text-[10px] text-muted">
-                          Requested: {formatIstDateTimeReadable(lead.createdAt)}
-                        </div>
-                      )}
+                      <div className="text-[11px] text-muted">Requested club: {lead.requestedClubName || "Name missing"}</div>
+                      <span className="inline-flex rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">
+                        {lead.accountStatus === "approving" ? "Approval in progress" : "Pending"}
+                      </span>
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-                      <div className="sm:w-56">
-                        <label htmlFor={`lead-club-${lead.id}`} className="sr-only">
-                          Assign club for {lead.name}
-                        </label>
-                        <select
-                          id={`lead-club-${lead.id}`}
-                          disabled={rowBusy || noUnassigned}
-                          value={selectedClubId}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setSelectedClubByLead((prev) => ({ ...prev, [lead.id]: val }));
-                          }}
-                          className="w-full px-3 py-2 rounded-xl border border-line bg-card text-ink text-xs font-semibold disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent"
-                        >
-                          <option value="">
-                            {noUnassigned ? "No unassigned clubs" : "Select unassigned club"}
-                          </option>
-                          {selection.unassignedClubs.map((club) => {
-                            const cid = String(club.id || club._id);
-                            return (
-                              <option key={cid} value={cid}>
-                                {club.name}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
-
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          disabled={rowBusy || !selectedClubId || noUnassigned}
-                          onClick={() => openApproveLeadConfirm(lead)}
+                          disabled={rowBusy || !lead.requestedClubName}
+                          onClick={() => handleApproveLead(lead)}
                           className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl bg-accent text-onaccent text-[11px] font-bold whitespace-nowrap hover:opacity-95 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{rowBusy ? "Working..." : "Approve and assign"}</span>
+                          <span>{rowBusy ? "Working..." : "Approve"}</span>
                         </button>
                         <button
                           type="button"
@@ -1024,23 +944,6 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  {selection.requestedClubClaimed && (
-                    <div role="status" className="rounded-xl border tone-warning p-3 text-[11px] flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>
-                        Requested club <strong>{selection.requestedClubName}</strong> already has an
-                        active lead (<strong>{selection.claimedByName}</strong>). Choose another
-                        unassigned club before approving.
-                      </span>
-                    </div>
-                  )}
-
-                  {noUnassigned && !selection.requestedClubClaimed && (
-                    <div role="status" className="rounded-xl border tone-warning p-3 text-[11px]">
-                      All clubs currently have active leads assigned. Free a club lead assignment
-                      before approving.
-                    </div>
-                  )}
                 </article>
               );
             })}
@@ -1078,53 +981,6 @@ export default function AdminDashboard() {
         }}
       />
 
-      {/* Club Lead Approve & Assign Confirmation Dialog */}
-      <ModalDialog
-        open={approveLeadModal.open}
-        busy={approveLeadModal.busy}
-        onClose={() => {
-          if (!approveLeadModal.busy) {
-            setApproveLeadModal({ open: false, lead: null, club: null, busy: false });
-          }
-        }}
-        title="Approve and Assign Club Lead?"
-        description="Confirm granting active Club Lead privileges."
-        footer={
-          <>
-            <button
-              type="button"
-              disabled={approveLeadModal.busy}
-              onClick={() =>
-                setApproveLeadModal({ open: false, lead: null, club: null, busy: false })
-              }
-              className="px-4 py-2 rounded-xl border border-line bg-card text-ink text-xs font-bold hover:border-accent disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={approveLeadModal.busy}
-              onClick={handleConfirmApproveLead}
-              className="px-4 py-2 rounded-xl bg-accent text-onaccent text-xs font-bold hover:opacity-95 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              {approveLeadModal.busy ? "Approving..." : "Confirm Approve & Assign"}
-            </button>
-          </>
-        }
-      >
-        <div className="rounded-2xl border tone-info p-3.5 text-xs space-y-2 leading-relaxed">
-          <p>
-            Approve <strong>{approveLeadModal.lead?.name}</strong> (
-            {approveLeadModal.lead?.email}) and assign them as the active lead for{" "}
-            <strong>{approveLeadModal.club?.name}</strong>?
-          </p>
-          <p className="text-[11px] text-muted">
-            This activates their Club Lead account, grants the Club Lead role permissions for{" "}
-            {approveLeadModal.club?.name}, and allows them to create events, scan attendance, and
-            propose activity points.
-          </p>
-        </div>
-      </ModalDialog>
     </div>
   );
 }

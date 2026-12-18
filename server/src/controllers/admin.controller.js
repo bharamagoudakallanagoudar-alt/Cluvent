@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import User from "../models/User.js";
-import Club from "../models/Club.js";
+import Club, { normalizeClubName } from "../models/Club.js";
 import Venue from "../models/Venue.js";
 import Event from "../models/Event.js";
 import { checkVenueConflict, findVenueConflicts } from "../services/venueConflict.js";
@@ -16,9 +16,9 @@ export const getPendingClubLeads = async (req, res, next) => {
   try {
     const pendingUsers = await User.find({
       role: "club_lead",
-      accountStatus: "pending",
+      accountStatus: { $in: ["pending", "approving"] },
     })
-      .select("name email branch year rollNo clubId createdAt")
+      .select("name requestedClubName accountStatus createdAt")
       .sort({ createdAt: 1 })
       .limit(50)
       .lean();
@@ -26,11 +26,8 @@ export const getPendingClubLeads = async (req, res, next) => {
     const leads = pendingUsers.map((u) => ({
       id: u._id.toString(),
       name: u.name,
-      email: u.email,
-      branch: u.branch ?? null,
-      year: u.year ?? null,
-      rollNo: u.rollNo ?? null,
-      clubId: u.clubId ? u.clubId.toString() : null,
+      requestedClubName: u.requestedClubName ?? "",
+      accountStatus: u.accountStatus,
       createdAt: u.createdAt,
     }));
 
@@ -60,7 +57,7 @@ export const approveClubLead = async (req, res, next) => {
       });
     }
 
-    const user = await User.findById(id);
+    let user = await User.findById(id);
     if (!user || user.role !== "club_lead") {
       return res.status(404).json({
         success: false,
@@ -68,47 +65,83 @@ export const approveClubLead = async (req, res, next) => {
       });
     }
 
-    if (user.accountStatus !== "pending") {
+    if (user.accountStatus === "active" && user.clubId) {
+      return res.status(200).json({ success: true, data: { user: sanitizeUser(user), clubId: user.clubId, message: "Club Lead is already approved" } });
+    }
+    if (!["pending", "approving"].includes(user.accountStatus)) {
       return res.status(409).json({
         success: false,
         message: `User is not in pending status (current status: ${user.accountStatus})`,
       });
     }
 
-    const { clubId } = req.body;
+    const requestedName = user.requestedClubName;
+    if (!requestedName || typeof requestedName !== "string") {
+      return res.status(409).json({ success: false, message: "This lead has no requested club name. Update the request before approving." });
+    }
+    const normalizedName = normalizeClubName(requestedName);
 
-    if (!clubId || !mongoose.Types.ObjectId.isValid(clubId)) {
-      return res.status(400).json({
-        success: false,
-        message: "A valid clubId is required in the request body",
-      });
+    if (user.accountStatus === "pending") {
+      user = await User.findOneAndUpdate(
+        { _id: user._id, role: "club_lead", accountStatus: "pending" },
+        { $set: { accountStatus: "approving" } },
+        { new: true }
+      );
+      if (!user) user = await User.findById(id);
+      if (!user || !["approving", "active"].includes(user.accountStatus)) {
+        return res.status(409).json({ success: false, message: "Club Lead approval changed while processing. Refresh and retry." });
+      }
     }
 
-    const club = await Club.findById(clubId);
+    let clubMatches = await Club.find({
+      $or: [{ normalizedName }, { normalizedName: { $exists: false } }],
+    }).select("name normalizedName leadId");
+    clubMatches = clubMatches.filter((candidate) => normalizeClubName(candidate.name) === normalizedName);
+    if (clubMatches.length > 1) {
+      return res.status(409).json({ success: false, message: "Multiple existing clubs match this normalized name. Resolve the club-name collision before approving." });
+    }
+    let club = clubMatches[0] || null;
+    if (club && typeof club.normalizedName !== "string") {
+      club = await Club.findOneAndUpdate(
+        { _id: club._id, normalizedName: { $exists: false } },
+        { $set: { name: club.name } },
+        { new: true, runValidators: true }
+      );
+    }
     if (!club) {
-      return res.status(404).json({
-        success: false,
-        message: "Club not found",
-      });
+      try {
+        club = await Club.findOneAndUpdate(
+          { normalizedName },
+          { $setOnInsert: { name: requestedName, normalizedName } },
+          { new: true, upsert: true, runValidators: true }
+        );
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        club = await Club.findOne({ normalizedName });
+      }
     }
+    if (!club) return res.status(503).json({ success: false, message: "Could not resolve the requested club. Retry approval." });
 
-    // 1. Atomic claim of the club
     const claimedClub = await Club.findOneAndUpdate(
-      { _id: clubId, leadId: null },
-      { leadId: user._id },
+      { _id: club._id, $or: [{ leadId: null }, { leadId: user._id }] },
+      { $set: { leadId: user._id } },
       { new: true }
     );
 
     if (!claimedClub) {
+      await User.updateOne(
+        { _id: user._id, accountStatus: "approving", clubId: null },
+        { $set: { accountStatus: "pending" } }
+      );
       return res.status(409).json({
         success: false,
-        message: "Club is already assigned to another active lead",
+        message: `The requested club “${club.name}” is already assigned to another lead.`,
       });
     }
 
     // 2. Conditional pending -> active transition
     const updatedUser = await User.findOneAndUpdate(
-      { _id: user._id, role: "club_lead", accountStatus: "pending" },
+      { _id: user._id, role: "club_lead", accountStatus: "approving" },
       {
         accountStatus: "active",
         clubId: claimedClub._id,
@@ -119,14 +152,13 @@ export const approveClubLead = async (req, res, next) => {
     );
 
     if (!updatedUser) {
-      // Rollback the club claim
-      await Club.findOneAndUpdate(
-        { _id: clubId, leadId: user._id },
-        { leadId: null }
-      );
+      const currentUser = await User.findById(user._id);
+      if (currentUser?.accountStatus === "active" && currentUser.clubId?.toString() === claimedClub._id.toString()) {
+        return res.status(200).json({ success: true, data: { user: sanitizeUser(currentUser), clubId: claimedClub._id, message: "Club Lead approved successfully" } });
+      }
       return res.status(409).json({
         success: false,
-        message: "Failed to activate user: account is no longer pending",
+        message: "Approval is still processing. Retry Approve to finish linking the club.",
       });
     }
 
@@ -137,6 +169,7 @@ export const approveClubLead = async (req, res, next) => {
       success: true,
       data: {
         user: sanitizeUser(updatedUser),
+        clubId: claimedClub._id,
         message: "Club Lead approved successfully",
       },
     });
@@ -153,7 +186,9 @@ export const approveClubLead = async (req, res, next) => {
 export const rejectClubLead = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { reason } = req.body;
+    const reason = typeof req.body?.reason === "string" && req.body.reason.trim()
+      ? req.body.reason.trim()
+      : "Rejected by administrator";
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -162,7 +197,7 @@ export const rejectClubLead = async (req, res, next) => {
       });
     }
 
-    if (!reason || typeof reason !== "string" || !reason.trim() || reason.trim().length > 500) {
+    if (reason.length > 500) {
       return res.status(400).json({
         success: false,
         message: "Rejection reason is required and must be between 1 and 500 characters",
@@ -182,7 +217,7 @@ export const rejectClubLead = async (req, res, next) => {
       { _id: id, role: "club_lead", accountStatus: "pending" },
       {
         accountStatus: "rejected",
-        rejectionReason: reason.trim(),
+        rejectionReason: reason,
       },
       { new: true }
     );
@@ -591,7 +626,7 @@ export const getAdminSummary = async (_req, res, next) => {
       activeVenuesTotal,
     ] = await Promise.all([
       Event.countDocuments({ status: "pending", archived: { $ne: true } }),
-      User.countDocuments({ role: "club_lead", accountStatus: "pending" }),
+      User.countDocuments({ role: "club_lead", accountStatus: { $in: ["pending", "approving"] } }),
       Event.countDocuments({
         status: "approved",
         archived: { $ne: true },
